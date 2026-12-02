@@ -300,23 +300,35 @@ function makeDigit(o) {
   const d = { g: new T3.Group(), L: o.L, mats: o.fade ? [] : null, seg: [new T3.Group(), new T3.Group(), new T3.Group()], alpha: 1 };
   const tm = col => { const m = toon(col); if (d.mats) { m.transparent = true; d.mats.push(m); } return m; };
   const mk = (geo, m, th, parent) => { const me = new T3.Mesh(geo, m); if (th) { const ol = d.mats ? fadeOutline(th) : outlineMat(th); if (d.mats) d.mats.push(ol); me.add(new T3.Mesh(smoothNormalsGeo(geo), ol)); } parent.add(me); return me; };
-  const skin = tm(o.col), nailM = tm(0xffe3d6), creaseM = tm(0xc37549);
+  const skin = tm(o.col), nailM = tm(0xffe3d6), creaseM = tm(0x985b43);
   for (let i = 0; i < 3; i++) {
     const L = o.L[i], r = o.r[i], s = d.seg[i]; d.g.add(s);
-    const c = mk(new T3.CapsuleGeometry(r, L, 4, 10), skin, 0.011, s); c.position.y = L / 2;
-    if (i < 2) { // knuckle bulge at the distal end of the proximal and middle phalanges
-      const k = mk(new T3.SphereGeometry(r * 1.12, 10, 8), skin, 0.01, s); k.position.y = L; k.scale.set(1, 0.9, 1);
-      const cr = mk(new T3.TorusGeometry(r * 1.0, 0.007, 4, 14), creaseM, 0, s); cr.rotation.x = Math.PI / 2; cr.position.set(0, L + r * 0.5, 0); cr.scale.set(1, 1, 0.6);
+    // Separate tapered phalanges stop the old capsule overlap from reading as one sausage.
+    const c = mk(new T3.CylinderGeometry(r * 0.78, r, L * 0.94, 12, 1), skin, 0.012, s);
+    c.position.y = L / 2;
+    const joint = mk(new T3.SphereGeometry(r * (i === 2 ? 0.88 : 1.02), 12, 10), skin, 0.009, s);
+    joint.position.y = L;
+    if (i < 2) {
+      const knuckle = mk(new T3.SphereGeometry(r * 1.12, 12, 10), skin, 0.01, s);
+      knuckle.position.y = L * 0.98; knuckle.scale.set(1, 0.9, 0.94);
+      const crease = mk(new T3.TorusGeometry(r * 0.78, 0.009, 5, 16), creaseM, 0, s);
+      crease.rotation.x = Math.PI / 2; crease.position.set(0, L - 0.018, 0);
     }
-    if (i === 2) { const n = mk(new T3.SphereGeometry(r * 0.78, 10, 8), nailM, 0.005, s); n.scale.set(1, 1.35, 0.4); n.position.set(0, L * 0.72, r * 0.86); }
+    if (i === 2) {
+      const nail = mk(new T3.SphereGeometry(r * 0.72, 12, 10), nailM, 0.006, s);
+      nail.scale.set(0.72, 1.05, 0.22); nail.position.set(0, L * 0.72, r * 0.78);
+      const nailTip = mk(new T3.SphereGeometry(r * 0.28, 8, 6), tm(0xffffff), 0, s);
+      nailTip.scale.set(0.75, 0.42, 0.12); nailTip.position.set(0, L * 0.88, r * 0.82);
+    }
   }
   if (o.band) { const b = mk(new T3.CylinderGeometry(o.r[0] * 1.25, o.r[0] * 1.25, 0.07, 14), tm(0xff3d7f), 0.01, d.seg[0]); b.position.y = 0.035; const st = mk(new T3.CylinderGeometry(o.r[0] * 1.28, o.r[0] * 1.28, 0.02, 14), tm(0xffd23f), 0, d.seg[0]); st.position.y = 0.035; }
   // shortest reach (fully curled)
   const [mx, my] = digitXY(o.L, THMAX); d.dmin = Math.hypot(mx, my) + 0.005; d.dmax = o.L[0] + o.L[1] + o.L[2] - 0.003;
   return d;
 }
-const FL = [0.27, 0.2, 0.17], FR = [0.068, 0.062, 0.055];
-const fingerF = makeDigit({ L: FL, r: FR, col: SKIN, band: true }), fingerB = makeDigit({ L: FL, r: FR, col: SKIN_D, band: true });
+const FL = [0.27, 0.2, 0.17], FR = [0.064, 0.057, 0.05];
+const BL = [0.255, 0.19, 0.155], BR = [0.061, 0.054, 0.047];
+const fingerF = makeDigit({ L: FL, r: FR, col: SKIN, band: true }), fingerB = makeDigit({ L: BL, r: BR, col: SKIN_D, band: true });
 rig.add(fingerF.g); rig.add(fingerB.g);
 const _v1 = new T3.Vector3(), _v2 = new T3.Vector3(), _v3 = new T3.Vector3(), _up = new T3.Vector3(0, 1, 0), _q = new T3.Quaternion(), _m = new T3.Matrix4();
 const _bx = new T3.Vector3(), _by = new T3.Vector3(), _bz = new T3.Vector3();
@@ -364,8 +376,8 @@ scene.add(HAND.g); HAND.g.visible = false;
   const st = hmk(new T3.CylinderGeometry(0.22, 0.22, 0.04, 16), stripe, 0, HAND.g); st.position.set(0, -0.36, -0.02);
   const defs = [ // thumb, index, middle, ring, pinky
     { L: [0.2, 0.17, 0.15], r: [0.078, 0.07, 0.062], b: [-0.27, -0.12, 0.04] },
-    { L: FL, r: FR, b: [-0.225, 0.2, 0] }, { L: [0.29, 0.21, 0.18], r: [0.068, 0.062, 0.055], b: [-0.075, 0.23, 0] },
-    { L: [0.27, 0.2, 0.17], r: FR, b: [0.075, 0.21, 0] }, { L: [0.21, 0.15, 0.13], r: [0.06, 0.055, 0.05], b: [0.225, 0.15, 0] }];
+    { L: FL, r: FR, b: [-0.27, 0.2, 0] }, { L: [0.29, 0.21, 0.18], r: [0.066, 0.06, 0.052], b: [-0.09, 0.23, 0] },
+    { L: [0.27, 0.2, 0.17], r: FR, b: [0.09, 0.21, 0] }, { L: [0.21, 0.15, 0.13], r: [0.058, 0.052, 0.046], b: [0.27, 0.15, 0] }];
   for (const df of defs) { const dd = makeDigit({ L: df.L, r: df.r, col: SKIN, fade: true }); dd.b = new T3.Vector3(...df.b); HAND.g.add(dd.g); HAND.d.push(dd); }
 }
 // hand poses: per digit 'e' extended (with a sideways fan) or 'c' curled; whole-hand turn so it reads in 3/4 view
@@ -415,8 +427,8 @@ const _tf = new T3.Vector3(), _tb = new T3.Vector3(), _hf = new T3.Vector3(), _h
 function applyPose(P, dt) {
   dt = dt || 0.016;
   const hipY = P.hipY, L = P.lift || 0, tipsUp = (P.tips || 0) * 0.3;
-  const hf = _hf.set(0, hipY, 0.11), hb = _hbk.set(0, hipY + 0.02, -0.11);
-  const tf = _tf.set(0, DECK_TOP + L + tipsUp, 0.22 - tipsUp * 0.25), tb = _tb.set(0, DECK_TOP + L + tipsUp, -0.22 + tipsUp * 0.25);
+  const hf = _hf.set(-0.015, hipY, 0.15), hb = _hbk.set(0.015, hipY + 0.02, -0.15);
+  const tf = _tf.set(-0.015, DECK_TOP + L + tipsUp, 0.27 - tipsUp * 0.25), tb = _tb.set(0.015, DECK_TOP + L + tipsUp, -0.27 + tipsUp * 0.25);
   if (P.push >= 0) { const s = Math.sin(Math.PI * P.push); tb.set(0.05, DECK_TOP - 0.1 * Math.min(1, s * 1.8), -0.22 - 0.38 * s); }
   if (P.curlF) tf.lerp(_v1.set(0.14, DECK_TOP + L - 0.05, 0.5), P.curlF);
   if (P.curlB) tb.lerp(_v1.set(0.14, DECK_TOP + L - 0.05, -0.5), P.curlB);
@@ -562,31 +574,107 @@ function flash(text, col) { S.popups = S.popups.filter(p => !p.flash); S.popups.
 
 /* ================= input ================= */
 const input = { btn: null, gestures: new Map(), kb: {} };
-const gyro = { enabled: false, ready: false, tilt: 0, neutral: 0, supported: 'DeviceOrientationEvent' in window };
-function onDeviceOrientation(e) {
-  const angle = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (window.orientation || 0);
-  const landscape = Math.abs(angle % 180) === 90;
-  const raw = landscape ? e.beta : e.gamma;
-  if (typeof raw !== 'number' || !Number.isFinite(raw)) return;
-  gyro.tilt = raw * (angle === 180 || angle === 270 ? -1 : 1);
+const SETTINGS_KEY = 'ku_settings_v1';
+function readSettings() {
+  const defaults = { gyroEnabled: false, gyroSensitivity: 1, gyroInvert: false };
+  try { return Object.assign(defaults, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); }
+  catch (e) { return defaults; }
+}
+const settings = readSettings();
+function saveSettings() {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
+}
+const SENSITIVITY = [0.7, 1.2, 1.8];
+const SENSITIVITY_NAMES = ['LOW', 'NORMAL', 'HIGH'];
+const gyro = {
+  enabled: false, ready: false, tilt: 0, raw: 0, neutral: 0,
+  supported: ('DeviceOrientationEvent' in window) || ('DeviceMotionEvent' in window),
+  source: 'NONE', status: 'OFF', eventCount: 0, lastEventAt: 0,
+  lastOrientationAt: 0, listenersAttached: false
+};
+function gyroAccept(raw, source) {
+  if (!Number.isFinite(raw)) return;
+  gyro.raw = raw;
+  gyro.tilt = gyro.ready ? lerp(gyro.tilt, raw, 0.28) : raw;
+  gyro.eventCount++; gyro.lastEventAt = performance.now(); gyro.source = source;
   if (!gyro.ready) { gyro.neutral = gyro.tilt; gyro.ready = true; }
+  gyro.status = 'RECEIVING';
+}
+function onDeviceOrientation(e) {
+  const angle = (screen.orientation && Number.isFinite(screen.orientation.angle))
+    ? screen.orientation.angle : (Number(window.orientation) || 0);
+  const landscape = window.innerWidth > window.innerHeight;
+  // In forced-landscape Android activities screen.orientation.angle can report 0;
+  // use beta whenever the viewport is landscape instead of trusting that value.
+  let raw = landscape ? e.beta : e.gamma;
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) raw = landscape ? e.gamma : e.beta;
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return;
+  if (angle === 180 || angle === 270) raw *= -1;
+  gyro.lastOrientationAt = performance.now();
+  gyroAccept(raw, 'ORIENTATION');
+}
+function onDeviceMotion(e) {
+  const now = performance.now();
+  if (gyro.lastOrientationAt && now - gyro.lastOrientationAt < 1200) return;
+  const a = e.accelerationIncludingGravity;
+  if (!a || !Number.isFinite(a.x) || !Number.isFinite(a.z)) return;
+  const angle = (screen.orientation && Number.isFinite(screen.orientation.angle))
+    ? screen.orientation.angle : (Number(window.orientation) || 0);
+  let raw = Math.atan2(a.x, Math.sqrt(a.y * a.y + a.z * a.z)) * 180 / Math.PI;
+  if (angle === 180 || angle === 270) raw *= -1;
+  gyroAccept(raw, 'MOTION');
+}
+function attachGyroListeners() {
+  if (gyro.listenersAttached) return;
+  window.addEventListener('deviceorientation', onDeviceOrientation, true);
+  window.addEventListener('deviceorientationabsolute', onDeviceOrientation, true);
+  window.addEventListener('devicemotion', onDeviceMotion, true);
+  gyro.listenersAttached = true;
+  gyro.status = 'WAITING FOR SENSOR';
+}
+function detachGyroListeners() {
+  window.removeEventListener('deviceorientation', onDeviceOrientation, true);
+  window.removeEventListener('deviceorientationabsolute', onDeviceOrientation, true);
+  window.removeEventListener('devicemotion', onDeviceMotion, true);
+  gyro.listenersAttached = false;
 }
 function setGyroEnabled(enabled) {
   if (!enabled) {
-    gyro.enabled = false; gyro.ready = false;
-    window.removeEventListener('deviceorientation', onDeviceOrientation);
+    gyro.enabled = false; gyro.ready = false; gyro.status = 'OFF';
+    settings.gyroEnabled = false; saveSettings(); detachGyroListeners();
     return;
   }
-  if (!gyro.supported) { gyro.enabled = false; return; }
-  const activate = () => { gyro.enabled = true; gyro.ready = false; window.addEventListener('deviceorientation', onDeviceOrientation); };
+  if (!gyro.supported) { gyro.enabled = false; gyro.status = 'NO SENSOR API'; return; }
+  const activate = () => {
+    gyro.enabled = true; gyro.ready = false; gyro.eventCount = 0;
+    gyro.lastEventAt = 0; gyro.lastOrientationAt = 0; gyro.source = 'WAITING';
+    settings.gyroEnabled = true; saveSettings(); attachGyroListeners();
+  };
   const D = window.DeviceOrientationEvent;
   if (D && typeof D.requestPermission === 'function') {
-    D.requestPermission().then(state => { if (state === 'granted') activate(); else { gyro.enabled = false; gyro.ready = false; } })
-      .catch(() => { gyro.enabled = false; gyro.ready = false; });
+    D.requestPermission().then(state => {
+      if (state === 'granted') activate();
+      else { gyro.enabled = false; gyro.status = 'PERMISSION DENIED'; settings.gyroEnabled = false; saveSettings(); }
+    }).catch(() => { gyro.enabled = false; gyro.status = 'PERMISSION ERROR'; settings.gyroEnabled = false; saveSettings(); });
   } else activate();
 }
 function calibrateGyro() {
-  if (gyro.enabled && Number.isFinite(gyro.tilt)) { gyro.neutral = gyro.tilt; gyro.ready = true; }
+  if (gyro.enabled && gyro.eventCount > 0) {
+    gyro.neutral = gyro.tilt; gyro.ready = true; gyro.status = 'CALIBRATED';
+  } else gyro.status = 'NO SENSOR DATA — TILT PHONE / CHECK PERMISSION';
+}
+function gyroStatusLines() {
+  if (!gyro.enabled) return ['GYRO OFF · TOUCH CONTROLS ACTIVE', gyro.status];
+  if (!gyro.eventCount) return ['WAITING FOR PHONE SENSOR DATA', gyro.status];
+  const age = performance.now() - gyro.lastEventAt;
+  if (age > 2500) return ['SENSOR DATA STOPPED', 'CHECK DEVICE SENSOR PERMISSION'];
+  return ['SENSOR ' + gyro.source + ' · TILT ' + gyro.tilt.toFixed(1) + '°',
+    'NEUTRAL ' + gyro.neutral.toFixed(1) + '° · ' + gyro.status];
+}
+if (settings.gyroEnabled) {
+  if (window.DeviceOrientationEvent && typeof window.DeviceOrientationEvent.requestPermission === 'function') {
+    gyro.status = 'TAP GYRO ON TO GRANT PERMISSION';
+  } else setGyroEnabled(true);
 }
 function btnGeom() { return { x: 72 * UI, y: H / 2, r: 44 * UI }; }
 function inBtn(x, y) { const b = btnGeom(); return Math.hypot(x - b.x, y - b.y) < b.r * 1.2; }
@@ -828,9 +916,12 @@ function step(dt) {
 }
 function stepGround(dt) {
   let [fx, fz] = fdir(pl.fa);
-  if (gyro.enabled && gyro.ready) {
-    const steer = clamp((gyro.tilt - gyro.neutral) / 28, -1, 1);
-    pl.fa += steer * 1.35 * dt;
+  if (gyro.enabled && gyro.ready && performance.now() - gyro.lastEventAt < 2500) {
+    let delta = (gyro.tilt - gyro.neutral) * (settings.gyroInvert ? -1 : 1);
+    if (Math.abs(delta) < 2.2) delta = 0;
+    else delta -= Math.sign(delta) * 2.2;
+    const steer = clamp(delta / 22, -1, 1) * SENSITIVITY[settings.gyroSensitivity] * 1.35;
+    pl.fa += steer * dt;
     [fx, fz] = fdir(pl.fa);
   }
   if (pl.carve) { const c = pl.carve, k = Math.min(dt, c.t); pl.fa += c.rate * k; c.t -= dt; if (c.t <= 0) pl.carve = null; [fx, fz] = fdir(pl.fa); }
@@ -1149,6 +1240,27 @@ function button(label, x, y, w, h, fn, col) {
   uiBtns.push({ x, y, w, h, fn });
 }
 function menuBackButton() { button('BACK', 28 * UI, H - 66 * UI, 130 * UI, 42 * UI, () => { menuPage = 'home'; }, '#65527f'); }
+let settingsReturn = 'home';
+function openSettings(from) { settingsReturn = from; menuPage = 'settings'; }
+function drawSettingsPanel(px, py, pw, u) {
+  const bx = px + 8 * u, bw = pw - 16 * u, bh = 38 * u, gap = 7 * u;
+  const y = py + 22 * u;
+  txt('SETTINGS', px + pw / 2, py - 2 * u, 21 * u, '#3df5ff', 'center');
+  button(gyro.enabled ? 'GYRO STEERING: ON' : 'GYRO STEERING: OFF', bx, y, bw, bh,
+    () => setGyroEnabled(!gyro.enabled), gyro.enabled ? '#287f91' : '#66527f');
+  button('SENSITIVITY: ' + SENSITIVITY_NAMES[settings.gyroSensitivity], bx, y + bh + gap, bw, bh, () => {
+    settings.gyroSensitivity = (settings.gyroSensitivity + 1) % SENSITIVITY.length; saveSettings();
+  }, '#6650a4');
+  button('INVERT TILT: ' + (settings.gyroInvert ? 'ON' : 'OFF'), bx, y + (bh + gap) * 2, bw, bh, () => {
+    settings.gyroInvert = !settings.gyroInvert; saveSettings();
+  }, '#6650a4');
+  button('CALIBRATE NEUTRAL ANGLE', bx, y + (bh + gap) * 3, bw, bh, () => calibrateGyro(), '#287f91');
+  const status = gyroStatusLines();
+  txt(status[0], px + pw / 2, y + (bh + gap) * 4 + 1 * u, 11 * u, '#ffd23f', 'center', 'Bangers', false);
+  txt(status[1], px + pw / 2, y + (bh + gap) * 4 + 17 * u, 10 * u, '#ffffffbb', 'center', 'Bangers', false);
+  txt('TOUCH CONTROLS REMAIN AVAILABLE', px + pw / 2, y + (bh + gap) * 4 + 34 * u, 10 * u, '#ffffff88', 'center', 'Bangers', false);
+  button('BACK', bx, py + 267 * u, bw, 36 * u, () => { menuPage = settingsReturn; }, '#65527f');
+}
 function startGame() { newRun(); snapRig = true; updateCam(0, true); mode = 'play'; banner('THE BATHROOM', 'Two minutes. Go big.', '#3df5ff'); }
 function pauseGame() { if (mode === 'play') { mode = 'pause'; input.btn = null; input.gestures.clear(); } }
 function exitToMenu() {
@@ -1174,9 +1286,10 @@ function drawTitle() {
   txt('FINGERBOARD MAYHEM', W * 0.29, H * 0.48, 17 * u, '#fff', 'center');
   txt('ONE BOARD. TEN FINGERS. ZERO CHILL.', W * 0.29, H * 0.55, 12 * u, '#ffffffbb', 'center', 'Bangers', false);
 
-  const px = W * 0.59, pw = Math.min(300 * u, W * 0.34), ph = 48 * u, gap = 12 * u;
+  const px = W * 0.59, pw = Math.min(300 * u, W * 0.34), ph = 44 * u, gap = 9 * u;
   const py = H * 0.23;
-  rrect(px - 18 * u, py - 22 * u, pw + 36 * u, 3 * ph + 2 * gap + 56 * u, 12 * u);
+  const panelH = menuPage === 'settings' ? 320 * u : menuPage === 'controls' ? 292 * u : menuPage === 'home' ? 4 * ph + 3 * gap + 58 * u : 3 * ph + 2 * gap + 56 * u;
+  rrect(px - 18 * u, py - 22 * u, pw + 36 * u, panelH, 12 * u);
   ctx.fillStyle = 'rgba(26,15,36,0.88)'; ctx.fill();
   ctx.lineWidth = 2 * u; ctx.strokeStyle = '#ffffff35'; ctx.stroke();
   if (menuPage === 'home') {
@@ -1185,7 +1298,8 @@ function drawTitle() {
     button('PLAY', px, py + 24 * u, pw, ph * pulse, () => startGame(), '#ff3d7f');
     button('HOW TO PLAY', px, py + 24 * u + ph + gap, pw, ph, () => { menuPage = 'controls'; }, '#6650a4');
     button('UPDATE STATUS', px, py + 24 * u + (ph + gap) * 2, pw, ph, () => { menuPage = 'updates'; }, '#287f91');
-    txt(best ? 'PERSONAL BEST  ' + fmt(best) : 'NO HIGH SCORE YET', px + pw / 2, py + 24 * u + (ph + gap) * 3 + 12 * u, 13 * u, '#ffd23f', 'center');
+    button('SETTINGS', px, py + 24 * u + (ph + gap) * 3, pw, ph, () => openSettings('home'), '#287f91');
+    txt(best ? 'PERSONAL BEST  ' + fmt(best) : 'NO HIGH SCORE YET', px + pw / 2, py + 24 * u + (ph + gap) * 4 + 12 * u, 13 * u, '#ffd23f', 'center');
     txt('BUILD 0.6-HAND  ·  EARLY ACCESS', W - 18 * u, H - 15 * u, 10 * u, '#ffffff88', 'right', 'Bangers', false);
   } else if (menuPage === 'controls') {
     txt('HOW TO PLAY', px + pw / 2, py - 2 * u, 21 * u, '#3df5ff', 'center');
@@ -1203,6 +1317,8 @@ function drawTitle() {
       txt(it[1], px + 8 * u, yy + 16 * u, 11 * u, '#fff', 'left', 'Bangers', false);
     });
     menuBackButton();
+  } else if (menuPage === 'settings') {
+    drawSettingsPanel(px, py, pw, u);
   } else if (menuPage === 'updates') {
     txt('UPDATE STATUS', px + pw / 2, py - 2 * u, 21 * u, '#3df5ff', 'center');
     txt('CURRENT BUILD', px + 12 * u, py + 38 * u, 13 * u, '#ffd23f', 'left');
@@ -1214,16 +1330,21 @@ function drawTitle() {
   }
 }
 function drawPause() {
-  drawHUD(0); ctx.fillStyle = 'rgba(23,16,42,0.7)'; ctx.fillRect(0, 0, W, H); const u = UI;
+  drawHUD(0); ctx.fillStyle = 'rgba(23,16,42,0.78)'; ctx.fillRect(0, 0, W, H); const u = UI;
+  if (menuPage === 'settings') {
+    const pw = Math.min(330 * u, W * 0.42), px = W * 0.29 - pw / 2, py = H * 0.2;
+    rrect(px - 18 * u, py - 22 * u, pw + 36 * u, 320 * u, 12 * u);
+    ctx.fillStyle = 'rgba(26,15,36,0.94)'; ctx.fill();
+    ctx.lineWidth = 2 * u; ctx.strokeStyle = '#ffffff35'; ctx.stroke();
+    drawSettingsPanel(px, py, pw, u);
+    return;
+  }
   txt('PAUSED', W * 0.3, H * 0.18, 48 * u, '#ffd23f', 'center');
-  const bx = W * 0.3 - 110 * u, bw = 220 * u, bh = 42 * u, by = H * 0.36, gap = 8 * u;
+  const bx = W * 0.3 - 110 * u, bw = 220 * u, bh = 44 * u, by = H * 0.34, gap = 10 * u;
   button('RESUME', bx, by, bw, bh, () => { mode = 'play'; }, '#3df5ff');
   button('RESTART', bx, by + (bh + gap), bw, bh, () => startGame());
-  button(gyro.enabled ? 'GYRO: ON' : 'GYRO: OFF', bx, by + (bh + gap) * 2, bw, bh, () => setGyroEnabled(!gyro.enabled), '#287f91');
-  button('CALIBRATE GYRO', bx, by + (bh + gap) * 3, bw, bh, () => calibrateGyro(), '#6650a4');
-  button('EXIT TO MENU', bx, by + (bh + gap) * 4, bw, bh, () => exitToMenu(), '#a83255');
-  const gyroHint = !gyro.supported ? 'MOTION SENSOR NOT AVAILABLE' : !gyro.enabled ? 'OPTIONAL TILT STEERING' : gyro.ready ? 'TILT LEFT / RIGHT TO STEER' : 'WAITING FOR MOTION SENSOR…';
-  txt(gyroHint, bx + bw / 2, by + (bh + gap) * 5 + 2 * u, 11 * u, '#ffffffbb', 'center', 'Bangers', false);
+  button('SETTINGS', bx, by + (bh + gap) * 2, bw, bh, () => openSettings('pause'), '#287f91');
+  button('EXIT TO MENU', bx, by + (bh + gap) * 3, bw, bh, () => exitToMenu(), '#a83255');
   txt('GOALS', W * 0.72, H * 0.18, 26 * u, '#7cff6b', 'center');
   S.goals.forEach((g, i) => txt((g.done ? '✔ ' : '○ ') + g.text, W * 0.56, H * 0.28 + i * 22 * u, 15 * u, g.done ? '#7cff6b' : '#fff', 'left', 'Bangers', false));
 }
@@ -1283,6 +1404,6 @@ function render(dt) {
 function frame(ts) { const now = ts / 1000, dt = Math.min(0.05, now - (last || now)); last = now; tick(dt); render(dt); requestAnimationFrame(frame); }
 
 newRun(); snapRig = true;
-window.KU = { celebrate, updateHand, HAND, EXTRA, fingerF, fingerB, poseDigit, beatOff, get clock() { return clock; }, get tscale() { return tscale; }, get S() { return S; }, get pl() { return pl; }, get mode() { return mode; }, set mode(m) { mode = m; }, input, tick, render, startGame, airTap, airSwipe, doKick, jump, groundSwipe, pDown, pMove, pUp, Hgt, TREE, camera, renderer, updateCam, syncRig, btnRelease, step, scene, applyPose, ANIM, get lastPose() { return lastPose; } };
+window.KU = { celebrate, updateHand, HAND, EXTRA, fingerF, fingerB, poseDigit, beatOff, gyro, settings, setGyroEnabled, calibrateGyro, get clock() { return clock; }, get tscale() { return tscale; }, get S() { return S; }, get pl() { return pl; }, get mode() { return mode; }, set mode(m) { mode = m; }, input, tick, render, startGame, airTap, airSwipe, doKick, jump, groundSwipe, pDown, pMove, pUp, Hgt, TREE, camera, renderer, updateCam, syncRig, btnRelease, step, scene, applyPose, ANIM, get lastPose() { return lastPose; } };
 if (!window.KU_TEST) { const go = () => requestAnimationFrame(frame); if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('30px Bangers'), document.fonts.load('30px Marker')]).then(() => { buildLetters(); go(); }, go); else go(); }
 })();
