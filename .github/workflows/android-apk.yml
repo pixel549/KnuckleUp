@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build and publish Knuckle Up Android update
 
 on:
   push:
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -29,11 +29,29 @@ jobs:
         run: |
           chmod +x build.sh
           ./build.sh
+          cp build/out/knuckleup-aligned-debugSigned.apk build/out/KnuckleUp.apk
 
-      - name: Publish installable APK
+      - name: Read release version
+        id: version
+        run: |
+          VERSION=$(grep 'versionName:' KnuckleUp-source/apk/apktool.yml | awk '{print $2}' | tr -d "'")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Keep build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: knuckleup-0.7-hand
-          path: KnuckleUp-source/build/out/knuckleup-aligned-debugSigned.apk
+          name: knuckleup-${{ steps.version.outputs.version }}
+          path: KnuckleUp-source/build/out/KnuckleUp.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
+
+      - name: Publish in-game update
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: Knuckle Up ${{ steps.version.outputs.version }}
+          target_commitish: main
+          generate_release_notes: true
+          make_latest: true
+          files: KnuckleUp-source/build/out/KnuckleUp.apk
