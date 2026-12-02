@@ -1,0 +1,39 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "KnuckleUp-source/**"
+      - ".github/workflows/android-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Build signed APK
+        working-directory: KnuckleUp-source
+        run: |
+          chmod +x build.sh
+          ./build.sh
+
+      - name: Publish installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: knuckleup-0.5-hand
+          path: KnuckleUp-source/build/out/knuckleup-aligned-debugSigned.apk
+          if-no-files-found: error
+          retention-days: 14
