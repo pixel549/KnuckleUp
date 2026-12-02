@@ -581,6 +581,9 @@ function readSettings() {
   catch (e) { return defaults; }
 }
 const settings = readSettings();
+settings.gyroSensitivity = clamp(Math.round(Number(settings.gyroSensitivity) || 0), 0, 2);
+settings.gyroInvert = !!settings.gyroInvert;
+settings.gyroEnabled = !!settings.gyroEnabled;
 function saveSettings() {
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
 }
@@ -609,7 +612,8 @@ function onDeviceOrientation(e) {
   let raw = landscape ? e.beta : e.gamma;
   if (typeof raw !== 'number' || !Number.isFinite(raw)) raw = landscape ? e.gamma : e.beta;
   if (typeof raw !== 'number' || !Number.isFinite(raw)) return;
-  if (angle === 180 || angle === 270) raw *= -1;
+  const rotation = ((angle % 360) + 360) % 360;
+  if (rotation === 180 || rotation === 270) raw *= -1;
   gyro.lastOrientationAt = performance.now();
   gyroAccept(raw, 'ORIENTATION');
 }
@@ -621,7 +625,8 @@ function onDeviceMotion(e) {
   const angle = (screen.orientation && Number.isFinite(screen.orientation.angle))
     ? screen.orientation.angle : (Number(window.orientation) || 0);
   let raw = Math.atan2(a.x, Math.sqrt(a.y * a.y + a.z * a.z)) * 180 / Math.PI;
-  if (angle === 180 || angle === 270) raw *= -1;
+  const rotation = ((angle % 360) + 360) % 360;
+  if (rotation === 180 || rotation === 270) raw *= -1;
   gyroAccept(raw, 'MOTION');
 }
 function attachGyroListeners() {
@@ -1404,6 +1409,6 @@ function render(dt) {
 function frame(ts) { const now = ts / 1000, dt = Math.min(0.05, now - (last || now)); last = now; tick(dt); render(dt); requestAnimationFrame(frame); }
 
 newRun(); snapRig = true;
-window.KU = { celebrate, updateHand, HAND, EXTRA, fingerF, fingerB, poseDigit, beatOff, gyro, settings, setGyroEnabled, calibrateGyro, get clock() { return clock; }, get tscale() { return tscale; }, get S() { return S; }, get pl() { return pl; }, get mode() { return mode; }, set mode(m) { mode = m; }, input, tick, render, startGame, airTap, airSwipe, doKick, jump, groundSwipe, pDown, pMove, pUp, Hgt, TREE, camera, renderer, updateCam, syncRig, btnRelease, step, scene, applyPose, ANIM, get lastPose() { return lastPose; } };
+window.KU = { celebrate, updateHand, HAND, EXTRA, fingerF, fingerB, poseDigit, beatOff, gyro, settings, setGyroEnabled, calibrateGyro, onDeviceOrientation, onDeviceMotion, get clock() { return clock; }, get tscale() { return tscale; }, get S() { return S; }, get pl() { return pl; }, get mode() { return mode; }, set mode(m) { mode = m; }, input, tick, render, startGame, airTap, airSwipe, doKick, jump, groundSwipe, pDown, pMove, pUp, Hgt, TREE, camera, renderer, updateCam, syncRig, btnRelease, step, scene, applyPose, ANIM, get lastPose() { return lastPose; } };
 if (!window.KU_TEST) { const go = () => requestAnimationFrame(frame); if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('30px Bangers'), document.fonts.load('30px Marker')]).then(() => { buildLetters(); go(); }, go); else go(); }
 })();
