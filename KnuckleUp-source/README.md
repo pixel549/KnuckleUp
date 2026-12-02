@@ -36,4 +36,7 @@ Bump `versionCode` in `apk/apktool.yml` each build. Keep `resources.arsc` in `do
 | HUD, menus | `drawHUD`, `drawPrompts` |
 | Audio (WebAudio funk loop + SFX) | `audioInit`, `SFX` |
 
+## Design briefs
+- [Physics, momentum & vertical level pass](docs/PHYSICS_MOMENTUM_VERTICAL_LEVELS.md) — momentum tuning goals, layered collision requirements, a vertical Bathroom prototype, and additional level themes.
+
 Licences: Three.js r149 (MIT, `www/LICENSE-three.txt`), Bangers + Permanent Marker fonts (OFL, in `www/fonts/`).
