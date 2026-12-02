@@ -11,7 +11,7 @@ on:
       - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   actions: read
 jobs:
   build:
@@ -22,6 +22,21 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Prepare persistent practice signing key
+        working-directory: .
+        env:
+          KEY_PASS: knuckleup-practice-key
+        run: |
+          KEYSTORE=KnuckleUp-source/tools/knuckleup-practice.keystore
+          mkdir -p KnuckleUp-source/tools
+          if [ ! -f "$KEYSTORE" ]; then
+            keytool -genkeypair -v -keystore "$KEYSTORE" -storepass "$KEY_PASS" -alias knuckleup -keypass "$KEY_PASS" -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Knuckle Up Practice, OU=Development, O=Knuckle Up, L=Albany, ST=WA, C=AU"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add "$KEYSTORE"
+            git commit -m "Add stable practice APK signing key"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
       - name: Build signed debug APK
         working-directory: KnuckleUp-source
         run: |
