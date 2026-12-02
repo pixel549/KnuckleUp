@@ -1152,6 +1152,7 @@ function exitToMenu() {
   input.btn = null; input.gestures.clear();
   endFocus(); endShowFocus(); tscale = 1; slow = 0; hitstop = 0;
   if (AU.on) { AU.roll.g.gain.value = 0; AU.grind.g.gain.value = 0; }
+  newRun(); snapRig = true;
   menuPage = 'home'; mode = 'title';
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pauseGame(); if (AU.ctx) AU.ctx.suspend(); } else if (AU.ctx) AU.ctx.resume(); });
