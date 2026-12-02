@@ -40,6 +40,8 @@
     invoke-virtual {v1, v2}, Landroid/webkit/WebSettings;->setAllowFileAccess(Z)V
     const/4 v3, 0x0
     invoke-virtual {v1, v3}, Landroid/webkit/WebSettings;->setMediaPlaybackRequiresUserGesture(Z)V
+    const-string v2, "KnuckleUpNative"
+    invoke-virtual {v0, p0, v2}, Landroid/webkit/WebView;->addJavascriptInterface(Ljava/lang/Object;Ljava/lang/String;)V
     invoke-virtual {p0, v0}, Lau/jake/knuckleup/MainActivity;->setContentView(Landroid/view/View;)V
     const-string v1, "file:///android_asset/www/index.html"
     invoke-virtual {v0, v1}, Landroid/webkit/WebView;->loadUrl(Ljava/lang/String;)V
@@ -73,5 +75,27 @@
     if-eqz v0, :done
     invoke-virtual {v0}, Landroid/webkit/WebView;->onResume()V
     :done
+    return-void
+.end method
+
+.method public downloadApk(Ljava/lang/String;)V
+    .registers 6
+    const-string v0, "download"
+    invoke-virtual {p0, v0}, Lau/jake/knuckleup/MainActivity;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+    move-result-object v0
+    check-cast v0, Landroid/app/DownloadManager;
+    invoke-static {p1}, Landroid/net/Uri;->parse(Ljava/lang/String;)Landroid/net/Uri;
+    move-result-object v1
+    new-instance v2, Landroid/app/DownloadManager$Request;
+    invoke-direct {v2, v1}, Landroid/app/DownloadManager$Request;-><init>(Landroid/net/Uri;)V
+    const-string v1, "Knuckle Up update"
+    invoke-virtual {v2, v1}, Landroid/app/DownloadManager$Request;->setTitle(Ljava/lang/CharSequence;)Landroid/app/DownloadManager$Request;
+    const-string v1, "Downloading the latest Knuckle Up APK"
+    invoke-virtual {v2, v1}, Landroid/app/DownloadManager$Request;->setDescription(Ljava/lang/CharSequence;)Landroid/app/DownloadManager$Request;
+    const-string v1, "application/vnd.android.package-archive"
+    invoke-virtual {v2, v1}, Landroid/app/DownloadManager$Request;->setMimeType(Ljava/lang/String;)Landroid/app/DownloadManager$Request;
+    const/4 v1, 0x1
+    invoke-virtual {v2, v1}, Landroid/app/DownloadManager$Request;->setNotificationVisibility(I)Landroid/app/DownloadManager$Request;
+    invoke-virtual {v0, v2}, Landroid/app/DownloadManager;->enqueue(Landroid/app/DownloadManager$Request;)J
     return-void
 .end method
