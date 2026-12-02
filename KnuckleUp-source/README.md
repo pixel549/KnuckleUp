@@ -9,7 +9,7 @@ A fingerboard game: two fingers, one deck, a giant bathroom. HTML5 + Three.js, w
 
 ## Build the APK
 `./build.sh` (Java 11+). It uses Apktool + uber-apk-signer; there is no Android SDK/Gradle. The app is `apk/smali/.../MainActivity.smali` (a WebView loading `assets/www/index.html`).
-Bump `versionCode` in `apk/apktool.yml` each build. Keep `resources.arsc` in `doNotCompress` (otherwise Android 11+ says "App not installed").
+Bump `versionCode` in `apk/apktool.yml` each build. **Never change the signing key** and keep `resources.arsc` in `doNotCompress`, or Android says "App not installed": see [`docs/ANDROID_INSTALL_RULES.md`](../docs/ANDROID_INSTALL_RULES.md). `build.sh` enforces both.
 
 ## Where things live in game.js
 | What | Search for |
@@ -33,8 +33,8 @@ The Android build checks the latest **published GitHub Release** on startup. It 
 
 To publish an update:
 1. Set `versionCode` (increase it) and `versionName` in `apk/apktool.yml` (the build script syncs the checker version into the APK).
-2. Build the APK with the same signing key used for the installed app.
+2. Build with `./build.sh` (it signs with the one stable key and refuses to produce an APK that can't update an install).
 3. Publish a GitHub Release with a matching version tag (for example, `v0.5-hand`) and attach the signed APK.
 4. The next launch of an older installed build will notice the release.
 
-Android still requires the player to approve the APK installation. Keep the signing key stable; APKs signed with a different key cannot update an existing install.
+Android still requires the player to approve the APK installation.
