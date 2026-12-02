@@ -562,7 +562,7 @@ function flash(text, col) { S.popups = S.popups.filter(p => !p.flash); S.popups.
 
 /* ================= input ================= */
 const input = { btn: null, gestures: new Map(), kb: {} };
-function btnGeom() { return { x: W / 2, y: 56 * UI, r: 44 * UI }; }
+function btnGeom() { return { x: 72 * UI, y: H / 2, r: 44 * UI }; }
 function inBtn(x, y) { const b = btnGeom(); return Math.hypot(x - b.x, y - b.y) < b.r * 1.2; }
 function inPause(x, y) { return x > W - 70 * UI && y < 64 * UI; }
 function pDown(id, x, y) {
@@ -571,7 +571,9 @@ function pDown(id, x, y) {
   if (inPause(x, y)) { pauseGame(); return; }
   const g = { id, x0: x, y0: y, x, y, t0: performance.now() / 1000, path: [[x, y]], done: false };
   if (pl.st === 'air' && airTap(x, y)) { g.done = true; input.gestures.set(id, g); return; }
-  if (inBtn(x, y) && !input.btn) { input.btn = { id, t0: clock }; return; }
+  // The left-centre jump pad is a ground control only. In the air, both thumbs
+  // remain free to tap prompts or swipe for tricks, including over this area.
+  if (pl.st !== 'air' && inBtn(x, y) && !input.btn) { input.btn = { id, t0: clock }; return; }
   input.gestures.set(id, g);
   if (pl.air && pl.air.trace) traceFeed(x, y);
 }
@@ -632,7 +634,8 @@ function groundSwipe(g) {
   const th1 = Math.hypot(pe[0] - p2[0], pe[1] - p2[1]) > 4 ? swipeAngle(pe[0] - p2[0], pe[1] - p2[1]) : th0;
   const dur = Math.max(0.03, performance.now() / 1000 - g.t0), flick = clamp((len / dur) / (H * 2.2), 0.6, 1.35);
   const strength = clamp(len / (H * 0.4), 0.45, 1) * flick;
-  if (Math.abs(tot) < 1.35 && dy < 0) doKick(th0, wrapA(th1 - th0), strength);
+  // Right thumb owns the forward kick: flick up on the right half of the screen.
+  if (Math.abs(tot) < 1.35 && dy < 0 && g.x0 > W * 0.5) doKick(th0, wrapA(th1 - th0), strength);
   else if (Math.abs(dx) > Math.abs(dy)) pl.carve = { rate: -sgn(dx) * 1.7 * strength, t: 0.45 }; // sideways swipe = lean/carve, no kick
 }
 function doKick(th0, curl, strength) {
@@ -1024,7 +1027,7 @@ function drawHUD(dt) {
     txt(b.big, 0, -6 * u, 28 * u, b.col, 'center'); txt(b.small, 0, 17 * u, 14 * u, '#fff', 'center', 'Bangers', false); ctx.restore();
     if (b.t > 2.5) S.banners.shift();
   }
-  // the drop / jump button: top centre, so swipes (which start elsewhere) never touch it
+  // Left-thumb jump button: left-centre, away from the right-thumb kick lane.
   if (pl.st !== 'air') {
     const B = btnGeom(), held = !!input.btn, ch = held ? clamp((clock - (pl.btnT0 || clock)) / CHARGE_T, 0, 1) : 0;
     const cd = clock - focusEnd < FOCUS_CD, off = beatOff(), inWin = Math.abs(off) < FOCUS_WIN && !cd;
@@ -1033,8 +1036,8 @@ function drawHUD(dt) {
     ctx.globalAlpha = cd ? 0.25 : 0.35 + 0.65 * cue; ctx.beginPath(); ctx.arc(B.x, B.y, cr, 0, TAU); ctx.lineWidth = (3 + cue * 4) * u; ctx.strokeStyle = inWin ? '#ffd23f' : '#fff'; ctx.stroke(); ctx.globalAlpha = 1;
     ctx.beginPath(); ctx.arc(B.x, B.y, B.r * (held ? 0.92 : 1), 0, TAU); ctx.fillStyle = inWin && held ? '#ffd23fdd' : held ? '#ff3d7fcc' : '#ff3d7f88'; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = OUT; ctx.stroke();
     if (ch > 0) { ctx.beginPath(); ctx.arc(B.x, B.y, B.r + 7 * u, -Math.PI / 2, -Math.PI / 2 + TAU * ch); ctx.lineWidth = 7 * u; ctx.strokeStyle = ch >= 1 ? '#ffd23f' : '#3df5ff'; ctx.stroke(); }
-    txt(held ? 'RELEASE' : 'DROP', B.x, B.y + 2, (held ? 14 : 22) * u, '#fff', 'center');
-    if (S.jumps < 4 && !held && S.seenKick) txt('tap = hop · hold = big air · let go ON THE BEAT = FOCUS', B.x, B.y + B.r + 22 * u, 13 * u, '#fff', 'center', 'Bangers', false);
+    txt(held ? 'RELEASE' : 'JUMP', B.x, B.y + 2, (held ? 14 : 22) * u, '#fff', 'center');
+    if (S.jumps < 4 && !held && S.seenKick) txt('LEFT: hold jump · RIGHT: flick up to kick · AIR: use both thumbs', W / 2, H - 42 * u, 13 * u, '#fff', 'center', 'Bangers', false);
   }
   // flow meter (rapid swipes)
   if (pl.flow > 0) { for (let i = 0; i < FLOW_MAX; i++) { ctx.fillStyle = i < pl.flow ? (pl.flow >= FLOW_MAX ? '#ffd23f' : '#7cff6b') : '#ffffff30'; rrect(18 * u + i * 13 * u, H - 62 * u, 10 * u, 16 * u, 3 * u); ctx.fill(); } txt('FLOW', 18 * u, H - 74 * u, 13 * u, '#7cff6b', 'left'); }
