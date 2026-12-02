@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Knuckle Up</title>
+<style>
+@font-face{font-family:'Bangers';src:url('fonts/bangers.woff2') format('woff2');font-display:block}
+@font-face{font-family:'Marker';src:url('fonts/marker.woff2') format('woff2');font-display:block}
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#17102a;touch-action:none;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+canvas{display:block;position:fixed;left:0;top:0;touch-action:none}
+#rot{display:none;position:fixed;inset:0;background:#17102a;color:#ffd23f;font:28px 'Bangers',sans-serif;
+  letter-spacing:2px;align-items:center;justify-content:center;text-align:center;z-index:5}
+@media (orientation:portrait){#rot{display:flex}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="hud"></canvas>
+<div id="rot">TURN YOUR PHONE SIDEWAYS<br>KNUCKLE UP</div>
+<script src="three.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

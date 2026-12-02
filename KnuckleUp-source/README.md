@@ -1,0 +1,29 @@
+# Knuckle Up! (source)
+
+A fingerboard game: two fingers, one deck, a giant bathroom. HTML5 + Three.js, wrapped in an Android WebView.
+
+## Run / edit
+- `www/index.html` opens straight in desktop Chrome (no server needed). Everything is in `www/game.js` (~1100 lines, one IIFE).
+- Desktop test keys: **W** kick, **Q/E** angled kick, **A/D** carve, **Space** hold/release = drop/jump, **1-4** the four trick quarters, **Left/Right** spin, **P** pause. Mouse drags work as swipes.
+- `window.KU_TEST = true` (set before load) stops the auto loop and exposes `window.KU` for scripted tests (see `test/`, Playwright).
+
+## Build the APK
+`./build.sh` (Java 11+). It uses Apktool + uber-apk-signer; there is no Android SDK/Gradle. The app is `apk/smali/.../MainActivity.smali` (a WebView loading `assets/www/index.html`).
+Bump `versionCode` in `apk/apktool.yml` each build. Keep `resources.arsc` in `doNotCompress` (otherwise Android 11+ says "App not installed").
+
+## Where things live in game.js
+| What | Search for |
+|---|---|
+| Tuning (kick, flow, jump, focus) | `/* tuning */`, `KICK`, `POP_MIN`, `FOCUS_` |
+| Level shapes, rails, letters, goals | `HAMPER`, `KICKER`, `RAILS`, `LETTERS0`, `GOALS0` |
+| Trick tree + showcase stunts | `const TREE`, `SHAPES`, `SHOW_POSE` |
+| Trick animations | `const ANIM` (pose channels: roll, yaw, pitch, lift, tips, curlF/B, splay, tri, ext) |
+| Fingers (3-joint IK), extra fingers, full hand | `makeDigit`, `poseDigit`, `EXTRA`, `HAND`, `HPOSE` |
+| Ground swipes / kick / flow | `groundSwipe`, `doKick` |
+| Jump + FOCUS (beat-timed slow-mo) | `btnRelease`, `jump`, `perfectRelease`, `startFocus` |
+| Air prompts + scoring on completion | `airTap`, `awardNode`, `completeAward`, `stepAirAnims` |
+| Landing rules (stack / carry on) | `land`, `STACK_ANGLE` |
+| HUD, menus | `drawHUD`, `drawPrompts` |
+| Audio (WebAudio funk loop + SFX) | `audioInit`, `SFX` |
+
+Licences: Three.js r149 (MIT, `www/LICENSE-three.txt`), Bangers + Permanent Marker fonts (OFL, in `www/fonts/`).
