@@ -304,7 +304,7 @@ function fadeOutline(th) {
 const digitXY = (L, th) => { const t3 = th * (1 + FK); return [L[0] + L[1] * Math.cos(th) + L[2] * Math.cos(t3), L[1] * Math.sin(th) + L[2] * Math.sin(t3)]; };
 // o: { L:[prox,mid,dist], r:[radii], col, band (sweatband), fade (own fadeable materials) }
 function makeDigit(o) {
-  const d = { g: new T3.Group(), L: o.L, mats: o.fade ? [] : null, seg: [new T3.Group(), new T3.Group(), new T3.Group()], alpha: 1 };
+  const d = { g: new T3.Group(), L: o.L, mats: o.fade ? [] : null, seg: [new T3.Group(), new T3.Group(), new T3.Group()], alpha: 1, posed: false };
   const tm = col => { const m = toon(col); if (d.mats) { m.transparent = true; d.mats.push(m); } return m; };
   const mk = (geo, m, th, parent) => { const me = new T3.Mesh(geo, m); if (th) { const ol = d.mats ? fadeOutline(th) : outlineMat(th); if (d.mats) d.mats.push(ol); me.add(new T3.Mesh(smoothNormalsGeo(geo), ol)); } parent.add(me); return me; };
   const skin = tm(o.col), nailM = tm(0xffe3d6), creaseM = tm(0x985b43);
@@ -349,13 +349,18 @@ const fingerF = makeDigit({ L: FL, r: FR, col: SKIN, band: true }), fingerB = ma
 rig.add(fingerF.g); rig.add(fingerB.g);
 const _v1 = new T3.Vector3(), _v2 = new T3.Vector3(), _v3 = new T3.Vector3(), _up = new T3.Vector3(0, 1, 0), _q = new T3.Quaternion(), _m = new T3.Matrix4();
 const _bx = new T3.Vector3(), _by = new T3.Vector3(), _bz = new T3.Vector3();
-function orientSeg(g, from, to, front) {
+const _oq = new T3.Quaternion();
+function orientSeg(g, from, to, front, blend) {
   _by.subVectors(to, from).normalize(); _bz.copy(front).addScaledVector(_by, -front.dot(_by)).normalize(); _bx.crossVectors(_by, _bz);
-  _m.makeBasis(_bx, _by, _bz); g.quaternion.setFromRotationMatrix(_m); g.position.copy(from);
+  _m.makeBasis(_bx, _by, _bz); _oq.setFromRotationMatrix(_m);
+  if (blend >= 1) { g.quaternion.copy(_oq); g.position.copy(from); }
+  else { g.quaternion.slerp(_oq, blend); g.position.lerp(from, blend); }
 }
 const _du = new T3.Vector3(), _dn = new T3.Vector3(), _J = [new T3.Vector3(), new T3.Vector3(), new T3.Vector3(), new T3.Vector3()], _dd = new T3.Vector3();
 // base -> tip with the dorsal (knuckle-bulge) side toward `bend`. Planar 3-link solve: PIP flex found by bisection, DIP = 0.67 x PIP.
-function poseDigit(d, base, tip, bend) {
+function poseDigit(d, base, tip, bend, dt) {
+  // Smooth each phalanx independently so gameplay pose changes animate instead of snapping.
+  const blend = d.posed ? 1 - Math.exp(-Math.min(0.05, Math.max(0.001, dt || 0.016)) * 24) : 1;
   const L = d.L; _du.subVectors(tip, base); const dist = clamp(_du.length(), d.dmin, d.dmax); _du.normalize();
   _dn.copy(bend).addScaledVector(_du, -bend.dot(_du)); if (_dn.lengthSq() < 1e-6) _dn.set(0, 1, 0).addScaledVector(_du, -_du.y); _dn.normalize();
   let lo = 0, hi = THMAX; for (let i = 0; i < 18; i++) { const mid = (lo + hi) / 2, [x, y] = digitXY(L, mid); if (Math.hypot(x, y) > dist) lo = mid; else hi = mid; }
@@ -366,8 +371,9 @@ function poseDigit(d, base, tip, bend) {
     const c = Math.cos(hd[i]), s = Math.sin(hd[i]);
     _J[i + 1].copy(_J[i]).addScaledVector(_du, L[i] * c).addScaledVector(_dn, L[i] * s);
     _dd.copy(_dn).multiplyScalar(c).addScaledVector(_du, -s); // dorsal side of this phalanx
-    orientSeg(d.seg[i], _J[i], _J[i + 1], _dd);
+    orientSeg(d.seg[i], _J[i], _J[i + 1], _dd, blend);
   }
+  d.posed = true;
 }
 function setDigitAlpha(d, a) {
   d.alpha = a; d.g.visible = a > 0.01; if (!d.mats) return;
@@ -407,7 +413,7 @@ const HPOSE = {
 };
 const HDUR = 1.7;
 const _hb = new T3.Vector3(), _ht = new T3.Vector3(), _hn = new T3.Vector3();
-function setHandPose(pose, k) { // k = 0..1 how far into the pose (extended fingers unfurl, curled ones close)
+function setHandPose(pose, k, dt) { // k = 0..1 how far into the pose (extended fingers unfurl, curled ones close)
   const P = HPOSE[pose];
   HAND.d.forEach((dd, i) => {
     const ext = P.s[i] === 'e', b = dd.b, fan = P.fan[i];
@@ -417,7 +423,7 @@ function setHandPose(pose, k) { // k = 0..1 how far into the pose (extended fing
       _ht.set(fx, fy, fz); _hn.set(-0.6, 0.3, -0.5);
     } else if (ext) { const ang = fan * k; _ht.set(b.x + Math.sin(ang) * 0.64 * k + 0.0, b.y + Math.cos(ang) * (0.18 + 0.45 * k) + 0.0, 0.02 + 0.06 * Math.sin(k * 3)); _hn.set(0, 0, -1); }
     else { _ht.set(b.x * 0.8, lerp(b.y + 0.3, -0.05, k), lerp(0.02, 0.2, k)); _hn.set(0, 1, 0.25); }
-    poseDigit(dd, b, _ht, _hn);
+    poseDigit(dd, b, _ht, _hn, dt);
   });
 }
 function updateHand(dt) {
@@ -426,7 +432,7 @@ function updateHand(dt) {
   const P = HPOSE[h.pose], t = h.t, fin = clamp((h.dur - t) / 0.35, 0, 1), pop = clamp(t / 0.22, 0, 1);
   const alpha = Math.min(ease(t / 0.18), fin), sc = (0.25 + 0.75 * ease(pop) + 0.12 * Math.sin(Math.PI * pop)) * (0.8 + 0.2 * fin);
   HAND.g.visible = alpha > 0.01; for (const m of HAND.mats) m.opacity = alpha; for (const dd of HAND.d) { dd.g.visible = true; for (const m of dd.mats) m.opacity = alpha; }
-  setHandPose(h.pose, ease((t - 0.1) / 0.35));
+  setHandPose(h.pose, ease((t - 0.1) / 0.35), dt);
   const bob = Math.sin(t * 5) * 0.03, rc = P.recoil ? (Math.exp(-Math.max(0, t - 0.75) * 9) * (t > 0.75 ? 0.4 : 0)) : 0;
   // float in front of the camera, to the right of the board, so it's always readable
   camera.getWorldDirection(_hb); _ht.crossVectors(_hb, _up).normalize();
@@ -452,7 +458,7 @@ function applyPose(P, dt) {
   if (P.splay) { tf.lerp(_v1.set(0.62, hipY - 0.05, 0.18), P.splay); tb.lerp(_v1.set(0.62, hipY - 0.03, -0.14), P.splay); }
   if (P.tri) { tf.lerp(_v1.set(0.3, hipY - 0.4, 0.02), P.tri); tb.lerp(_v1.set(0.3, hipY - 0.4, -0.02), P.tri); }
   const sp = P.splay ? BEND_UP : null;
-  poseDigit(fingerF, hf, tf, sp || BEND_F); poseDigit(fingerB, hb, tb, sp || BEND_B);
+  poseDigit(fingerF, hf, tf, sp || BEND_F, dt); poseDigit(fingerB, hb, tb, sp || BEND_B, dt);
   // fingers 3-5 fade in and reach for the board while a stunt is on
   const ext = P.ext || 0;
   for (const e of EXTRA) {
@@ -463,7 +469,7 @@ function applyPose(P, dt) {
     _v2.set(e.base[0] * (1 + 0.5 * (1 - k)), hipY + 0.02 + e.base[1] + 0.5 * (1 - k), e.base[2]);
     _v3.set(e.grab[0], DECK_TOP + L + tipsUp + 0.01, e.grab[1]);
     _v3.lerp(_v1.set(_v2.x - sd * 0.06, _v2.y - 0.22, _v2.z), 1 - k);
-    poseDigit(e.d, _v2, _v3, _v1.set(sd, 0.55, 0));
+    poseDigit(e.d, _v2, _v3, _v1.set(sd, 0.55, 0), dt);
     setDigitAlpha(e.d, k);
   }
   boardPivot.position.set(0, L, 0);
