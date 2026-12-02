@@ -1300,7 +1300,7 @@ function drawTitle() {
     button('UPDATE STATUS', px, py + 24 * u + (ph + gap) * 2, pw, ph, () => { menuPage = 'updates'; }, '#287f91');
     button('SETTINGS', px, py + 24 * u + (ph + gap) * 3, pw, ph, () => openSettings('home'), '#287f91');
     txt(best ? 'PERSONAL BEST  ' + fmt(best) : 'NO HIGH SCORE YET', px + pw / 2, py + 24 * u + (ph + gap) * 4 + 12 * u, 13 * u, '#ffd23f', 'center');
-    txt('BUILD 0.6-HAND  ·  EARLY ACCESS', W - 18 * u, H - 15 * u, 10 * u, '#ffffff88', 'right', 'Bangers', false);
+    txt('BUILD 0.7-HAND  ·  EARLY ACCESS', W - 18 * u, H - 15 * u, 10 * u, '#ffffff88', 'right', 'Bangers', false);
   } else if (menuPage === 'controls') {
     txt('HOW TO PLAY', px + pw / 2, py - 2 * u, 21 * u, '#3df5ff', 'center');
     const lines = [
@@ -1322,7 +1322,7 @@ function drawTitle() {
   } else if (menuPage === 'updates') {
     txt('UPDATE STATUS', px + pw / 2, py - 2 * u, 21 * u, '#3df5ff', 'center');
     txt('CURRENT BUILD', px + 12 * u, py + 38 * u, 13 * u, '#ffd23f', 'left');
-    txt('KNUCKLE UP 0.6-HAND', px + 12 * u, py + 62 * u, 20 * u, '#fff', 'left');
+    txt('KNUCKLE UP 0.7-HAND', px + 12 * u, py + 62 * u, 20 * u, '#fff', 'left');
     txt('Update checking is not connected yet.', px + 12 * u, py + 108 * u, 13 * u, '#fff', 'left', 'Bangers', false);
     txt('This screen is the home for future', px + 12 * u, py + 132 * u, 12 * u, '#ffffffbb', 'left', 'Bangers', false);
     txt('update alerts and install prompts.', px + 12 * u, py + 151 * u, 12 * u, '#ffffffbb', 'left', 'Bangers', false);
