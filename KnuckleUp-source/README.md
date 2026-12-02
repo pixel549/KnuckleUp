@@ -10,6 +10,13 @@ A fingerboard game: two fingers, one deck, a giant bathroom. HTML5 + Three.js, w
 - Riding fingers now use separated tapered phalanges, visible joint creases and nails; the larger showcase hand has wider finger spacing.
 - `window.KU_TEST = true` (set before load) stops the auto loop and exposes `window.KU` for scripted tests (see `test/`, Playwright).
 
+## In-game updates
+- The title screen includes **CHECK FOR UPDATES**. It checks the latest stable GitHub Release, not unbuilt commits.
+- New APKs download through Android Download Manager. Tap the completed-download notification to open Android's package installer and confirm the update.
+- Android requires confirmation for sideloaded updates. The first update may ask you to allow Knuckle Up to install apps. No third-party installer app is required.
+- Every installable release must increment both `versionCode` and `versionName` in `apk/apktool.yml`.
+- Pushing source changes to `main` builds the APK and publishes it as the latest GitHub Release asset. The in-game checker is `www/update-check.js`; its Android download bridge is in `apk/smali/au/jake/knuckleup/MainActivity.smali`.
+
 ## Build the APK
 `./build.sh` (Java 11+). It uses Apktool + uber-apk-signer; there is no Android SDK/Gradle. The app is `apk/smali/.../MainActivity.smali` (a WebView loading `assets/www/index.html`).
 Bump `versionCode` in `apk/apktool.yml` each build. Keep `resources.arsc` in `doNotCompress` (otherwise Android 11+ says "App not installed").
