@@ -27,3 +27,14 @@ Bump `versionCode` in `apk/apktool.yml` each build. Keep `resources.arsc` in `do
 | Audio (WebAudio funk loop + SFX) | `audioInit`, `SFX` |
 
 Licences: Three.js r149 (MIT, `www/LICENSE-three.txt`), Bangers + Permanent Marker fonts (OFL, in `www/fonts/`).
+
+## Update checker
+The Android build checks the latest **published GitHub Release** on startup. It compares the release tag with the installed version and displays an update notice with a link to the release page. It does not treat ordinary commits, branches, or draft/prerelease builds as updates.
+
+To publish an update:
+1. Set `versionCode` (increase it) and `versionName` in `apk/apktool.yml`.
+2. Build the APK with the same signing key used for the installed app.
+3. Publish a GitHub Release with a matching version tag (for example, `v0.5-hand`) and attach the signed APK.
+4. The next launch of an older installed build will notice the release.
+
+Android still requires the player to approve the APK installation. Keep the signing key stable; APKs signed with a different key cannot update an existing install.
