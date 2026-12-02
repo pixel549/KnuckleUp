@@ -13,13 +13,22 @@ canvas{display:block;position:fixed;left:0;top:0;touch-action:none}
 #rot{display:none;position:fixed;inset:0;background:#17102a;color:#ffd23f;font:28px 'Bangers',sans-serif;
   letter-spacing:2px;align-items:center;justify-content:center;text-align:center;z-index:5}
 @media (orientation:portrait){#rot{display:flex}}
+
+#ku-update{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));z-index:20;display:none;align-items:center;gap:12px;max-width:min(46vw,420px);padding:12px 14px;background:rgba(23,16,42,.94);border:3px solid #ffd23f;border-radius:12px;color:#fff;font:16px 'Bangers',sans-serif;letter-spacing:.5px;box-shadow:0 5px 0 #1a0f24;pointer-events:auto}
+#ku-update-copy{min-width:0;flex:1}
+#ku-update-title{display:block;color:#ffd23f;font-size:20px}
+#ku-update-notes{display:block;margin-top:4px;font:13px 'Marker',sans-serif;line-height:1.25;letter-spacing:0}
+#ku-update-link{flex-shrink:0;padding:9px 12px;border-radius:8px;background:#ff3d7f;color:#fff;text-decoration:none;font:18px 'Bangers',sans-serif;white-space:nowrap}
+#ku-update-close{align-self:flex-start;border:0;background:transparent;color:#fff;font:24px 'Bangers',sans-serif;padding:0 2px;cursor:pointer}
 </style>
 </head>
 <body>
 <canvas id="gl"></canvas>
 <canvas id="hud"></canvas>
 <div id="rot">TURN YOUR PHONE SIDEWAYS<br>KNUCKLE UP</div>
+<aside id="ku-update" role="status" aria-live="polite" aria-hidden="true"><div id="ku-update-copy"><strong id="ku-update-title">UPDATE AVAILABLE</strong><span id="ku-update-notes"></span></div><a id="ku-update-link" href="https://github.com/pixel549/KnuckleUp/releases/latest">OPEN RELEASE</a><button id="ku-update-close" type="button" aria-label="Dismiss update notice">×</button></aside>
 <script src="three.min.js"></script>
 <script src="game.js"></script>
+<script src="update-check.js"></script>
 </body>
 </html>
