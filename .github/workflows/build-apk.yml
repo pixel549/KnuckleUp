@@ -31,7 +31,7 @@ jobs:
           cp build/out/knuckleup-aligned-debugSigned.apk build/KnuckleUp-${SAFE_REF}.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: KnuckleUp-${{ github.ref_name }}-APK
+          name: KnuckleUp-APK
           path: KnuckleUp-source/build/KnuckleUp-*.apk
           if-no-files-found: error
           retention-days: 14
