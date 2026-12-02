@@ -1,61 +1,13 @@
-/* Knuckle Up update notice.
-   Checks published GitHub Releases only; unfinished commits are never offered. */
-(function () {
-  'use strict';
-  const CURRENT_VERSION = '0.5-hand';
-  const RELEASES_API = 'https://api.github.com/repos/pixel549/KnuckleUp/releases/latest';
-  const panel = document.getElementById('ku-update');
-  const title = document.getElementById('ku-update-title');
-  const notes = document.getElementById('ku-update-notes');
-  const link = document.getElementById('ku-update-link');
-  const close = document.getElementById('ku-update-close');
-
-  if (!panel || !title || !notes || !link || !close) return;
-
-  function versionParts(value) {
-    const matches = String(value || '').match(/\d+/g);
-    return matches ? matches.map(Number) : [];
-  }
-  function isNewer(candidate, installed) {
-    const a = versionParts(candidate), b = versionParts(installed);
-    if (!a.length) return false;
-    for (let i = 0; i < Math.max(a.length, b.length); i++) {
-      const x = a[i] || 0, y = b[i] || 0;
-      if (x !== y) return x > y;
-    }
-    return false;
-  }
-  function showRelease(release) {
-    try {
-      if (localStorage.getItem('ku_update_dismissed') === release.tag_name) return;
-    } catch (e) {}
-    title.textContent = 'UPDATE AVAILABLE · ' + release.tag_name;
-    const body = String(release.body || '').replace(/\s+/g, ' ').trim();
-    notes.textContent = body ? body.slice(0, 190) : 'A newer version of Knuckle Up is ready.';
-    link.href = release.html_url || 'https://github.com/pixel549/KnuckleUp/releases/latest';
-    panel.style.display = 'flex';
-    panel.setAttribute('aria-hidden', 'false');
-  }
-  close.addEventListener('click', function () {
-    panel.style.display = 'none';
-    panel.setAttribute('aria-hidden', 'true');
-    try {
-      const tag = title.textContent.split('·').pop().trim();
-      if (tag) localStorage.setItem('ku_update_dismissed', tag);
-    } catch (e) {}
-  });
-
-  // Silent on startup when offline, rate-limited, or no release exists.
-  fetch(RELEASES_API, {
-    headers: { Accept: 'application/vnd.github+json' },
-    cache: 'no-store'
-  }).then(function (response) {
-    if (!response.ok) throw new Error('No published release');
-    return response.json();
-  }).then(function (release) {
-    if (release && !release.draft && !release.prerelease &&
-        release.tag_name && isNewer(release.tag_name, CURRENT_VERSION)) {
-      showRelease(release);
-    }
-  }).catch(function () {});
+/* In-game updater. */
+(function(){'use strict';
+const CURRENT_VERSION='0.15-hand-rig-v2';
+const API='https://api.github.com/repos/pixel549/KnuckleUp/releases/latest';
+const panel=document.getElementById('ku-update-panel'),status=document.getElementById('ku-update-status'),details=document.getElementById('ku-update-details'),check=document.getElementById('ku-update-check'),install=document.getElementById('ku-update-install'),close=document.getElementById('ku-update-close');
+let apkUrl=null,tag=null;
+function parts(v){const m=String(v||'').match(/\d+/g);return m?m.map(Number):[];}
+function newer(a,b){a=parts(a);b=parts(b);for(let i=0;i<Math.max(a.length,b.length);i++){if((a[i]||0)!==(b[i]||0))return(a[i]||0)>(b[i]||0);}return false;}
+function show(a,b){status.textContent=a;details.textContent=b||'';panel.hidden=false;}
+function checkUpdates(){apkUrl=null;install.hidden=true;check.disabled=true;check.textContent='CHECKING…';show('CHECKING FOR UPDATES','Connecting to the official Knuckle Up release feed.');fetch(API,{headers:{Accept:'application/vnd.github+json'},cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Could not reach the update service ('+r.status+').');return r.json();}).then(release=>{if(!release||release.draft||release.prerelease||!release.tag_name)throw Error('No stable release is currently published.');tag=release.tag_name;if(!newer(tag,CURRENT_VERSION)){show('YOU’RE UP TO DATE · '+CURRENT_VERSION,'No newer stable version is available.');return;}const asset=(release.assets||[]).find(a=>/\.apk$/i.test(a.name||''));if(!asset||!asset.browser_download_url)throw Error('The new release has no APK attached yet.');apkUrl=asset.browser_download_url;show('UPDATE AVAILABLE · '+tag,String(release.body||'A new version is ready.').slice(0,220));install.hidden=false;}).catch(e=>show('UPDATE CHECK FAILED',e.message||'Check your connection and try again.')).finally(()=>{check.disabled=false;check.textContent='CHECK AGAIN';});}
+check.addEventListener('click',checkUpdates);close.addEventListener('click',()=>panel.hidden=true);install.addEventListener('click',()=>{if(!apkUrl)return;if(window.KnuckleUpNative&&typeof window.KnuckleUpNative.downloadApk==='function'){window.KnuckleUpNative.downloadApk(apkUrl);show('DOWNLOADING '+tag,'When Android shows the completed-download notification, tap it and confirm Install. Android may ask you to allow Knuckle Up to install apps the first time.');}else{show('IN-APP INSTALL UNAVAILABLE','Install the latest APK once to enable the native update downloader.');window.open(apkUrl,'_blank');}});
+window.KnuckleUpUpdate={check:checkUpdates,version:CURRENT_VERSION};
 })();

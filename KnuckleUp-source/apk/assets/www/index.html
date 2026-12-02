@@ -13,20 +13,21 @@ canvas{display:block;position:fixed;left:0;top:0;touch-action:none}
 #rot{display:none;position:fixed;inset:0;background:#17102a;color:#ffd23f;font:28px 'Bangers',sans-serif;
   letter-spacing:2px;align-items:center;justify-content:center;text-align:center;z-index:5}
 @media (orientation:portrait){#rot{display:flex}}
-
-#ku-update{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));z-index:20;display:none;align-items:center;gap:12px;max-width:min(46vw,420px);padding:12px 14px;background:rgba(23,16,42,.94);border:3px solid #ffd23f;border-radius:12px;color:#fff;font:16px 'Bangers',sans-serif;letter-spacing:.5px;box-shadow:0 5px 0 #1a0f24;pointer-events:auto}
-#ku-update-copy{min-width:0;flex:1}
-#ku-update-title{display:block;color:#ffd23f;font-size:20px}
-#ku-update-notes{display:block;margin-top:4px;font:13px 'Marker',sans-serif;line-height:1.25;letter-spacing:0}
-#ku-update-link{flex-shrink:0;padding:9px 12px;border-radius:8px;background:#ff3d7f;color:#fff;text-decoration:none;font:18px 'Bangers',sans-serif;white-space:nowrap}
-#ku-update-close{align-self:flex-start;border:0;background:transparent;color:#fff;font:24px 'Bangers',sans-serif;padding:0 2px;cursor:pointer}
+#ku-update-panel{position:fixed;z-index:30;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,480px);padding:20px;background:rgba(23,16,42,.97);border:3px solid #ffd23f;border-radius:14px;box-shadow:0 8px 0 #100a1e;color:#fff;font:18px 'Bangers',sans-serif;letter-spacing:1px;pointer-events:auto}
+#ku-update-panel[hidden]{display:none}
+#ku-update-status{display:block;color:#ffd23f;font-size:25px;margin-bottom:10px}
+#ku-update-details{display:block;font:14px 'Marker',sans-serif;line-height:1.45;letter-spacing:0;max-height:22vh;overflow:auto;margin-bottom:16px}
+.ku-update-actions{display:flex;gap:10px;justify-content:flex-end}
+.ku-update-actions button{border:0;border-radius:8px;padding:10px 14px;background:#ff3d7f;color:#fff;font:18px 'Bangers',sans-serif;letter-spacing:1px}
+#ku-update-check{position:fixed;z-index:25;right:12px;top:12px;padding:8px 12px;border:2px solid #ffd23f;border-radius:8px;background:rgba(23,16,42,.88);color:#ffd23f;font:16px 'Bangers',sans-serif;letter-spacing:1px;pointer-events:auto}
 </style>
 </head>
 <body>
 <canvas id="gl"></canvas>
 <canvas id="hud"></canvas>
 <div id="rot">TURN YOUR PHONE SIDEWAYS<br>KNUCKLE UP</div>
-<aside id="ku-update" role="status" aria-live="polite" aria-hidden="true"><div id="ku-update-copy"><strong id="ku-update-title">UPDATE AVAILABLE</strong><span id="ku-update-notes"></span></div><a id="ku-update-link" href="https://github.com/pixel549/KnuckleUp/releases/latest">OPEN RELEASE</a><button id="ku-update-close" type="button" aria-label="Dismiss update notice">×</button></aside>
+<button id="ku-update-check" type="button">CHECK FOR UPDATES</button>
+<section id="ku-update-panel" role="dialog" aria-modal="true" aria-live="polite" hidden><strong id="ku-update-status">CHECKING FOR UPDATES</strong><span id="ku-update-details"></span><div class="ku-update-actions"><button id="ku-update-close" type="button">CLOSE</button><button id="ku-update-install" type="button" hidden>DOWNLOAD &amp; INSTALL</button></div></section>
 <script src="three.min.js"></script>
 <script src="game.js"></script>
 <script src="update-check.js"></script>

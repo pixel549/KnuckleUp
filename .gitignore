@@ -1,0 +1,5 @@
+KnuckleUp-source/build/
+KnuckleUp-source/tools/*.jar
+KnuckleUp-source/apk/assets/
+KnuckleUp-source/apk/build/
+*.idsig

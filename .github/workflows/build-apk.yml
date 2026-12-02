@@ -1,0 +1,37 @@
+name: Build Android APK
+on:
+  push:
+    branches: [main, 'feature/**', 'practice/**', 'fix/**']
+    paths:
+      - 'KnuckleUp-source/**'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      # build.sh signs with uber-apk-signer's built-in debug key (the same key as every earlier release) and FAILS
+      # if the certificate fingerprint, or the uncompressed resources.arsc, would make Android say "App not installed".
+      # Never generate or commit a keystore here: a different key = installs can't update. See docs/ANDROID_INSTALL_RULES.md
+      - name: Build signed APK (with install-safety checks)
+        working-directory: KnuckleUp-source
+        run: |
+          chmod +x build.sh
+          ./build.sh
+          SAFE_REF=$(echo "$GITHUB_REF_NAME" | tr '/' '-')
+          APK=$(find build/out -maxdepth 1 -name '*.apk' -print -quit)
+          test -n "$APK"
+          cp "$APK" "build/KnuckleUp-${SAFE_REF}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KnuckleUp-APK
+          path: KnuckleUp-source/build/KnuckleUp-*.apk
+          if-no-files-found: error
+          retention-days: 14
