@@ -605,7 +605,7 @@ window.addEventListener('mouseup', () => { if (mDown) { mDown = false; pUp('m');
 // keyboard for desktop testing: W kick, Q/E kick-turn, A/D carve, Space = drop/jump, 1-4 quads, arrows = spin
 window.addEventListener('keydown', e => {
   if (e.repeat) return; audioInit();
-  if (mode !== 'play') { if (e.code === 'Space' || e.code === 'Enter') uiTap(W / 2, H / 2); return; }
+  if (mode !== 'play') { if (e.code === 'Space' || e.code === 'Enter') { if (mode === 'title' && menuPage === 'home') startGame(); else if (mode === 'title') menuPage = 'home'; else uiTap(W / 2, H / 2); } return; }
   const k = e.code;
   if (k === 'Space') { if (!input.btn) input.btn = { id: 'kb', t0: clock }; }
   else if (k === 'KeyW') doKick(0, 0, 0.8);
@@ -1106,20 +1106,74 @@ function drawPrompts() {
 
 /* ================= menus ================= */
 let uiBtns = [];
-function uiTap(x, y) { for (const b of uiBtns) if (x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) { SFX.click(); b.fn(); return; } if (mode === 'title') startGame(); }
-function button(label, x, y, w, h, fn, col) { rrect(x, y, w, h, 12 * UI); ctx.fillStyle = col || '#ff3d7f'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = OUT; ctx.stroke(); txt(label, x + w / 2, y + h / 2 + 2, 24 * UI, '#fff', 'center'); uiBtns.push({ x, y, w, h, fn }); }
+let menuPage = 'home';
+function uiTap(x, y) {
+  for (const b of uiBtns) if (x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) { SFX.click(); b.fn(); return; }
+}
+function button(label, x, y, w, h, fn, col) {
+  rrect(x, y, w, h, 10 * UI); ctx.fillStyle = col || '#ff3d7f'; ctx.fill();
+  ctx.lineWidth = 3 * UI; ctx.strokeStyle = OUT; ctx.stroke();
+  ctx.fillStyle = '#ffffff20'; ctx.fillRect(x + 5 * UI, y + 4 * UI, w - 10 * UI, 3 * UI);
+  txt(label, x + w / 2, y + h / 2 + 2, 23 * UI, '#fff', 'center');
+  uiBtns.push({ x, y, w, h, fn });
+}
+function menuBackButton() { button('BACK', 28 * UI, H - 66 * UI, 130 * UI, 42 * UI, () => { menuPage = 'home'; }, '#65527f'); }
 function startGame() { newRun(); snapRig = true; updateCam(0, true); mode = 'play'; banner('THE BATHROOM', 'Two minutes. Go big.', '#3df5ff'); }
 function pauseGame() { if (mode === 'play') { mode = 'pause'; input.btn = null; input.gestures.clear(); } }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pauseGame(); if (AU.ctx) AU.ctx.suspend(); } else if (AU.ctx) AU.ctx.resume(); });
 function drawTitle() {
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H); ctx.fillStyle = 'rgba(23,16,42,0.45)'; ctx.fillRect(0, 0, W, H);
-  const u = UI; ctx.save(); ctx.translate(W / 2, H * 0.22); ctx.rotate(-0.06);
-  txt('KNUCKLE', 4 * u, 6 * u, 72 * u, '#ff3d7f', 'center'); txt('KNUCKLE', 0, 0, 72 * u, '#ffd23f', 'center'); txt('UP!', 120 * u, 58 * u, 60 * u, '#3df5ff', 'center'); ctx.restore();
-  txt('level 1: THE BATHROOM', W / 2, H * 0.22 + 100 * u, 16 * u, '#fff', 'center');
-  const pul = 1 + Math.pow(1 - beatPhase(), 4) * 0.08; txt('TAP TO KNUCKLE UP', W / 2, H * 0.58, 30 * u * pul, '#ffd23f', 'center');
-  ['RIGHT: flick up to kick (fast flicks build FLOW) · angle to turn · curl for a smooth carve', 'LEFT jump button: hold to charge · release for a higher jump · release ON THE BEAT = FOCUS',
-    'IN THE AIR: tap a quarter for a trick, then follow the new prompts · SWIPE left/right to spin'].forEach((l, i) => txt(l, W / 2, H * 0.7 + i * 20 * u, 13 * u, '#fff', 'center', 'Bangers', false));
-  if (best) txt('BEST ' + fmt(best), W / 2, H - 14 * u, 14 * u, '#ffd23f', 'center');
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H);
+  const u = UI;
+  ctx.fillStyle = 'rgba(15,9,29,0.72)'; ctx.fillRect(0, 0, W, H);
+  // Graphic framing gives the live 3D bathroom scene the feel of an arcade attract screen.
+  ctx.fillStyle = '#ff3d7f'; ctx.fillRect(0, 0, 8 * u, H);
+  ctx.fillStyle = '#ffd23f'; ctx.fillRect(8 * u, 0, 3 * u, H);
+  ctx.save(); ctx.translate(W * 0.29, H * 0.32); ctx.rotate(-0.055);
+  txt('KNUCKLE', 4 * u, 6 * u, 68 * u, '#ff3d7f', 'center');
+  txt('KNUCKLE', 0, 0, 68 * u, '#ffd23f', 'center');
+  txt('UP!', 112 * u, 54 * u, 58 * u, '#3df5ff', 'center');
+  ctx.restore();
+  txt('FINGERBOARD MAYHEM', W * 0.29, H * 0.48, 17 * u, '#fff', 'center');
+  txt('ONE BOARD. TEN FINGERS. ZERO CHILL.', W * 0.29, H * 0.55, 12 * u, '#ffffffbb', 'center', 'Bangers', false);
+
+  const px = W * 0.59, pw = Math.min(300 * u, W * 0.34), ph = 48 * u, gap = 12 * u;
+  const py = H * 0.23;
+  rrect(px - 18 * u, py - 22 * u, pw + 36 * u, 3 * ph + 2 * gap + 56 * u, 12 * u);
+  ctx.fillStyle = 'rgba(26,15,36,0.88)'; ctx.fill();
+  ctx.lineWidth = 2 * u; ctx.strokeStyle = '#ffffff35'; ctx.stroke();
+  if (menuPage === 'home') {
+    txt('MAIN MENU', px + pw / 2, py - 2 * u, 18 * u, '#3df5ff', 'center');
+    const pulse = 1 + Math.pow(1 - beatPhase(), 4) * 0.035;
+    button('PLAY', px, py + 24 * u, pw, ph * pulse, () => startGame(), '#ff3d7f');
+    button('HOW TO PLAY', px, py + 24 * u + ph + gap, pw, ph, () => { menuPage = 'controls'; }, '#6650a4');
+    button('UPDATE STATUS', px, py + 24 * u + (ph + gap) * 2, pw, ph, () => { menuPage = 'updates'; }, '#287f91');
+    txt(best ? 'PERSONAL BEST  ' + fmt(best) : 'NO HIGH SCORE YET', px + pw / 2, py + 24 * u + (ph + gap) * 3 + 12 * u, 13 * u, '#ffd23f', 'center');
+    txt('BUILD 0.5  ·  EARLY ACCESS', W - 18 * u, H - 15 * u, 10 * u, '#ffffff88', 'right', 'Bangers', false);
+  } else if (menuPage === 'controls') {
+    txt('HOW TO PLAY', px + pw / 2, py - 2 * u, 21 * u, '#3df5ff', 'center');
+    const lines = [
+      ['RIGHT THUMB', 'Flick up to kick. Fast repeats build FLOW.'],
+      ['LEFT THUMB', 'Hold JUMP to charge, then release for air.'],
+      ['IN THE AIR', 'Tap the named quarter to start a trick.'],
+      ['CHAIN TRICKS', 'Follow each new prompt before you land.'],
+      ['SPIN', 'Swipe left or right while airborne.'],
+      ['FOCUS', 'Release JUMP on the beat for slow motion.']
+    ];
+    lines.forEach((it, i) => {
+      const yy = py + 25 * u + i * 37 * u;
+      txt(it[0], px + 8 * u, yy, 13 * u, '#ffd23f', 'left');
+      txt(it[1], px + 8 * u, yy + 16 * u, 11 * u, '#fff', 'left', 'Bangers', false);
+    });
+    menuBackButton();
+  } else if (menuPage === 'updates') {
+    txt('UPDATE STATUS', px + pw / 2, py - 2 * u, 21 * u, '#3df5ff', 'center');
+    txt('CURRENT BUILD', px + 12 * u, py + 38 * u, 13 * u, '#ffd23f', 'left');
+    txt('KNUCKLE UP 0.5', px + 12 * u, py + 62 * u, 20 * u, '#fff', 'left');
+    txt('Update checking is not connected yet.', px + 12 * u, py + 108 * u, 13 * u, '#fff', 'left', 'Bangers', false);
+    txt('This screen is the home for future', px + 12 * u, py + 132 * u, 12 * u, '#ffffffbb', 'left', 'Bangers', false);
+    txt('update alerts and install prompts.', px + 12 * u, py + 151 * u, 12 * u, '#ffffffbb', 'left', 'Bangers', false);
+    menuBackButton();
+  }
 }
 function drawPause() {
   drawHUD(0); ctx.fillStyle = 'rgba(23,16,42,0.7)'; ctx.fillRect(0, 0, W, H); const u = UI;
