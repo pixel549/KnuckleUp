@@ -32,7 +32,7 @@ Licences: Three.js r149 (MIT, `www/LICENSE-three.txt`), Bangers + Permanent Mark
 The Android build checks the latest **published GitHub Release** on startup. It compares the release tag with the installed version and displays an update notice with a link to the release page. It does not treat ordinary commits, branches, or draft/prerelease builds as updates.
 
 To publish an update:
-1. Set `versionCode` (increase it) and `versionName` in `apk/apktool.yml`.
+1. Set `versionCode` (increase it) and `versionName` in `apk/apktool.yml` (the build script syncs the checker version into the APK).
 2. Build the APK with the same signing key used for the installed app.
 3. Publish a GitHub Release with a matching version tag (for example, `v0.5-hand`) and attach the signed APK.
 4. The next launch of an older installed build will notice the release.
