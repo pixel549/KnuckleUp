@@ -562,11 +562,14 @@ function flash(text, col) { S.popups = S.popups.filter(p => !p.flash); S.popups.
 
 /* ================= input ================= */
 const input = { btn: null, gestures: new Map(), kb: {} };
-const gyro = { enabled: false, ready: false, gamma: 0, neutral: 0, supported: 'DeviceOrientationEvent' in window };
+const gyro = { enabled: false, ready: false, tilt: 0, neutral: 0, supported: 'DeviceOrientationEvent' in window };
 function onDeviceOrientation(e) {
-  if (typeof e.gamma !== 'number' || !Number.isFinite(e.gamma)) return;
-  gyro.gamma = e.gamma;
-  if (!gyro.ready) { gyro.neutral = e.gamma; gyro.ready = true; }
+  const angle = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (window.orientation || 0);
+  const landscape = Math.abs(angle % 180) === 90;
+  const raw = landscape ? e.beta : e.gamma;
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return;
+  gyro.tilt = raw * (angle === 180 || angle === 270 ? -1 : 1);
+  if (!gyro.ready) { gyro.neutral = gyro.tilt; gyro.ready = true; }
 }
 function setGyroEnabled(enabled) {
   if (!enabled) {
@@ -583,7 +586,7 @@ function setGyroEnabled(enabled) {
   } else activate();
 }
 function calibrateGyro() {
-  if (gyro.enabled && Number.isFinite(gyro.gamma)) { gyro.neutral = gyro.gamma; gyro.ready = true; }
+  if (gyro.enabled && Number.isFinite(gyro.tilt)) { gyro.neutral = gyro.tilt; gyro.ready = true; }
 }
 function btnGeom() { return { x: 72 * UI, y: H / 2, r: 44 * UI }; }
 function inBtn(x, y) { const b = btnGeom(); return Math.hypot(x - b.x, y - b.y) < b.r * 1.2; }
@@ -826,7 +829,7 @@ function step(dt) {
 function stepGround(dt) {
   let [fx, fz] = fdir(pl.fa);
   if (gyro.enabled && gyro.ready) {
-    const steer = clamp((gyro.gamma - gyro.neutral) / 28, -1, 1);
+    const steer = clamp((gyro.tilt - gyro.neutral) / 28, -1, 1);
     pl.fa += steer * 1.35 * dt;
     [fx, fz] = fdir(pl.fa);
   }
