@@ -21,5 +21,5 @@ usesFramework:
   tag: null
 version: 2.10.0
 versionInfo:
-  versionCode: 8
-  versionName: 0.7-hand
+  versionCode: 9
+  versionName: 0.8-update
