@@ -27,10 +27,11 @@ jobs:
         run: |
           chmod +x build.sh
           ./build.sh
-          cp build/out/knuckleup-aligned-debugSigned.apk build/KnuckleUp-${GITHUB_REF_NAME}.apk
+          SAFE_REF=$(echo "$GITHUB_REF_NAME" | tr '/' '-')
+          cp build/out/knuckleup-aligned-debugSigned.apk build/KnuckleUp-${SAFE_REF}.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: KnuckleUp-${GITHUB_REF_NAME}-APK
-          path: KnuckleUp-source/build/KnuckleUp-${GITHUB_REF_NAME}.apk
+          name: KnuckleUp-${{ github.ref_name }}-APK
+          path: KnuckleUp-source/build/KnuckleUp-*.apk
           if-no-files-found: error
           retention-days: 14
