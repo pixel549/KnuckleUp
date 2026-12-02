@@ -310,22 +310,32 @@ function makeDigit(o) {
   const skin = tm(o.col), nailM = tm(0xffe3d6), creaseM = tm(0x985b43);
   for (let i = 0; i < 3; i++) {
     const L = o.L[i], r = o.r[i], s = d.seg[i]; d.g.add(s);
-    // Separate tapered phalanges stop the old capsule overlap from reading as one sausage.
-    const c = mk(new T3.CylinderGeometry(r * 0.78, r, L * 0.94, 12, 1), skin, 0.012, s);
-    c.position.y = L / 2;
-    const joint = mk(new T3.SphereGeometry(r * (i === 2 ? 0.88 : 1.02), 12, 10), skin, 0.009, s);
+    // Rounded, tapered phalanges with distinct joint transitions: a finger should read as three bones, not a tube.
+    const shaft = mk(new T3.SphereGeometry(1, 16, 12), skin, 0.01, s);
+    shaft.scale.set(r * (i === 0 ? 0.98 : 0.9), L * 0.66, r * (i === 2 ? 0.82 : 0.9));
+    shaft.position.y = L * 0.52;
+    const joint = mk(new T3.SphereGeometry(r * (i === 2 ? 0.84 : 0.96), 14, 12), skin, 0.008, s);
     joint.position.y = L;
     if (i < 2) {
-      const knuckle = mk(new T3.SphereGeometry(r * 1.12, 12, 10), skin, 0.01, s);
-      knuckle.position.y = L * 0.98; knuckle.scale.set(1, 0.9, 0.94);
-      const crease = mk(new T3.TorusGeometry(r * 0.78, 0.009, 5, 16), creaseM, 0, s);
-      crease.rotation.x = Math.PI / 2; crease.position.set(0, L - 0.018, 0);
+      const knuckle = mk(new T3.SphereGeometry(r * 1.06, 14, 12), skin, 0.009, s);
+      knuckle.position.set(0, L * 0.98, 0); knuckle.scale.set(0.96, 0.88, 0.9);
+      const crease = mk(new T3.TorusGeometry(r * 0.7, 0.0065, 5, 18), creaseM, 0, s);
+      crease.rotation.x = Math.PI / 2; crease.position.set(0, L - 0.014, r * 0.72);
+      const sideFold = mk(new T3.SphereGeometry(1, 10, 8), creaseM, 0, s);
+      sideFold.scale.set(r * 0.16, 0.012, r * 0.46);
+      sideFold.position.set(r * 0.78, L - 0.012, 0);
     }
     if (i === 2) {
-      const nail = mk(new T3.SphereGeometry(r * 0.72, 12, 10), nailM, 0.006, s);
-      nail.scale.set(0.72, 1.05, 0.22); nail.position.set(0, L * 0.72, r * 0.78);
-      const nailTip = mk(new T3.SphereGeometry(r * 0.28, 8, 6), tm(0xffffff), 0, s);
-      nailTip.scale.set(0.75, 0.42, 0.12); nailTip.position.set(0, L * 0.88, r * 0.82);
+      // Nail sits on the dorsal surface of the fingertip, following the finger's taper.
+      const nail = mk(new T3.SphereGeometry(1, 14, 10), nailM, 0.004, s);
+      nail.scale.set(r * 0.48, L * 0.17, r * 0.12);
+      nail.position.set(0, L * 0.76, r * 0.78);
+      const nailTip = mk(new T3.SphereGeometry(1, 10, 8), tm(0xffffff), 0, s);
+      nailTip.scale.set(r * 0.18, L * 0.055, r * 0.045);
+      nailTip.position.set(0, L * 0.9, r * 0.82);
+      const pad = mk(new T3.SphereGeometry(1, 12, 10), skin, 0.003, s);
+      pad.scale.set(r * 0.7, L * 0.15, r * 0.68);
+      pad.position.set(0, L * 0.94, 0);
     }
   }
   if (o.band) { const b = mk(new T3.CylinderGeometry(o.r[0] * 1.25, o.r[0] * 1.25, 0.07, 14), tm(0xff3d7f), 0.01, d.seg[0]); b.position.y = 0.035; const st = mk(new T3.CylinderGeometry(o.r[0] * 1.28, o.r[0] * 1.28, 0.02, 14), tm(0xffd23f), 0, d.seg[0]); st.position.y = 0.035; }
