@@ -562,6 +562,29 @@ function flash(text, col) { S.popups = S.popups.filter(p => !p.flash); S.popups.
 
 /* ================= input ================= */
 const input = { btn: null, gestures: new Map(), kb: {} };
+const gyro = { enabled: false, ready: false, gamma: 0, neutral: 0, supported: 'DeviceOrientationEvent' in window };
+function onDeviceOrientation(e) {
+  if (typeof e.gamma !== 'number' || !Number.isFinite(e.gamma)) return;
+  gyro.gamma = e.gamma;
+  if (!gyro.ready) { gyro.neutral = e.gamma; gyro.ready = true; }
+}
+function setGyroEnabled(enabled) {
+  if (!enabled) {
+    gyro.enabled = false; gyro.ready = false;
+    window.removeEventListener('deviceorientation', onDeviceOrientation);
+    return;
+  }
+  if (!gyro.supported) { gyro.enabled = false; return; }
+  const activate = () => { gyro.enabled = true; gyro.ready = false; window.addEventListener('deviceorientation', onDeviceOrientation); };
+  const D = window.DeviceOrientationEvent;
+  if (D && typeof D.requestPermission === 'function') {
+    D.requestPermission().then(state => { if (state === 'granted') activate(); else { gyro.enabled = false; gyro.ready = false; } })
+      .catch(() => { gyro.enabled = false; gyro.ready = false; });
+  } else activate();
+}
+function calibrateGyro() {
+  if (gyro.enabled && Number.isFinite(gyro.gamma)) { gyro.neutral = gyro.gamma; gyro.ready = true; }
+}
 function btnGeom() { return { x: 72 * UI, y: H / 2, r: 44 * UI }; }
 function inBtn(x, y) { const b = btnGeom(); return Math.hypot(x - b.x, y - b.y) < b.r * 1.2; }
 function inPause(x, y) { return x > W - 70 * UI && y < 64 * UI; }
@@ -802,6 +825,11 @@ function step(dt) {
 }
 function stepGround(dt) {
   let [fx, fz] = fdir(pl.fa);
+  if (gyro.enabled && gyro.ready) {
+    const steer = clamp((gyro.gamma - gyro.neutral) / 28, -1, 1);
+    pl.fa += steer * 1.35 * dt;
+    [fx, fz] = fdir(pl.fa);
+  }
   if (pl.carve) { const c = pl.carve, k = Math.min(dt, c.t); pl.fa += c.rate * k; c.t -= dt; if (c.t <= 0) pl.carve = null; [fx, fz] = fdir(pl.fa); }
   const g = grad(pl.x, pl.z), s = g[0] * fx + g[1] * fz, sl = g[0] * fz - g[1] * fx; // slope along nose / along the right-hand side
   const cosA = 1 / Math.sqrt(1 + s * s);
@@ -1120,6 +1148,12 @@ function button(label, x, y, w, h, fn, col) {
 function menuBackButton() { button('BACK', 28 * UI, H - 66 * UI, 130 * UI, 42 * UI, () => { menuPage = 'home'; }, '#65527f'); }
 function startGame() { newRun(); snapRig = true; updateCam(0, true); mode = 'play'; banner('THE BATHROOM', 'Two minutes. Go big.', '#3df5ff'); }
 function pauseGame() { if (mode === 'play') { mode = 'pause'; input.btn = null; input.gestures.clear(); } }
+function exitToMenu() {
+  input.btn = null; input.gestures.clear();
+  endFocus(); endShowFocus(); tscale = 1; slow = 0; hitstop = 0;
+  if (AU.on) { AU.roll.g.gain.value = 0; AU.grind.g.gain.value = 0; }
+  menuPage = 'home'; mode = 'title';
+}
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pauseGame(); if (AU.ctx) AU.ctx.suspend(); } else if (AU.ctx) AU.ctx.resume(); });
 function drawTitle() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H);
@@ -1177,9 +1211,15 @@ function drawTitle() {
 }
 function drawPause() {
   drawHUD(0); ctx.fillStyle = 'rgba(23,16,42,0.7)'; ctx.fillRect(0, 0, W, H); const u = UI;
-  txt('PAUSED', W * 0.3, H * 0.22, 54 * u, '#ffd23f', 'center');
-  button('RESUME', W * 0.3 - 110 * u, H * 0.4, 220 * u, 52 * u, () => { mode = 'play'; }, '#3df5ff');
-  button('RESTART', W * 0.3 - 110 * u, H * 0.4 + 66 * u, 220 * u, 52 * u, () => startGame());
+  txt('PAUSED', W * 0.3, H * 0.18, 48 * u, '#ffd23f', 'center');
+  const bx = W * 0.3 - 110 * u, bw = 220 * u, bh = 42 * u, by = H * 0.36, gap = 8 * u;
+  button('RESUME', bx, by, bw, bh, () => { mode = 'play'; }, '#3df5ff');
+  button('RESTART', bx, by + (bh + gap), bw, bh, () => startGame());
+  button(gyro.enabled ? 'GYRO: ON' : 'GYRO: OFF', bx, by + (bh + gap) * 2, bw, bh, () => setGyroEnabled(!gyro.enabled), '#287f91');
+  button('CALIBRATE GYRO', bx, by + (bh + gap) * 3, bw, bh, () => calibrateGyro(), '#6650a4');
+  button('EXIT TO MENU', bx, by + (bh + gap) * 4, bw, bh, () => exitToMenu(), '#a83255');
+  const gyroHint = !gyro.supported ? 'MOTION SENSOR NOT AVAILABLE' : !gyro.enabled ? 'OPTIONAL TILT STEERING' : gyro.ready ? 'TILT LEFT / RIGHT TO STEER' : 'WAITING FOR MOTION SENSOR…';
+  txt(gyroHint, bx + bw / 2, by + (bh + gap) * 5 + 2 * u, 11 * u, '#ffffffbb', 'center', 'Bangers', false);
   txt('GOALS', W * 0.72, H * 0.18, 26 * u, '#7cff6b', 'center');
   S.goals.forEach((g, i) => txt((g.done ? '✔ ' : '○ ') + g.text, W * 0.56, H * 0.28 + i * 22 * u, 15 * u, g.done ? '#7cff6b' : '#fff', 'left', 'Bangers', false));
 }
