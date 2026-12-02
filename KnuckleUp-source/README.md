@@ -6,6 +6,7 @@ A fingerboard game: two fingers, one deck, a giant bathroom. HTML5 + Three.js, w
 - `www/index.html` opens straight in desktop Chrome (no server needed). Everything is in `www/game.js` (~1100 lines, one IIFE).
 - Desktop test keys: **W** kick, **Q/E** angled kick, **A/D** carve, **Space** hold/release = drop/jump, **1-4** the four trick quarters, **Left/Right** spin, **P** pause. Mouse drags work as swipes.
 - Touch controls: **left-centre** hold/release = jump; **right-half upward flick** = forward kick; on-air taps/swipes on **either side** trigger trick prompts and spins. Both thumbs are intentionally available while airborne.
+- Optional gyro steering: enable it from the pause screen, hold the phone comfortably, and tilt left/right to steer while riding. Use **CALIBRATE GYRO** to reset the neutral angle; touch controls remain available.
 - `window.KU_TEST = true` (set before load) stops the auto loop and exposes `window.KU` for scripted tests (see `test/`, Playwright).
 
 ## Build the APK
