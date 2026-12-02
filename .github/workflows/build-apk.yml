@@ -43,7 +43,9 @@ jobs:
           chmod +x build.sh
           ./build.sh
           SAFE_REF=$(echo "$GITHUB_REF_NAME" | tr '/' '-')
-          cp build/out/knuckleup-aligned-debugSigned.apk build/KnuckleUp-${SAFE_REF}.apk
+          APK=$(find build/out -maxdepth 1 -name '*.apk' -print -quit)
+          test -n "$APK"
+          cp "$APK" build/KnuckleUp-${SAFE_REF}.apk
       - uses: actions/upload-artifact@v4
         with:
           name: KnuckleUp-APK
