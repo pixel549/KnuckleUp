@@ -393,7 +393,27 @@ scene.add(HAND.g); HAND.g.visible = false;
   const hm = col => { const m = toon(col); m.transparent = true; HAND.mats.push(m); return m; };
   const hmk = (geo, m, th, parent) => { const me = new T3.Mesh(geo, m); if (th) { const ol = fadeOutline(th); HAND.mats.push(ol); me.add(new T3.Mesh(smoothNormalsGeo(geo), ol)); } parent.add(me); return me; };
   const skin = hm(SKIN), cuff = hm(0xff3d7f), stripe = hm(0xffd23f);
-  const palm = hmk(new T3.SphereGeometry(0.3, 16, 12), skin, 0.014, HAND.g); palm.scale.set(1.05, 0.98, 0.5); palm.position.set(0, -0.02, 0);
+  const palm = hmk(new T3.SphereGeometry(0.3, 20, 16), skin, 0.014, HAND.g); palm.scale.set(1.05, 0.98, 0.5); palm.position.set(0, -0.02, 0);
+  // A hand needs a palm, not just fingers attached to an oval: build the two soft
+  // muscle pads, the four MCP knuckles and the major palmar flexion creases.
+  const pad = (x, y, sx, sy, sz) => {
+    const m = hmk(new T3.SphereGeometry(1, 16, 12), skin, 0.004, HAND.g);
+    m.position.set(x, y, 0.105); m.scale.set(sx, sy, sz); return m;
+  };
+  pad(-0.19, -0.105, 0.115, 0.17, 0.052); // thenar eminence at the thumb base
+  pad(0.205, -0.12, 0.085, 0.135, 0.042); // hypothenar eminence
+  [[-0.255,0.205],[-0.09,0.235],[0.09,0.215],[0.255,0.16]].forEach(([x,y], i) => {
+    const n = hmk(new T3.SphereGeometry(1, 14, 10), skin, 0.005, HAND.g);
+    n.position.set(x, y, 0.105); n.scale.set(0.047, 0.052, 0.035);
+  });
+  const creaseMat = hm(0x985b43);
+  const crease = pts => {
+    const curve = new T3.CatmullRomCurve3(pts.map(p => new T3.Vector3(p[0], p[1], 0.158)));
+    hmk(new T3.TubeGeometry(curve, 18, 0.0035, 5, false), creaseMat, 0, HAND.g);
+  };
+  crease([[-0.235,0.015],[-0.13,-0.005],[0,-0.012],[0.13,0.005],[0.235,0.035]]);
+  crease([[-0.205,-0.105],[-0.11,-0.145],[0.015,-0.155],[0.14,-0.12],[0.215,-0.07]]);
+  crease([[-0.205,0.035],[-0.17,-0.045],[-0.12,-0.105],[-0.045,-0.16]]);
   const arm = hmk(new T3.CylinderGeometry(0.17, 0.2, 0.7, 14), skin, 0.014, HAND.g); arm.position.set(0, -0.62, -0.03);
   const band = hmk(new T3.CylinderGeometry(0.215, 0.215, 0.16, 16), cuff, 0.012, HAND.g); band.position.set(0, -0.36, -0.02);
   const st = hmk(new T3.CylinderGeometry(0.22, 0.22, 0.04, 16), stripe, 0, HAND.g); st.position.set(0, -0.36, -0.02);
