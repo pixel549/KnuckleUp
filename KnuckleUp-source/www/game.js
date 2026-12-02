@@ -471,7 +471,7 @@ function newRun() {
     longest: 0, bestCombo: 0, bails: 0, timeUp: false, ended: false, endT: 0, railT: 0, soapCd: 0, shows: 0, jumps: 0, focuses: 0 };
   pl = { st: 'ground', x: START.x, z: START.z, y: Hgt(START.x, START.z), fa: START.fa, v: 0, vl: 0, vx: 0, vy: 0, vz: 0, vyT: 0,
     crouch: 0, charge: 0, pushT: -1, carve: null, airT: 0, vert: 0, vertN: null, spin: 0, spinQ: 0, spinTot: 0,
-    air: null, rail: null, rt: 0, rv: 0, grindE: null, bailT: 0, bail: null, launchShape: null, up: new T3.Vector3(0, 1, 0), lastBeat: -9, kickCd: 0, flow: 0, lastKick: -9, focus: null, hand: null };
+    air: null, rail: null, rt: 0, rv: 0, grindE: null, bailT: 0, bail: null, launchShape: null, up: new T3.Vector3(0, 1, 0), lastBeat: -9, kickCd: 0, flow: 0, lastKick: -9, focus: null, showFocus: null, hand: null };
   buildLetters(); clock = 0; tscale = 1; focusEnd = -99;
   camS.x = pl.x - 5; camS.z = pl.z; camS.a = pl.fa; camS.y = pl.y + 2;
 }
@@ -568,6 +568,8 @@ function inPause(x, y) { return x > W - 70 * UI && y < 64 * UI; }
 function pDown(id, x, y) {
   audioInit();
   if (mode !== 'play') { uiTap(x, y); return; }
+  // In special-trick focus, any tap (even over pause) resumes normal speed.
+  if (pl.showFocus) { endShowFocus(); return; }
   if (inPause(x, y)) { pauseGame(); return; }
   const g = { id, x0: x, y0: y, x, y, t0: performance.now() / 1000, path: [[x, y]], done: false };
   if (pl.st === 'air' && airTap(x, y)) { g.done = true; input.gestures.set(id, g); return; }
@@ -657,15 +659,29 @@ function doKick(th0, curl, strength) {
 const CUE_OFF = 0.04;
 function beatOff() { const ph = beatPhase(), d = (ph < 0.5 ? ph : ph - 1) * BEAT; return d - CUE_OFF; }
 function perfectRelease() { return Math.abs(beatOff()) < FOCUS_WIN && clock - focusEnd > FOCUS_CD; }
+function focusAudio(on) {
+  if (AU.on) { const t = AU.ctx.currentTime; AU.mfilt.frequency.cancelScheduledValues(t); AU.mfilt.frequency.setTargetAtTime(on ? 650 : 9000, t, on ? 0.08 : 0.12); }
+}
 function startFocus(vy) {
   const airEst = Math.max(0.4, 2 * vy / G);
   pl.focus = { scale: clamp(airEst / FOCUS_REAL, 0.17, 0.45) }; S.focuses++;
-  flash('FOCUS', '#ffd23f'); SFX.focus(); shake = 0.1;
-  if (AU.on) { const t = AU.ctx.currentTime; AU.mfilt.frequency.cancelScheduledValues(t); AU.mfilt.frequency.setTargetAtTime(650, t, 0.08); }
+  flash('FOCUS', '#ffd23f'); SFX.focus(); shake = 0.1; focusAudio(true);
+}
+// Showcase tricks enter persistent, player-dismissed bullet time while their
+// authored animation plays. The resume tap is consumed by pDown above.
+function startShowFocus() {
+  if (pl.showFocus) return;
+  pl.showFocus = { scale: 0.22 }; S.focuses++;
+  flash('SPECIAL FOCUS · TAP TO RESUME', '#ffd23f'); SFX.focus(); shake = 0.1; focusAudio(true);
+}
+function endShowFocus() {
+  if (!pl.showFocus) return;
+  pl.showFocus = null; pl.focus = null; focusEnd = clock;
+  focusAudio(false);
 }
 function endFocus() {
   if (!pl.focus) return; pl.focus = null; focusEnd = clock;
-  if (AU.on) { const t = AU.ctx.currentTime; AU.mfilt.frequency.cancelScheduledValues(t); AU.mfilt.frequency.setTargetAtTime(9000, t, 0.12); }
+  if (!pl.showFocus) focusAudio(false);
 }
 function btnRelease() {
   const held = clock - (pl.btnT0 || clock), ch = clamp(held / CHARGE_T, 0, 1), perfect = perfectRelease();
@@ -713,7 +729,7 @@ function awardNode(id) {
   A.queue.push({ anim: n.anim, dur: n.dur, award: { id, name: n.name, pts: n.pts, show: !!n.show } }); A.prompts = (n.next || []).slice(); A.chain++;
   flash(n.name.toUpperCase(), n.show ? '#ffd23f' : '#3df5ff');
   SFX.whoosh(!!n.show); SFX.tick(A.chain);
-  if (n.show) { SFX.show(); shake = 0.3; }
+  if (n.show) { SFX.show(); shake = 0.3; startShowFocus(); }
 }
 function completeAward(a) {
   addTrick(a.name, a.pts, { show: a.show }); SFX.tick(8);
@@ -907,7 +923,7 @@ function stepGrind(dt) {
 }
 function bail(why) {
   loseCombo(why); S.bails++; addBandaid();
-  endFocus(); pl.st = 'bail'; pl.bailT = 1.5; pl.air = null; pl.spinQ = 0;
+  endFocus(); endShowFocus(); pl.st = 'bail'; pl.bailT = 1.5; pl.air = null; pl.spinQ = 0;
   pl.bail = { bp: new T3.Vector3(0, 0.1, 0), bv: new T3.Vector3(rand(-2, 2), 3, rand(1, 3)), br: new T3.Vector3(rand(-9, 9), rand(-6, 6), rand(-9, 9)), rot: new T3.Euler(),
     fp: new T3.Vector3(0, 0, 0), fv: new T3.Vector3(rand(-1.5, 1.5), 4, rand(-2, -0.5)), fr: 0 };
   shake = 0.5; slow = 0.3; SFX.bail(); spark(pl.x, pl.y, pl.z, 16, 2.5, 3);
@@ -1042,7 +1058,7 @@ function drawHUD(dt) {
   // flow meter (rapid swipes)
   if (pl.flow > 0) { for (let i = 0; i < FLOW_MAX; i++) { ctx.fillStyle = i < pl.flow ? (pl.flow >= FLOW_MAX ? '#ffd23f' : '#7cff6b') : '#ffffff30'; rrect(18 * u + i * 13 * u, H - 62 * u, 10 * u, 16 * u, 3 * u); ctx.fill(); } txt('FLOW', 18 * u, H - 74 * u, 13 * u, '#7cff6b', 'left'); }
   // focus vignette
-  if (tscale < 0.92) { const a = clamp((1 - tscale) * 1.1, 0, 0.8), gr = ctx.createRadialGradient(W / 2, H / 2, MIN * 0.25, W / 2, H / 2, Math.max(W, H) * 0.7); gr.addColorStop(0, 'rgba(61,245,255,0)'); gr.addColorStop(1, `rgba(20,10,60,${a})`); ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H); txt('FOCUS', W / 2, H - 18 * u, 18 * u, '#ffd23f', 'center'); }
+  if (tscale < 0.92) { const a = clamp((1 - tscale) * 1.1, 0, 0.8), gr = ctx.createRadialGradient(W / 2, H / 2, MIN * 0.25, W / 2, H / 2, Math.max(W, H) * 0.7); gr.addColorStop(0, 'rgba(61,245,255,0)'); gr.addColorStop(1, `rgba(20,10,60,${a})`); ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H); txt(pl.showFocus ? 'SPECIAL · TAP TO RESUME' : 'FOCUS', W / 2, H - 18 * u, 18 * u, '#ffd23f', 'center'); }
   if (!S.seenKick) { ctx.globalAlpha = 0.6 + 0.4 * Math.sin(clock * 5); txt('SWIPE UP TO KICK  ·  ANGLE IT TO TURN', W / 2, H * 0.27, 20 * u, '#fff', 'center'); const ay = H * 0.75 - ((clock * 1.5) % 1) * 70 * u; txt('⇧', W * 0.78, ay, 46 * u, '#ffd23f', 'center'); ctx.globalAlpha = 1; }
   else if (pl.st === 'grind') txt('TAP DROP TO POP OFF THE RAIL', W / 2, H * 0.34, 15 * u, '#fff', 'center');
 }
@@ -1101,7 +1117,7 @@ function drawTitle() {
   txt('KNUCKLE', 4 * u, 6 * u, 72 * u, '#ff3d7f', 'center'); txt('KNUCKLE', 0, 0, 72 * u, '#ffd23f', 'center'); txt('UP!', 120 * u, 58 * u, 60 * u, '#3df5ff', 'center'); ctx.restore();
   txt('level 1: THE BATHROOM', W / 2, H * 0.22 + 100 * u, 16 * u, '#fff', 'center');
   const pul = 1 + Math.pow(1 - beatPhase(), 4) * 0.08; txt('TAP TO KNUCKLE UP', W / 2, H * 0.58, 30 * u * pul, '#ffd23f', 'center');
-  ['SWIPE UP to kick (swipe fast and often for FLOW) · angle to turn · curl for a smooth carve', 'DROP button (top): hold to crouch · let go to jump (longer hold = higher) · let go ON THE BEAT = FOCUS slow-mo',
+  ['RIGHT: flick up to kick (fast flicks build FLOW) · angle to turn · curl for a smooth carve', 'LEFT jump button: hold to charge · release for a higher jump · release ON THE BEAT = FOCUS',
     'IN THE AIR: tap a quarter for a trick, then follow the new prompts · SWIPE left/right to spin'].forEach((l, i) => txt(l, W / 2, H * 0.7 + i * 20 * u, 13 * u, '#fff', 'center', 'Bangers', false));
   if (best) txt('BEST ' + fmt(best), W / 2, H - 14 * u, 14 * u, '#ffd23f', 'center');
 }
@@ -1132,7 +1148,9 @@ function tick(dt) {
     if (hitstop > 0) { hitstop -= dt; return; }
     let sdt = dt;
     if (slow > 0) { slow -= dt; sdt *= 0.4; }
-    const A_ = pl.air, fdone = A_ && A_.chain > 0 && !A_.prompts.length && !A_.chase && !A_.trace, tgt = pl.focus && pl.st === 'air' ? (fdone ? Math.max(pl.focus.scale, 0.75) : pl.focus.scale) : 1; tscale += (tgt - tscale) * (1 - Math.exp(-dt * 14));
+    const A_ = pl.air, fdone = A_ && A_.chain > 0 && !A_.prompts.length && !A_.chase && !A_.trace;
+    const tgt = pl.showFocus ? pl.showFocus.scale : pl.focus && pl.st === 'air' ? (fdone ? Math.max(pl.focus.scale, 0.75) : pl.focus.scale) : 1;
+    tscale += (tgt - tscale) * (1 - Math.exp(-dt * 14));
     sdt *= (pl.air && (pl.air.chase || pl.air.trace)) ? Math.min(tscale, 0.42) : tscale; // focus slow-mo / showcase bullet-time
     acc += sdt;
     while (acc >= FIXED) {
