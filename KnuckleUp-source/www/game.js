@@ -676,8 +676,8 @@ function startShowFocus() {
 }
 function endShowFocus() {
   if (!pl.showFocus) return;
-  pl.showFocus = null;
-  if (!pl.focus) focusAudio(false);
+  pl.showFocus = null; pl.focus = null; focusEnd = clock;
+  focusAudio(false);
 }
 function endFocus() {
   if (!pl.focus) return; pl.focus = null; focusEnd = clock;
