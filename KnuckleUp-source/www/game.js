@@ -31,6 +31,7 @@ let camera = null;
 
 /* ================= tuning ================= */
 const G = 12;               // gravity (board lengths / s^2)
+const GROUND_DRAG_BASE = 0.28, GROUND_DRAG_QUAD = 0.0018, SIDE_DRIFT_DAMP = 2.2, RAIL_DRAG = 0.35;
 const KICK = 2.6, KICK_MAX_SPD = 11, FLOW_MAX = 7, FLOW_GAP = 0.65;   // rapid swipes build 'flow' = bigger kicks + a higher speed cap
 const POP_MIN = 3.4, POP_MAX = 9.2, CHARGE_T = 0.8;                  // tap = little hop, full hold = big air
 const popV = c => POP_MIN + (POP_MAX - POP_MIN) * clamp(c, 0, 1);
@@ -69,6 +70,10 @@ const VANITY = box(-60, -41.75, -44, 0, 4.2, { name: 'Vanity' });
 const FUN_UP = rampX(10, 16, -5, 5, 1, d => 2.2 * (0.5 - 0.5 * Math.cos(Math.PI * d / 6)), { name: 'Tissue Box' });
 const FUN = box(16, 24, -5, 5, 2.2, { name: 'Tissue Box' });
 const FUN_DN = rampX(24, 30, -5, 5, -1, d => 2.2 * (0.5 - 0.5 * Math.cos(Math.PI * d / 6)), { name: 'Tissue Box' });
+// Upper transfer line: a broad launch ramp, deck and return to the bathtub rim.
+const UPRAMP = rampX(30, 40, -14, -2, 1, d => 6.5 * d / 10, { name: 'Upper Transfer' });
+const UPPER = box(40, 50, -14, -2, 6.5, { name: 'Upper Deck' });
+const DOWNRAMP = rampX(50, 60, -14, -2, -1, d => 4.2 + 2.3 * d / 10, { name: 'Tub Transfer' });
 const HUMP = rampX(-19, -11, -24, -16, 1, d => 2.6 * Math.pow(Math.sin(Math.PI * d / 8), 2), { name: 'Loo Roll' });
 const TOILET = box(30, 40, 33, 44, 4.5, { name: 'Toilet' });
 const CISTERN = box(31, 39, 40, 44, 9, { name: 'Cistern' });
@@ -76,6 +81,7 @@ const SOAP = box(-31, -29, -1, 1, 0.22, { name: 'Soap', soap: 1 });
 const RAILS = [
   { name: 'Toothbrush', a: [2, 0.55, 26], b: [18, 0.55, 26] },
   { name: 'Tissue Rail', a: [16.6, 2.75, 0], b: [23.4, 2.75, 0] },
+  { name: 'Upper Deck Rail', a: [41, 7.05, -8], b: [49, 7.05, -8] },
   { name: 'Towel Rail', a: [-40, 1.15, -30], b: [-24, 1.15, -30] },
 ];
 for (const r of RAILS) { r.d = [r.b[0] - r.a[0], r.b[1] - r.a[1], r.b[2] - r.a[2]]; r.len = Math.hypot(...r.d); r.u = r.d.map(v => v / r.len); }
@@ -244,6 +250,7 @@ boxMesh(VANITY, toon(0x8a5cf6), 0.14);
   const mir = mesh(new T3.BoxGeometry(0.5, 16, 30), toon(0xa5c9d8), 0.12); mir.position.set(-59.6, 16, -22); }
 const tissueMat = toon(0xffffff, texTissue);
 rampMesh(FUN_UP, toon(0xb8a6ff), 0.1, 12); boxMesh(FUN, tissueMat, 0.12); rampMesh(FUN_DN, toon(0xb8a6ff), 0.1, 12);
+rampMesh(UPRAMP, toon(0xff8c42), 0.12, 24); boxMesh(UPPER, toon(0xffd23f), 0.14); rampMesh(DOWNRAMP, toon(0xb8a6ff), 0.12, 24);
 { const tis = mesh(new T3.ConeGeometry(1.2, 2.2, 6), toon(0xffffff), 0.06); tis.position.set(18, 3.2, 3.2); }
 rampMesh(HUMP, toon(0xfffaf0), 0.1, 24);
 { const roll = mesh(new T3.CylinderGeometry(1.2, 1.2, 8.6, 20), toon(0xfffaf0), 0.08); roll.rotation.x = Math.PI / 2; roll.position.set(-15, 1.2, -20);
@@ -934,10 +941,10 @@ function stepGround(dt) {
   const cosA = 1 / Math.sqrt(1 + s * s);
   let a = -G * s * cosA;
   if (pl.crouch > 0.5 && a * (pl.v || a) > 0) a *= 1.55; // lowered fingers: faster down inclines
-  a -= sgn(pl.v) * (0.45 + 0.0028 * pl.v * pl.v) * (Math.abs(pl.v) > 0.02 ? 1 : 0);
+  a -= sgn(pl.v) * (GROUND_DRAG_BASE + GROUND_DRAG_QUAD * pl.v * pl.v) * (Math.abs(pl.v) > 0.02 ? 1 : 0);
   const v0 = pl.v; pl.v += a * dt; if (v0 !== 0 && sgn(v0) !== sgn(pl.v) && Math.abs(s) < 0.05) pl.v = 0;
   // sideways slope drift (slides you down transitions if you ride across them)
-  pl.vl += -G * sl / Math.sqrt(1 + sl * sl) * dt; pl.vl *= Math.exp(-dt * 3.5);
+  pl.vl += -G * sl / Math.sqrt(1 + sl * sl) * dt; pl.vl *= Math.exp(-dt * SIDE_DRIFT_DAMP);
   // soap!
   const [h0, sh0] = hInfo(pl.x, pl.z);
   if (sh0 && sh0.soap && S.soapCd <= 0) { pl.v += sgn(pl.v || 1) * 5; S.soapCd = 1.5; flash('SLIPPERY!', '#bff'); if (S.combo) addTrick('Soap Slide', 200); spark(pl.x, pl.y, pl.z, 14, 2, 2); }
@@ -1011,7 +1018,7 @@ function land(h) {
   const wasted = A && (A.chase || A.trace || A.cur && A.cur.award || A.queue.some(q => q.award));
   if (wasted) flash('TRICK WASTED', '#ff9d9d');
   // otherwise the board just carries on the way it's facing: lined up = straight on, angled = that way, with some speed lost
-  pl.v = (dot >= 0 ? 1 : -1) * spd * (0.5 + 0.5 * Math.cos(psi)); pl.spinQ = 0;
+  pl.v = (dot >= 0 ? 1 : -1) * spd * (0.72 + 0.28 * Math.cos(psi)); pl.spinQ = 0;
   if (psi > 0.35) flash('OFF-ANGLE', '#ffb347');
   const sloppy = psi > 0.35;
   // spin + air bonuses
@@ -1039,7 +1046,7 @@ function endGrind() { pl.grindE = null; }
 function stepGrind(dt) {
   const r = pl.rail; if (pl.grindE) pl.grindE.t += dt;
   if (r.name === 'Toothbrush') { S.railT += dt; if (S.railT > 1) goal('rail'); }
-  pl.rv -= sgn(pl.rv) * 0.6 * dt; pl.rt += pl.rv * dt;
+  pl.rv -= sgn(pl.rv) * RAIL_DRAG * dt; pl.rt += pl.rv * dt;
   pl.x = r.a[0] + r.u[0] * pl.rt; pl.y = r.a[1] + r.u[1] * pl.rt; pl.z = r.a[2] + r.u[2] * pl.rt;
   if (Math.random() < 0.8) spark(pl.x, pl.y, pl.z, 1, 1, 1.5);
   if (pl.rt < 0 || pl.rt > r.len || Math.abs(pl.rv) < 1) {
