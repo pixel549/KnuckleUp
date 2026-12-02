@@ -568,9 +568,9 @@ function inPause(x, y) { return x > W - 70 * UI && y < 64 * UI; }
 function pDown(id, x, y) {
   audioInit();
   if (mode !== 'play') { uiTap(x, y); return; }
-  if (inPause(x, y)) { pauseGame(); return; }
-  // In special-trick focus, the next screen tap is a dedicated resume input.
+  // In special-trick focus, any tap (even over pause) resumes normal speed.
   if (pl.showFocus) { endShowFocus(); return; }
+  if (inPause(x, y)) { pauseGame(); return; }
   const g = { id, x0: x, y0: y, x, y, t0: performance.now() / 1000, path: [[x, y]], done: false };
   if (pl.st === 'air' && airTap(x, y)) { g.done = true; input.gestures.set(id, g); return; }
   // The left-centre jump pad is a ground control only. In the air, both thumbs
