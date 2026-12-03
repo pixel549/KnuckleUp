@@ -439,7 +439,7 @@ function handPart(geo, mat, outline, pos, scale, rot) {
   handPart(new T3.CylinderGeometry(0.22, 0.22, 0.035, 18), handCuffAccent, 0, [-0.77, 0, -0.03], [1, 1, 1.05], [0, 0, Math.PI / 2]);
   handPart(new T3.CylinderGeometry(0.25, 0.2, 3.6, 18), handSkin, 0.012, [-2.65, 0, -0.03], [1, 1, 1.05], [0, 0, Math.PI / 2]);        // forearm, runs out of frame
 }
-const RIDE = { yaw: 0.0, roll: 0.9, x: 0.0, z: 0.0 }; // riding attitude: fingers hang down, forearm rises out of frame to the screen-right
+const RIDE = { yaw: 0.0, roll: 1.4, x: 0.0, z: 0.0 }; // riding attitude: fingers hang down, forearm rises out of frame to the screen-right
 const _hInv = new T3.Matrix4(), _hq = new T3.Quaternion(), _hqi = new T3.Quaternion(), _he = new T3.Euler();
 function placeHand(P, extraRoll, wob) {
   _he.set(wob.x, RIDE.yaw, -RIDE.roll + wob.z + (extraRoll || 0), 'YXZ');
@@ -512,7 +512,7 @@ function applyPose(P, dt) {
   const stepDiff = stepF - stepB, pushAmt = P.push >= 0 ? Math.sin(Math.PI * P.push) : 0;
   // the wrist follows the alternating finger gait a little
   placeHand(P, -pushAmt * 0.1 - (P.splay || 0) * 0.05, { x: stepDiff * 0.04 * gait + (P.tips || 0) * 0.03, z: stepDiff * 0.05 * gait, y: 0 });
-  const tf = _tf.set(-0.015, DECK_TOP + L + tipsUp, 0.27 - tipsUp * 0.25), tb = _tb.set(0.015, DECK_TOP + L + tipsUp, -0.27 + tipsUp * 0.25);
+  const tf = _tf.set(-0.015, DECK_TOP + L + tipsUp, 0.19 - tipsUp * 0.18), tb = _tb.set(0.015, DECK_TOP + L + tipsUp, -0.19 + tipsUp * 0.18);
   tf.z += stepF * 0.105 * gait; tb.z += stepB * 0.105 * gait; tf.y += Math.max(0, stepF) * 0.095 * gait; tb.y += Math.max(0, stepB) * 0.095 * gait;
   if (P.push >= 0) { const s = Math.sin(Math.PI * P.push); tb.set(0.05, DECK_TOP - 0.1 * Math.min(1, s * 1.8), -0.22 - 0.38 * s); }
   if (P.curlF) tf.lerp(_v1.set(0.14, DECK_TOP + L - 0.05, 0.5), P.curlF);
@@ -1394,7 +1394,7 @@ function drawTitle() {
     button('UPDATE STATUS', px, py + 24 * u + (ph + gap) * 2, pw, ph, () => { menuPage = 'updates'; }, '#287f91');
     button('SETTINGS', px, py + 24 * u + (ph + gap) * 3, pw, ph, () => openSettings('home'), '#287f91');
     txt(best ? 'PERSONAL BEST  ' + fmt(best) : 'NO HIGH SCORE YET', px + pw / 2, py + 24 * u + (ph + gap) * 4 + 12 * u, 13 * u, '#ffd23f', 'center');
-    txt('BUILD 0.15-HAND  ·  EARLY ACCESS', W - 18 * u, H - 15 * u, 10 * u, '#ffffff88', 'right', 'Bangers', false);
+    txt('BUILD 0.16-HAND  ·  EARLY ACCESS', W - 18 * u, H - 15 * u, 10 * u, '#ffffff88', 'right', 'Bangers', false);
   } else if (menuPage === 'mode') {
     txt('CHOOSE YOUR SESSION', px + pw / 2, py - 2 * u, 21 * u, '#3df5ff', 'center');
     button('TIMED · 2 MINUTES', px, py + 24 * u, pw, ph, () => { gameMode='timed'; startGame(); }, '#ff3d7f');
@@ -1423,7 +1423,7 @@ function drawTitle() {
   } else if (menuPage === 'updates') {
     txt('UPDATE STATUS', px + pw / 2, py - 2 * u, 21 * u, '#3df5ff', 'center');
     txt('CURRENT BUILD', px + 12 * u, py + 38 * u, 13 * u, '#ffd23f', 'left');
-    txt('KNUCKLE UP 0.15-HAND', px + 12 * u, py + 62 * u, 20 * u, '#fff', 'left');
+    txt('KNUCKLE UP 0.16-HAND', px + 12 * u, py + 62 * u, 20 * u, '#fff', 'left');
     txt('Update checking is not connected yet.', px + 12 * u, py + 108 * u, 13 * u, '#fff', 'left', 'Bangers', false);
     txt('This screen is the home for future', px + 12 * u, py + 132 * u, 12 * u, '#ffffffbb', 'left', 'Bangers', false);
     txt('update alerts and install prompts.', px + 12 * u, py + 151 * u, 12 * u, '#ffffffbb', 'left', 'Bangers', false);
