@@ -63,7 +63,7 @@ const START = { x: -51, z: 35, fa: Math.PI / 2 };
 const HAMPER = box(-57, -44, 28, 42, 8, { name: 'Hamper' });
 const HILL = rampX(-44, -14, 30, 40, -1, d => 8 * (1 - Math.cos(Math.PI * d / 30)) / 2, { name: 'Towel Hill' });
 const KICKER = rampX(-8, -3, 31, 39, 1, d => 2.0 * Math.pow(d / 5, 2), { name: 'Toothpaste' });
-const QPR = 5, QPD = QPR * 0.95, QPf = d => QPR - Math.sqrt(Math.max(0, QPR * QPR - Math.min(d, QPD) * Math.min(d, QPD)));
+const QPR = 5, QPH = 4.2, QPD = Math.sqrt(2 * QPR * QPH - QPH * QPH), QPf = d => QPR - Math.sqrt(Math.max(0, QPR * QPR - Math.min(d, QPD) * Math.min(d, QPD)));
 const QP_R = rampX(41.75 - QPD, 41.75, -40, 20, 1, QPf, { vert: 1, name: 'Bath Mat' });
 const TUB = box(41.75, 60, -44, 20, 4.2, { name: 'Bathtub' });
 const QP_L = rampX(-41.75, -41.75 + QPD, -40, 0, -1, QPf, { vert: -1, name: 'Vanity' });
@@ -1012,9 +1012,11 @@ function stepGround(dt) {
     }
   }
   const [h1] = hInfo(nx, nz2);
-  const edgeH=Math.max(Hgt(nx+fx*0.42,nz2+fz*0.42),Hgt(nx-fx*0.42,nz2-fz*0.42),Hgt(nx+rx*0.34,nz2+rz*0.34),Hgt(nx-rx*0.34,nz2-rz*0.34));
-  // Board-footprint samples catch fixture lips before the deck can tunnel through them.
-  if (h1 - (pl.y + s * hs) > 0.32 || edgeH - (pl.y + s * hs) > 0.42 || Math.abs(nx) > ROOM_X - 0.55 || Math.abs(nz2) > ROOM_Z - 0.55) {
+  const edgeSamples=[[nx+fx*0.42,nz2+fz*0.42],[nx-fx*0.42,nz2-fz*0.42],[nx+rx*0.34,nz2+rz*0.34],[nx-rx*0.34,nz2-rz*0.34]];
+  // Ignore footprint samples on the same continuous ramp/curve as the board centre.
+  // Otherwise the rising edge of a half-pipe is misclassified as a fixture wall.
+  const edgeObstacle=edgeSamples.some(([ex,ez])=>{const [eh,es]=hInfo(ex,ez);return !!es&&es!==sh0&&eh-(pl.y+s*hs)>0.42;});
+  if (h1 - (pl.y + s * hs) > 0.32 || edgeObstacle || Math.abs(nx) > ROOM_X - 0.55 || Math.abs(nz2) > ROOM_Z - 0.55) {
     if (Math.abs(pl.v) > 2) { SFX.bonk(); flash('BONK', '#fff'); shake = 0.15; }
     pl.v = -pl.v * 0.3; pl.vl = 0; return;
   }
