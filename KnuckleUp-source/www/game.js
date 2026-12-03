@@ -367,10 +367,6 @@ function makeDigit(o) {
   const [mx, my] = digitXY(o.L, THMAX); d.dmin = Math.hypot(mx, my) + 0.005; d.dmax = o.L[0] + o.L[1] + o.L[2] - 0.003;
   return d;
 }
-const FL = [0.27, 0.2, 0.17], FR = [0.064, 0.057, 0.05];
-const BL = [0.255, 0.19, 0.155], BR = [0.061, 0.054, 0.047];
-const fingerF = makeDigit({ L: FL, r: FR, col: SKIN, band: true }), fingerB = makeDigit({ L: BL, r: BR, col: SKIN_D, band: true });
-rig.add(fingerF.g); rig.add(fingerB.g);
 const _v1 = new T3.Vector3(), _v2 = new T3.Vector3(), _v3 = new T3.Vector3(), _up = new T3.Vector3(0, 1, 0), _q = new T3.Quaternion(), _m = new T3.Matrix4();
 const _bx = new T3.Vector3(), _by = new T3.Vector3(), _bz = new T3.Vector3();
 const _oq = new T3.Quaternion();
@@ -403,160 +399,138 @@ function setDigitAlpha(d, a) {
   d.alpha = a; d.g.visible = a > 0.01; if (!d.mats) return;
   for (const m of d.mats) m.opacity = a;
 }
-// fingers 3-5 (thumb, ring, pinky): they fade in beside the board during stunts and reach in to hold it
-const EXTRA = [
-  { d: makeDigit({ L: [0.2, 0.17, 0.15], r: [0.078, 0.07, 0.062], col: SKIN, fade: true }), base: [0.38, 0, 0.0], grab: [0.2, 0.0], rate: 7, w: 0 },
-  { d: makeDigit({ L: [0.26, 0.19, 0.16], r: [0.066, 0.06, 0.053], col: SKIN_D, fade: true }), base: [-0.36, 0, 0.15], grab: [-0.2, 0.13], rate: 6, w: 0 },
-  { d: makeDigit({ L: [0.2, 0.15, 0.13], r: [0.057, 0.052, 0.047], col: SKIN, fade: true }), base: [-0.36, 0.03, -0.16], grab: [-0.2, -0.14], rate: 5, w: 0 },
-];
-for (const e of EXTRA) { rig.add(e.d.g); setDigitAlpha(e.d, 0); }
-
-// Full playing hand: palm, wrist and forearm are part of the skater rig, not a
-// camera-facing celebration prop. Index and middle fingers remain the two board
-// contact digits; the other three digits articulate around the deck.
+/* ================= the hand =================
+   One articulated hand does everything: it rides the board with index + middle, curls ring/pinky/thumb out of the way
+   (they uncurl and reach in for stunts), and for the big stunts it lifts off, turns to face the camera and makes a gesture.
+   Hand frame H: origin on the knuckle line, +x = the way extended fingers point, +y = back of the hand, +z = thumb side.
+   Digits are children of the hand, so wrist, palm and fingers can never drift apart. */
 const handBody = new T3.Group(); rig.add(handBody);
-// Keep all articulated digits in the same local frame as the palm. They were
-// previously siblings of the hand mesh, so the wrist could move away from them.
-handBody.add(fingerF.g, fingerB.g);
-for (const e of EXTRA) handBody.add(e.d.g);
-const handSkin = toon(SKIN), handSkinShade = toon(SKIN_D), handCuff = toon(0x34243f), handCuffAccent = toon(0xff3d7f);
-function handPart(geo, mat, outline, parent, pos, scale, rot) {
-  const m = new T3.Mesh(geo, mat); m.position.set(pos[0],pos[1],pos[2]); m.scale.set(scale[0],scale[1],scale[2]);
-  if (rot) m.rotation.set(rot[0],rot[1],rot[2]);
+const FL = [0.27, 0.2, 0.17], FR = [0.064, 0.057, 0.05];
+const BL = [0.255, 0.19, 0.155], BR = [0.061, 0.054, 0.047];
+const HDEF = [ // thumb, index, middle, ring, pinky
+  { L: [0.2, 0.17, 0.15], r: [0.078, 0.07, 0.062], col: SKIN, b: [-0.12, -0.07, 0.34] },
+  { L: FL, r: FR, col: SKIN, b: [0, 0, 0.085] },
+  { L: BL, r: BR, col: SKIN_D, b: [0.012, 0, -0.065] },
+  { L: [0.24, 0.18, 0.15], r: [0.058, 0.052, 0.047], col: SKIN, b: [0.0, 0, -0.205] },
+  { L: [0.19, 0.14, 0.12], r: [0.052, 0.047, 0.042], col: SKIN_D, b: [-0.03, 0, -0.34] }];
+const DIG = HDEF.map(df => { const d = makeDigit({ L: df.L, r: df.r, col: df.col }); d.b = new T3.Vector3(...df.b); handBody.add(d.g); return d; });
+const fingerF = DIG[1], fingerB = DIG[2];
+const EXTRA = [DIG[0], DIG[3], DIG[4]].map(d => ({ d, w: 0 }));
+const HAND = { g: handBody, d: DIG };
+const handSkin = toon(SKIN), handSkinShade = toon(SKIN_D), handCuff = toon(0x34243f), handCuffAccent = toon(0xff3d7f), handCrease = toon(0x985b43);
+function handPart(geo, mat, outline, pos, scale, rot) {
+  const m = new T3.Mesh(geo, mat); m.position.set(pos[0], pos[1], pos[2]); m.scale.set(scale[0], scale[1], scale[2]);
+  if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
   if (outline) m.add(new T3.Mesh(smoothNormalsGeo(geo), outlineMat(outline)));
-  parent.add(m); return m;
+  handBody.add(m); return m;
 }
 {
-  // Palm is broad across the board and tapers into a forearm extending back
-  // toward the skater; the wrist subtly follows the alternating finger gait.
-  handPart(new T3.SphereGeometry(1,20,16),handSkin,0.012,handBody,[0,0.73,0.015],[0.34,0.135,0.37]);
-  handPart(new T3.SphereGeometry(1,16,12),handSkinShade,0.006,handBody,[-0.205,0.69,-0.105],[0.115,0.115,0.19]);
-  handPart(new T3.SphereGeometry(1,16,12),handSkin,0.006,handBody,[0.215,0.69,-0.105],[0.095,0.105,0.18]);
-  const forearm=handPart(new T3.CylinderGeometry(0.145,0.19,0.78,16),handSkin,0.012,handBody,[0,0.77,-0.55],[1,1,1],[Math.PI/2,0,0]);
-  handPart(new T3.CylinderGeometry(0.19,0.19,0.13,16),handCuff,0.009,handBody,[0,0.77,-0.27],[1,1,1],[Math.PI/2,0,0]);
-  handPart(new T3.CylinderGeometry(0.194,0.194,0.035,16),handCuffAccent,0,handBody,[0,0.77,-0.27],[1,1,1],[Math.PI/2,0,0]);
-  // Four dorsal knuckle domes and tendon ridges give the hand readable anatomy.
-  [-0.245,-0.085,0.085,0.235].forEach((x,i)=>{
-    handPart(new T3.SphereGeometry(1,14,10),i===0?handSkinShade:handSkin,0.004,handBody,[x,0.785,0.245-(i===3?0.055:0)],[0.052,0.052,0.065]);
-    const curve=new T3.CatmullRomCurve3([new T3.Vector3(x,0.82,0.22),new T3.Vector3(x*0.86,0.84,0.12),new T3.Vector3(x*0.72,0.84,-0.015)]);
-    handPart(new T3.TubeGeometry(curve,10,0.008,5,false),handSkinShade,0,handBody,[0,0,0],[1,1,1]);
+  const S1 = new T3.SphereGeometry(1, 20, 14);
+  handPart(S1, handSkin, 0.012, [-0.2, -0.01, -0.03], [0.27, 0.1, 0.37]);                    // palm
+  handPart(S1, handSkinShade, 0.006, [-0.2, -0.065, 0.2], [0.13, 0.075, 0.13]);                // thenar pad (thumb base)
+  handPart(S1, handSkinShade, 0.006, [-0.2, -0.06, -0.25], [0.11, 0.07, 0.12]);                // hypothenar pad
+  DIG.slice(1).forEach(d => { handPart(S1, handSkin, 0.005, [d.b.x - 0.01, 0.065, d.b.z], [0.056, 0.05, 0.058]); }); // knuckles
+  DIG.slice(1).forEach(d => { // tendons running to the wrist
+    const c = new T3.CatmullRomCurve3([new T3.Vector3(d.b.x - 0.04, 0.095, d.b.z), new T3.Vector3(d.b.x - 0.2, 0.105, d.b.z * 0.8), new T3.Vector3(-0.42, 0.1, d.b.z * 0.5)]);
+    handPart(new T3.TubeGeometry(c, 10, 0.009, 5, false), handSkinShade, 0, [0, 0, 0], [1, 1, 1]);
   });
-  // Thumb web and a small dorsal crease; keep details subtle at gameplay scale.
-  handPart(new T3.SphereGeometry(1,14,12),handSkin,0.005,handBody,[0.285,0.68,0.035],[0.105,0.105,0.15]);
+  handPart(new T3.CylinderGeometry(0.17, 0.2, 0.34, 18), handSkin, 0.012, [-0.55, 0, -0.03], [1, 1, 1.1], [0, 0, Math.PI / 2]); // wrist
+  handPart(new T3.CylinderGeometry(0.215, 0.215, 0.15, 18), handCuff, 0.009, [-0.77, 0, -0.03], [1, 1, 1.05], [0, 0, Math.PI / 2]);
+  handPart(new T3.CylinderGeometry(0.22, 0.22, 0.035, 18), handCuffAccent, 0, [-0.77, 0, -0.03], [1, 1, 1.05], [0, 0, Math.PI / 2]);
+  handPart(new T3.CylinderGeometry(0.25, 0.2, 3.6, 18), handSkin, 0.012, [-2.65, 0, -0.03], [1, 1, 1.05], [0, 0, Math.PI / 2]);        // forearm, runs out of frame
 }
-// the full hand (shown for the big stunts): palm + 5 digits, faces the camera, floats above the board
-const HAND = { g: new T3.Group(), mats: [], d: [], pal: null };
-scene.add(HAND.g); HAND.g.visible = false;
-{
-  const hm = col => { const m = toon(col); m.transparent = true; HAND.mats.push(m); return m; };
-  const hmk = (geo, m, th, parent) => { const me = new T3.Mesh(geo, m); if (th) { const ol = fadeOutline(th); HAND.mats.push(ol); me.add(new T3.Mesh(smoothNormalsGeo(geo), ol)); } parent.add(me); return me; };
-  const skin = hm(SKIN), cuff = hm(0xff3d7f), stripe = hm(0xffd23f);
-  const palm = hmk(new T3.SphereGeometry(0.3, 20, 16), skin, 0.014, HAND.g); palm.scale.set(1.05, 0.98, 0.5); palm.position.set(0, -0.02, 0);
-  // A hand needs a palm, not just fingers attached to an oval: build the two soft
-  // muscle pads, the four MCP knuckles and the major palmar flexion creases.
-  const pad = (x, y, sx, sy, sz) => {
-    const m = hmk(new T3.SphereGeometry(1, 16, 12), skin, 0.004, HAND.g);
-    m.position.set(x, y, 0.105); m.scale.set(sx, sy, sz); return m;
-  };
-  pad(-0.19, -0.105, 0.115, 0.17, 0.052); // thenar eminence at the thumb base
-  pad(0.205, -0.12, 0.085, 0.135, 0.042); // hypothenar eminence
-  [[-0.255,0.205],[-0.09,0.235],[0.09,0.215],[0.255,0.16]].forEach(([x,y], i) => {
-    const n = hmk(new T3.SphereGeometry(1, 14, 10), skin, 0.005, HAND.g);
-    n.position.set(x, y, 0.105); n.scale.set(0.047, 0.052, 0.035);
-  });
-  const creaseMat = hm(0x985b43);
-  const crease = pts => {
-    const curve = new T3.CatmullRomCurve3(pts.map(p => new T3.Vector3(p[0], p[1], 0.158)));
-    hmk(new T3.TubeGeometry(curve, 18, 0.0035, 5, false), creaseMat, 0, HAND.g);
-  };
-  crease([[-0.235,0.015],[-0.13,-0.005],[0,-0.012],[0.13,0.005],[0.235,0.035]]);
-  crease([[-0.205,-0.105],[-0.11,-0.145],[0.015,-0.155],[0.14,-0.12],[0.215,-0.07]]);
-  crease([[-0.205,0.035],[-0.17,-0.045],[-0.12,-0.105],[-0.045,-0.16]]);
-  const arm = hmk(new T3.CylinderGeometry(0.17, 0.2, 0.7, 14), skin, 0.014, HAND.g); arm.position.set(0, -0.62, -0.03);
-  const band = hmk(new T3.CylinderGeometry(0.215, 0.215, 0.16, 16), cuff, 0.012, HAND.g); band.position.set(0, -0.36, -0.02);
-  const st = hmk(new T3.CylinderGeometry(0.22, 0.22, 0.04, 16), stripe, 0, HAND.g); st.position.set(0, -0.36, -0.02);
-  const defs = [ // thumb, index, middle, ring, pinky
-    { L: [0.2, 0.17, 0.15], r: [0.078, 0.07, 0.062], b: [-0.27, -0.12, 0.04] },
-    { L: FL, r: FR, b: [-0.27, 0.2, 0] }, { L: [0.29, 0.21, 0.18], r: [0.066, 0.06, 0.052], b: [-0.09, 0.23, 0] },
-    { L: [0.27, 0.2, 0.17], r: FR, b: [0.09, 0.21, 0] }, { L: [0.21, 0.15, 0.13], r: [0.058, 0.052, 0.046], b: [0.27, 0.15, 0] }];
-  for (const df of defs) { const dd = makeDigit({ L: df.L, r: df.r, col: SKIN, fade: true }); dd.b = new T3.Vector3(...df.b); HAND.g.add(dd.g); HAND.d.push(dd); }
+const RIDE = { yaw: 0.0, roll: 0.9, x: 0.0, z: 0.0 }; // riding attitude: fingers hang down, forearm rises out of frame to the screen-right
+const _hInv = new T3.Matrix4(), _hq = new T3.Quaternion(), _hqi = new T3.Quaternion(), _he = new T3.Euler();
+function placeHand(P, extraRoll, wob) {
+  _he.set(wob.x, RIDE.yaw, -RIDE.roll + wob.z + (extraRoll || 0), 'YXZ');
+  handBody.position.set(RIDE.x, P.hipY + 0.02 + (wob.y || 0), RIDE.z); handBody.rotation.copy(_he); handBody.scale.set(1, 1, 1);
+  handBody.updateMatrix(); _hInv.copy(handBody.matrix).invert(); _hqi.copy(handBody.quaternion).invert();
 }
-// hand poses: per digit 'e' extended (with a sideways fan) or 'c' curled; whole-hand turn so it reads in 3/4 view
+const toH = v => v.applyMatrix4(_hInv), dirH = v => v.applyQuaternion(_hqi);
+/* ---- gestures: per digit 'e' extended (+ fan angle) or 'c' curled; the whole hand is turned by yaw/roll so it reads ---- */
 const HPOSE = {
-  thumbs: { s: 'ecccc', fan: [0.0, 0, 0, 0, 0], yaw: 0.5, roll: 0.05 },
-  gun: { s: 'eeccc', fan: [0.5, 0, 0, 0, 0], yaw: 0.45, roll: -1.15, recoil: true },
-  horns: { s: 'cecce', fan: [0, -0.28, 0, 0, 0.28], yaw: 0.35, roll: 0.0 },
-  peace: { s: 'ceecc', fan: [0, -0.22, 0.2, 0, 0], yaw: 0.35, roll: -0.12 },
-  point: { s: 'ceccc', fan: [0, 0.05, 0, 0, 0], yaw: 0.4, roll: 0.0 },
+  thumbs: { s: 'ecccc', fan: [0.12, 0, 0, 0, 0], yaw: 0.45, roll: 0.0 },
+  gun: { s: 'eeccc', fan: [0.0, 0.0, 0, 0, 0], yaw: 0.5, roll: -1.1, recoil: true },
+  horns: { s: 'cecce', fan: [0, 0.2, 0, 0, -0.22], yaw: 0.35, roll: 0.0 },
+  peace: { s: 'ceecc', fan: [0, 0.16, -0.16, 0, 0], yaw: 0.35, roll: -0.12 },
+  point: { s: 'ceccc', fan: [0, 0.0, 0, 0, 0], yaw: 0.4, roll: 0.0 },
 };
-const HDUR = 1.7;
-const _hb = new T3.Vector3(), _ht = new T3.Vector3(), _hn = new T3.Vector3();
-function setHandPose(pose, k, dt) { // k = 0..1 how far into the pose (extended fingers unfurl, curled ones close)
-  const P = HPOSE[pose];
-  HAND.d.forEach((dd, i) => {
-    const ext = P.s[i] === 'e', b = dd.b, fan = P.fan[i];
-    if (i === 0) { // thumb
-      const tx = ext ? -0.45 - 0.0 * fan : -0.08, ty = ext ? 0.38 : -0.04, tz = ext ? 0.12 : 0.22;
-      const fx = lerp(-0.12, tx, k), fy = lerp(-0.12, ty, k), fz = lerp(0.1, tz, k);
-      _ht.set(fx, fy, fz); _hn.set(-0.6, 0.3, -0.5);
-    } else if (ext) { const ang = fan * k; _ht.set(b.x + Math.sin(ang) * 0.64 * k + 0.0, b.y + Math.cos(ang) * (0.18 + 0.45 * k) + 0.0, 0.02 + 0.06 * Math.sin(k * 3)); _hn.set(0, 0, -1); }
-    else { _ht.set(b.x * 0.8, lerp(b.y + 0.3, -0.05, k), lerp(0.02, 0.2, k)); _hn.set(0, 1, 0.25); }
-    poseDigit(dd, b, _ht, _hn, dt);
-  });
-}
-function updateHand(dt) {
-  const h = pl.hand;
-  if (!h) { if (HAND.g.visible) { HAND.g.visible = false; } return; }
-  const P = HPOSE[h.pose], t = h.t, fin = clamp((h.dur - t) / 0.35, 0, 1), pop = clamp(t / 0.22, 0, 1);
-  const alpha = Math.min(ease(t / 0.18), fin), sc = (0.25 + 0.75 * ease(pop) + 0.12 * Math.sin(Math.PI * pop)) * (0.8 + 0.2 * fin);
-  HAND.g.visible = alpha > 0.01; for (const m of HAND.mats) m.opacity = alpha; for (const dd of HAND.d) { dd.g.visible = true; for (const m of dd.mats) m.opacity = alpha; }
-  setHandPose(h.pose, ease((t - 0.1) / 0.35), dt);
-  const bob = Math.sin(t * 5) * 0.03, rc = P.recoil ? (Math.exp(-Math.max(0, t - 0.75) * 9) * (t > 0.75 ? 0.4 : 0)) : 0;
-  // float in front of the camera, to the right of the board, so it's always readable
-  camera.getWorldDirection(_hb); _ht.crossVectors(_hb, _up).normalize();
-  HAND.g.position.copy(camera.position).addScaledVector(_hb, 2.05).addScaledVector(_ht, 1.05 + (1 - fin) * 0.4).addScaledVector(_up, 0.05 + bob);
-  HAND.g.lookAt(camera.position); HAND.g.rotateY(P.yaw + Math.sin(t * 3) * 0.05); HAND.g.rotateZ(P.roll + rc + Math.sin(t * 4) * 0.03);
-  HAND.g.scale.setScalar(sc * 0.9);
-  if (P.recoil && !h.banged && t > 0.75) { h.banged = true; flash('BANG!', '#ffd23f'); SFX.show(); shake = 0.25; const q = new T3.Vector3(); HAND.d[1].seg[2].getWorldPosition(q); spark(q.x, q.y, q.z, 14, 2.4, 3); }
+const HDUR = 1.9;
+const _hp = new T3.Vector3(), _hn = new T3.Vector3(), _tg = new T3.Vector3();
+const LEN = d => d.L[0] + d.L[1] + d.L[2];
+function gestureTip(i, pose, k, out, bendOut) { // tip target in hand space for digit i (k = how far into the gesture)
+  const d = DIG[i], b = d.b, P = HPOSE[pose], ext = P.s[i] === 'e', fan = P.fan[i];
+  if (i === 0) {
+    if (ext) out.set(b.x + 0.5 * k + (-0.1) * (1 - k), b.y - 0.02 - 0.1 * (1 - k), b.z + 0.1 * k + 0.12 * Math.sin(fan * 3) * k);
+    else out.set(b.x + 0.04, b.y - 0.19 * k - 0.04, b.z - 0.17 * k);
+    bendOut.set(0.2, 1, 0.5);
+  } else if (ext) {
+    const l = LEN(d) * 0.97 * (0.3 + 0.7 * k);
+    out.set(b.x + Math.cos(fan * k) * l, b.y - 0.02 - 0.06 * (1 - k), b.z + Math.sin(fan * k) * l); bendOut.set(0, 1, 0);
+  } else { out.set(b.x + 0.07 * k, b.y - 0.17 * k - 0.02, b.z * (1 - 0.04 * k)); bendOut.set(1, 0.35, 0); }
 }
 function celebrate(pose, prio) {
   const h = pl.hand; if (h && (prio < h.prio && h.t < h.dur * 0.6)) return;
   pl.hand = { pose, t: 0, dur: HDUR, prio, banged: false };
 }
+const _pm = new T3.Matrix4(), _cq = new T3.Quaternion(), _pq = new T3.Quaternion(), _pp = new T3.Vector3(), _ps = new T3.Vector3(1, 1, 1);
+const _lp = new T3.Vector3(), _lq = new T3.Quaternion(), _ls = new T3.Vector3(), _Hc = new T3.Matrix4().makeBasis(new T3.Vector3(0, 1, 0), new T3.Vector3(0, 0, -1), new T3.Vector3(-1, 0, 0));
+const _Hq = new T3.Quaternion().setFromRotationMatrix(_Hc), _ax = new T3.Vector3(), _q2 = new T3.Quaternion();
+function updateHand(dt) {
+  const h = pl.hand; if (!h) return;
+  const P = HPOSE[h.pose], t = h.t, k = ease(clamp(t / 0.4, 0, 1)) * ease(clamp((h.dur - t) / 0.4, 0, 1)); // 0 riding .. 1 presenting
+  const hold = ease(clamp((t - 0.12) / 0.35, 0, 1)) * ease(clamp((h.dur - t) / 0.3, 0, 1));
+  const bob = Math.sin(t * 5) * 0.03, rc = P.recoil && t > 0.8 ? Math.exp(-(t - 0.8) * 9) * 0.45 : 0;
+  // present transform: in front of the camera, right of the board, palm to the viewer
+  camera.getWorldDirection(_hp); _ax.crossVectors(_hp, _up).normalize();
+  _pp.copy(camera.position).addScaledVector(_hp, 2.1).addScaledVector(_ax, 0.95 + (1 - k) * 0.3).addScaledVector(_up, -0.15 + bob + 0.1 * Math.sin(Math.PI * k));
+  _cq.copy(camera.quaternion);
+  _pq.copy(_cq).multiply(_q2.setFromAxisAngle(_hn.set(0, 0, -1), P.roll + rc + Math.sin(t * 4) * 0.03)).multiply(_q2.setFromAxisAngle(_hn.set(0, 1, 0), P.yaw + Math.sin(t * 3) * 0.05)).multiply(_Hq);
+  const sc = 1.25 * (0.9 + 0.1 * ease(k)) * (1 + 0.1 * Math.sin(Math.PI * clamp(t / 0.3, 0, 1)));
+  rig.updateMatrixWorld(true);
+  _pm.compose(_pp, _pq, _ps.set(sc, sc, sc)); _pm.premultiply(_hInvRig.copy(rig.matrixWorld).invert()); _pm.decompose(_lp, _lq, _ls);
+  handBody.position.lerp(_lp, k); handBody.quaternion.slerp(_lq, k); handBody.scale.lerp(_ls, k);
+  handBody.updateMatrix(); handBody.updateMatrixWorld(true);
+  // digits: from their riding targets (already posed this frame) toward the gesture
+  _hInv.copy(handBody.matrix).invert();
+  DIG.forEach((d, i) => {
+    gestureTip(i, h.pose, hold, _tg, _hn);
+    if (hold > 0.001) { poseDigit(d, d.b, _tg, _hn, dt); }
+  });
+  if (P.recoil && !h.banged && t > 0.8) { h.banged = true; flash('BANG!', '#ffd23f'); SFX.show(); shake = 0.25; const q = new T3.Vector3(); DIG[1].seg[2].localToWorld(q.set(0, 0.17, 0)); spark(q.x, q.y, q.z, 14, 2.4, 3); }
+}
+const _hInvRig = new T3.Matrix4();
 const BEND_F = new T3.Vector3(0, 0.6, 1), BEND_B = new T3.Vector3(0, 0.6, -1), BEND_UP = new T3.Vector3(0, 1, 0);
-const _tf = new T3.Vector3(), _tb = new T3.Vector3(), _hf = new T3.Vector3(), _hbk = new T3.Vector3();
+const _tf = new T3.Vector3(), _tb = new T3.Vector3(), _bF = new T3.Vector3(), _bB = new T3.Vector3();
+// curled resting targets (hand space) and the places the spare digits reach to during a stunt (rig space)
+const CURL = [[-0.08, -0.2, 0.15], [0, 0, 0], [0, 0, 0], [-0.1, -0.2, -0.2], [-0.1, -0.2, -0.32]];
+const GRAB = [[0.2, 0.0, 0.32], null, null, [-0.2, 0.0, -0.3], [0.2, 0.0, -0.4]];
 function applyPose(P, dt) {
   dt = dt || 0.016;
   const hipY = P.hipY, L = P.lift || 0, tipsUp = (P.tips || 0) * 0.3;
-  const hf = _hf.set(-0.015, hipY, 0.15), hb = _hbk.set(0.015, hipY + 0.02, -0.15);
+  const gait = clamp(P.gait || 0, 0, 1), gp = P.gaitPhase || 0, stepF = Math.sin(gp), stepB = Math.sin(gp + Math.PI);
+  const stepDiff = stepF - stepB, pushAmt = P.push >= 0 ? Math.sin(Math.PI * P.push) : 0;
+  // the wrist follows the alternating finger gait a little
+  placeHand(P, -pushAmt * 0.1 - (P.splay || 0) * 0.05, { x: stepDiff * 0.04 * gait + (P.tips || 0) * 0.03, z: stepDiff * 0.05 * gait, y: 0 });
   const tf = _tf.set(-0.015, DECK_TOP + L + tipsUp, 0.27 - tipsUp * 0.25), tb = _tb.set(0.015, DECK_TOP + L + tipsUp, -0.27 + tipsUp * 0.25);
-  const gait=clamp(P.gait||0,0,1), gp=P.gaitPhase||0, stepF=Math.sin(gp), stepB=Math.sin(gp+Math.PI);
-  tf.z+=stepF*0.105*gait; tb.z+=stepB*0.105*gait; tf.y+=Math.max(0,stepF)*0.095*gait; tb.y+=Math.max(0,stepB)*0.095*gait;
+  tf.z += stepF * 0.105 * gait; tb.z += stepB * 0.105 * gait; tf.y += Math.max(0, stepF) * 0.095 * gait; tb.y += Math.max(0, stepB) * 0.095 * gait;
   if (P.push >= 0) { const s = Math.sin(Math.PI * P.push); tb.set(0.05, DECK_TOP - 0.1 * Math.min(1, s * 1.8), -0.22 - 0.38 * s); }
   if (P.curlF) tf.lerp(_v1.set(0.14, DECK_TOP + L - 0.05, 0.5), P.curlF);
   if (P.curlB) tb.lerp(_v1.set(0.14, DECK_TOP + L - 0.05, -0.5), P.curlB);
   if (P.splay) { tf.lerp(_v1.set(0.62, hipY - 0.05, 0.18), P.splay); tb.lerp(_v1.set(0.62, hipY - 0.03, -0.14), P.splay); }
   if (P.tri) { tf.lerp(_v1.set(0.3, hipY - 0.4, 0.02), P.tri); tb.lerp(_v1.set(0.3, hipY - 0.4, -0.02), P.tri); }
   const sp = P.splay ? BEND_UP : null;
-  poseDigit(fingerF, hf, tf, sp || BEND_F, dt); poseDigit(fingerB, hb, tb, sp || BEND_B, dt);
-  // fingers 3-5 fade in and reach for the board while a stunt is on
-  const ext = 0.24 + 0.76 * (P.ext || 0);
-  // A small alternating wrist roll echoes the front/back finger step, with a
-  // separate push-down and pop recovery rather than a leg-like full-body swing.
-  const stepDiff = stepF - stepB, pushAmt = P.push >= 0 ? Math.sin(Math.PI * P.push) : 0;
-  handBody.position.set(0, 0, 0);
-  handBody.rotation.set(stepDiff*0.045*gait + (P.tips||0)*0.035, 0, stepDiff*0.055*gait - pushAmt*0.12 - (P.splay||0)*0.04);
-  for (const e of EXTRA) {
-    e.w += (ext - e.w) * (1 - Math.exp(-dt * e.rate)); if (Math.abs(ext - e.w) < 0.004) e.w = ext;
-    const w = e.w, sd = e.base[0] > 0 ? 1 : -1;
-    if (w < 0.01) { setDigitAlpha(e.d, 0); continue; }
-    const k = ease(w);
-    _v2.set(e.base[0] * (1 + 0.5 * (1 - k)), hipY + 0.02 + e.base[1] + 0.5 * (1 - k), e.base[2]);
-    _v3.set(e.grab[0], DECK_TOP + L + tipsUp + 0.01, e.grab[1]);
-    _v3.lerp(_v1.set(_v2.x - sd * 0.06, _v2.y - 0.22, _v2.z), 1 - k);
-    poseDigit(e.d, _v2, _v3, _v1.set(sd, 0.55, 0), dt);
-    setDigitAlpha(e.d, clamp((w - 0.06) / 0.38, 0.28, 1));
-  }
+  // the dorsal (knuckle) side of a finger that hangs from a palm-down hand faces away from the other finger
+  _bF.copy(sp || BEND_F); _bB.copy(sp || BEND_B);
+  poseDigit(fingerF, fingerF.b, toH(tf), dirH(_bF), dt); poseDigit(fingerB, fingerB.b, toH(tb), dirH(_bB), dt);
+  // spare digits: curled by default, uncurl and reach for the board while a stunt is on
+  const ext = P.ext || 0;
+  [0, 3, 4].forEach((di, n) => {
+    const e = EXTRA[n], d = DIG[di]; e.w += (ext - e.w) * (1 - Math.exp(-dt * (7 - n))); if (Math.abs(ext - e.w) < 0.004) e.w = ext;
+    const k = ease(e.w);
+    _v2.set(...CURL[di]); _v3.set(GRAB[di][0], DECK_TOP + L + tipsUp + 0.01, GRAB[di][2]); toH(_v3);
+    _v2.lerp(_v3, k); poseDigit(d, d.b, _v2, _v1.set(0.6, 0.7, 0), dt);
+  });
   boardPivot.position.set(0, L, 0);
   boardPivot.rotation.set(0, 0, 0);
   // trick rotations: roll about the nose axis (z), yaw about board up, pitch about the lateral axis
@@ -1230,10 +1204,9 @@ function syncRig(dt, P) {
   if (pl.st === 'bail' && pl.bail) {
     const b = pl.bail; applyPose({ hipY: 0.6, tips: 1, splay: 0.6 }, dt);
     boardPivot.position.copy(b.bp); boardPivot.rotation.copy(b.rot);
-    fingerF.g.position.copy(b.fp); fingerB.g.position.copy(b.fp).add(new T3.Vector3(0.2, 0, 0.1)); fingerF.g.rotation.set(b.fr, 0, b.fr * 0.5); fingerB.g.rotation.set(-b.fr * 0.7, 0, b.fr);
+    handBody.position.add(b.fp); handBody.rotation.x += b.fr; handBody.rotation.z += b.fr * 0.5;
     return;
   }
-  fingerF.g.position.set(0, 0, 0); fingerB.g.position.set(0, 0, 0); fingerF.g.rotation.set(0, 0, 0); fingerB.g.rotation.set(0, 0, 0);
   applyPose(pose, dt);
 }
 let snapRig = true;
