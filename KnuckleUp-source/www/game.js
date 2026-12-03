@@ -410,6 +410,36 @@ const EXTRA = [
   { d: makeDigit({ L: [0.2, 0.15, 0.13], r: [0.057, 0.052, 0.047], col: SKIN, fade: true }), base: [-0.36, 0.03, -0.16], grab: [-0.2, -0.14], rate: 5, w: 0 },
 ];
 for (const e of EXTRA) { rig.add(e.d.g); setDigitAlpha(e.d, 0); }
+
+// Full playing hand: palm, wrist and forearm are part of the skater rig, not a
+// camera-facing celebration prop. Index and middle fingers remain the two board
+// contact digits; the other three digits articulate around the deck.
+const handBody = new T3.Group(); rig.add(handBody);
+const handSkin = toon(SKIN), handSkinShade = toon(SKIN_D), handCuff = toon(0x34243f), handCuffAccent = toon(0xff3d7f);
+function handPart(geo, mat, outline, parent, pos, scale, rot) {
+  const m = new T3.Mesh(geo, mat); m.position.set(pos[0],pos[1],pos[2]); m.scale.set(scale[0],scale[1],scale[2]);
+  if (rot) m.rotation.set(rot[0],rot[1],rot[2]);
+  if (outline) m.add(new T3.Mesh(smoothNormalsGeo(geo), outlineMat(outline)));
+  parent.add(m); return m;
+}
+{
+  // Palm is broad across the board and tapers into a forearm extending back
+  // toward the skater; the wrist subtly follows the alternating finger gait.
+  handPart(new T3.SphereGeometry(1,20,16),handSkin,0.012,handBody,[0,0.73,0.015],[0.34,0.135,0.37]);
+  handPart(new T3.SphereGeometry(1,16,12),handSkinShade,0.006,handBody,[-0.205,0.69,-0.105],[0.115,0.115,0.19]);
+  handPart(new T3.SphereGeometry(1,16,12),handSkin,0.006,handBody,[0.215,0.69,-0.105],[0.095,0.105,0.18]);
+  const forearm=handPart(new T3.CylinderGeometry(0.145,0.19,0.78,16),handSkin,0.012,handBody,[0,0.77,-0.55],[1,1,1],[Math.PI/2,0,0]);
+  handPart(new T3.CylinderGeometry(0.19,0.19,0.13,16),handCuff,0.009,handBody,[0,0.77,-0.27],[1,1,1],[Math.PI/2,0,0]);
+  handPart(new T3.CylinderGeometry(0.194,0.194,0.035,16),handCuffAccent,0,handBody,[0,0.77,-0.27],[1,1,1],[Math.PI/2,0,0]);
+  // Four dorsal knuckle domes and tendon ridges give the hand readable anatomy.
+  [-0.245,-0.085,0.085,0.235].forEach((x,i)=>{
+    handPart(new T3.SphereGeometry(1,14,10),i===0?handSkinShade:handSkin,0.004,handBody,[x,0.785,0.245-(i===3?0.055:0)],[0.052,0.052,0.065]);
+    const curve=new T3.CatmullRomCurve3([new T3.Vector3(x,0.82,0.22),new T3.Vector3(x*0.86,0.84,0.12),new T3.Vector3(x*0.72,0.84,-0.015)]);
+    handPart(new T3.TubeGeometry(curve,10,0.008,5,false),handSkinShade,0,handBody,[0,0,0],[1,1,1]);
+  });
+  // Thumb web and a small dorsal crease; keep details subtle at gameplay scale.
+  handPart(new T3.SphereGeometry(1,14,12),handSkin,0.005,handBody,[0.285,0.68,0.035],[0.105,0.105,0.15]);
+}
 // the full hand (shown for the big stunts): palm + 5 digits, faces the camera, floats above the board
 const HAND = { g: new T3.Group(), mats: [], d: [], pal: null };
 scene.add(HAND.g); HAND.g.visible = false;
@@ -497,7 +527,7 @@ function applyPose(P, dt) {
   const hf = _hf.set(-0.015, hipY, 0.15), hb = _hbk.set(0.015, hipY + 0.02, -0.15);
   const tf = _tf.set(-0.015, DECK_TOP + L + tipsUp, 0.27 - tipsUp * 0.25), tb = _tb.set(0.015, DECK_TOP + L + tipsUp, -0.27 + tipsUp * 0.25);
   const gait=clamp(P.gait||0,0,1), gp=P.gaitPhase||0, stepF=Math.sin(gp), stepB=Math.sin(gp+Math.PI);
-  tf.z+=stepF*0.075*gait; tb.z+=stepB*0.075*gait; tf.y+=Math.max(0,stepF)*0.075*gait; tb.y+=Math.max(0,stepB)*0.075*gait;
+  tf.z+=stepF*0.105*gait; tb.z+=stepB*0.105*gait; tf.y+=Math.max(0,stepF)*0.095*gait; tb.y+=Math.max(0,stepB)*0.095*gait;
   if (P.push >= 0) { const s = Math.sin(Math.PI * P.push); tb.set(0.05, DECK_TOP - 0.1 * Math.min(1, s * 1.8), -0.22 - 0.38 * s); }
   if (P.curlF) tf.lerp(_v1.set(0.14, DECK_TOP + L - 0.05, 0.5), P.curlF);
   if (P.curlB) tb.lerp(_v1.set(0.14, DECK_TOP + L - 0.05, -0.5), P.curlB);
@@ -506,7 +536,12 @@ function applyPose(P, dt) {
   const sp = P.splay ? BEND_UP : null;
   poseDigit(fingerF, hf, tf, sp || BEND_F, dt); poseDigit(fingerB, hb, tb, sp || BEND_B, dt);
   // fingers 3-5 fade in and reach for the board while a stunt is on
-  const ext = P.ext || 0;
+  const ext = 0.24 + 0.76 * (P.ext || 0);
+  // A small alternating wrist roll echoes the front/back finger step, with a
+  // separate push-down and pop recovery rather than a leg-like full-body swing.
+  const stepDiff = stepF - stepB, pushAmt = P.push >= 0 ? Math.sin(Math.PI * P.push) : 0;
+  handBody.position.set(0, hipY + 0.12 + Math.max(0,stepDiff)*0.025*gait, -0.015 - pushAmt*0.035);
+  handBody.rotation.set(stepDiff*0.045*gait + (P.tips||0)*0.035, 0, stepDiff*0.055*gait - pushAmt*0.12 - (P.splay||0)*0.04);
   for (const e of EXTRA) {
     e.w += (ext - e.w) * (1 - Math.exp(-dt * e.rate)); if (Math.abs(ext - e.w) < 0.004) e.w = ext;
     const w = e.w, sd = e.base[0] > 0 ? 1 : -1;
@@ -516,7 +551,7 @@ function applyPose(P, dt) {
     _v3.set(e.grab[0], DECK_TOP + L + tipsUp + 0.01, e.grab[1]);
     _v3.lerp(_v1.set(_v2.x - sd * 0.06, _v2.y - 0.22, _v2.z), 1 - k);
     poseDigit(e.d, _v2, _v3, _v1.set(sd, 0.55, 0), dt);
-    setDigitAlpha(e.d, k);
+    setDigitAlpha(e.d, clamp((w - 0.06) / 0.38, 0.28, 1));
   }
   boardPivot.position.set(0, L, 0);
   boardPivot.rotation.set(0, 0, 0);
