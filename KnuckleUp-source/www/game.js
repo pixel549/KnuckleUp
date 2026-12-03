@@ -38,7 +38,7 @@ const popV = c => POP_MIN + (POP_MAX - POP_MIN) * clamp(c, 0, 1);
 const FOCUS_CD = 4, FOCUS_WIN = 0.06, FOCUS_REAL = 3.4;              // focus: release-on-beat slow-mo (cooldown s, half-window s, target real-time air s)
 const RUN_TIME = 120, COMBO_GRACE = 1.2;
 let gameMode = 'timed';
-const ROOM_X = 60, ROOM_Z = 45;
+const ROOM_X = 170, ROOM_Z = 120;
 
 /* ================= level heightfield ================= */
 // every shape returns a height or -Infinity; the world height is the max (floor = 0)
@@ -79,6 +79,27 @@ const HUMP = rampX(-19, -11, -24, -16, 1, d => 2.6 * Math.pow(Math.sin(Math.PI *
 const COUNTER_UP=rampX(-14,-7,-38,-30,1,d=>3.8*d/7,{name:'Counter Transfer'}), COUNTER=box(-7,8,-38,-30,3.8,{name:'Countertop'});
 const SHOWER_UP=rampX(34,43,-40,-32,1,d=>4.8*d/9,{name:'Shower Lip Transfer'}), SHOWER_LIP=box(43,60,-40,-32,4.8,{name:'Shower Lip'});
 const SHOWER_STEP=rampX(43,49,-31,-25,1,d=>2.8*d/6,{name:'Shower Step'}), SHOWER_DECK=box(49,60,-31,-25,2.8,{name:'Shower Deck'});
+
+/* ================= expansion districts =================
+   Connected, broad-entry routes with optional elevated skill lines.
+   Keep surfaces spatially separate: the current collision model is a max-height field. */
+const LAUNDRY_RISE = rampX(60, 78, 25, 43, 1, d => 3.2*d/18, {name:'Laundry Connector'});
+const LAUNDRY_RUN = box(78, 100, 25, 43, 3.2, {name:'Laundry Deck'});
+const LAUNDRY_LOFT_UP = rampX(92, 102, 46, 56, 1, d => 7*d/10, {name:'Ironing Board'});
+const LAUNDRY_LOFT = box(102, 120, 46, 56, 7, {name:'Laundry Loft'});
+const KITCHEN_RISE = rampX(60, 82, -42, -24, 1, d => 3.5*d/22, {name:'Kitchen Connector'});
+const KITCHEN_RUN = box(82, 104, -42, -24, 3.5, {name:'Kitchen Run'});
+const KITCHEN_UP = rampX(105, 115, -70, -58, 1, d => 6.5*d/10, {name:'Counter Rise'});
+const KITCHEN_TOP = box(115, 136, -70, -58, 6.5, {name:'Kitchen Counter'});
+const GARAGE_RISE = rampX(-82, -60, -42, -24, -1, d => 3.6*d/22, {name:'Garage Connector'});
+const GARAGE_RUN = box(-104, -82, -42, -24, 3.6, {name:'Workbench'});
+const GARAGE_UP = rampX(-126, -116, -72, -58, 1, d => 7.2*d/10, {name:'Bonnet Launch'});
+const GARAGE_TOP = box(-150, -126, -72, -58, 7.2, {name:'Garage Shelf'});
+const PLAZA_RISE = rampX(-60, -78, 55, 75, -1, d => 2.4*d/18, {name:'Neon Entry'});
+const PLAZA_RUN = box(-105, -78, 75, 96, 2.4, {name:'Neon Plaza'});
+const PLAZA_UP = rampX(-125, -115, 75, 96, 1, d => 6.8*d/10, {name:'Neon Quarter'});
+const PLAZA_TOP = box(-151, -125, 75, 96, 6.8, {name:'Neon Roof'});
+
 const TOILET = box(30, 40, 33, 44, 4.5, { name: 'Toilet' });
 const CISTERN = box(31, 39, 40, 44, 9, { name: 'Cistern' });
 const SOAP = box(-31, -29, -1, 1, 0.22, { name: 'Soap', soap: 1 });
@@ -88,6 +109,15 @@ const RAILS = [
   { name: 'Tissue Rail', a: [16.6, 2.75, 0], b: [23.4, 2.75, 0] },
   { name: 'Upper Deck Rail', a: [41, 7.05, -8], b: [49, 7.05, -8] },
   { name: 'Towel Rail', a: [-40, 1.15, -30], b: [-24, 1.15, -30] },
+
+  { name: 'Laundry Line', a: [80, 4.1, 34], b: [98, 4.1, 34] },
+  { name: 'Loft Rail', a: [104, 8.1, 51], b: [118, 8.1, 51] },
+  { name: 'Kitchen Handle', a: [85, 4.1, -33], b: [102, 4.1, -33] },
+  { name: 'Pan Rail', a: [117, 7.6, -64], b: [133, 7.6, -64] },
+  { name: 'Workbench Rail', a: [-101, 4.2, -33], b: [-84, 4.2, -33] },
+  { name: 'Shelf Rail', a: [-146, 8.1, -65], b: [-130, 8.1, -65] },
+  { name: 'Neon Rail', a: [-102, 3.0, 85], b: [-82, 3.0, 85] },
+  { name: 'Roof Rail', a: [-147, 7.7, 85], b: [-128, 7.7, 85] },
 ];
 for (const r of RAILS) { r.d = [r.b[0] - r.a[0], r.b[1] - r.a[1], r.b[2] - r.a[2]]; r.len = Math.hypot(...r.d); r.u = r.d.map(v => v / r.len); }
 const LETTERS0 = [['H', 6, 4.6, 35], ['A', 39.5, 6.3, -10], ['N', 20, 4.6, 0], ['D', -39.5, 6.3, -20], ['Y', -15, 4.8, -20]];
@@ -168,8 +198,8 @@ const ANIM = {
 
 /* ================= scene ================= */
 const scene = new T3.Scene();
-scene.fog = new T3.Fog(0x3b2a5e, 70, 170);
-camera = new T3.PerspectiveCamera(66, 1, 0.08, 400);
+scene.fog = new T3.Fog(0x3b2a5e, 110, 340);
+camera = new T3.PerspectiveCamera(66, 1, 0.08, 700);
 resize(); window.addEventListener('resize', resize);
 scene.add(new T3.HemisphereLight(0xfff2e0, 0x6a4f9a, 0.75));
 const sun = new T3.DirectionalLight(0xffffff, 0.75); sun.position.set(-30, 60, 20); scene.add(sun);
@@ -270,6 +300,37 @@ rampMesh(HUMP, toon(0xfffaf0), 0.1, 24);
 rampMesh(COUNTER_UP,toon(0xff8c42),0.1,18);boxMesh(COUNTER,toon(0x8a5cf6),0.14);
 rampMesh(SHOWER_UP,toon(0x3df5ff),0.1,20);boxMesh(SHOWER_LIP,toon(0x8fb9b4),0.14);
 rampMesh(SHOWER_STEP,toon(0xb8a6ff),0.1,14);boxMesh(SHOWER_DECK,toon(0x8fb9b4),0.14);
+
+/* Laundry Mountain: washer landmark, towel-stack rhythm, and elevated ironing board. */
+rampMesh(LAUNDRY_RISE,toon(0xff8c42),0.1,24);boxMesh(LAUNDRY_RUN,toon(0xff8c42),0.12);
+rampMesh(LAUNDRY_LOFT_UP,toon(0x7a5cff),0.1,18);boxMesh(LAUNDRY_LOFT,toon(0xb8a6ff),0.12);
+{const w=mesh(new T3.CylinderGeometry(4.8,4.8,5.5,20),toon(0xbfe8ff),0.1);w.rotation.z=Math.PI/2;w.position.set(86,2.8,28);
+const ring=mesh(new T3.TorusGeometry(2.8,0.38,10,20),toon(0x3df5ff),0.07);ring.rotation.y=Math.PI/2;ring.position.set(89,2.8,28);
+for(let i=0;i<3;i++){const t=mesh(new T3.BoxGeometry(6,1,5),toon([0xff3d7f,0x3df5ff,0xffd23f][i]),0.05);t.position.set(80+i*5,4+i*0.9,39);}
+const board=mesh(new T3.BoxGeometry(16,0.55,5),toon(0xff3d7f),0.08);board.position.set(110,7.3,51);}
+/* Kitchen Catastrophe: cabinet run, drawer ledge, pan target and fridge tower. */
+rampMesh(KITCHEN_RISE,toon(0xff8c42),0.1,24);boxMesh(KITCHEN_RUN,toon(0x8fb9b4),0.12);
+rampMesh(KITCHEN_UP,toon(0xff3d7f),0.1,18);boxMesh(KITCHEN_TOP,toon(0xffd23f),0.12);
+{const cab=mesh(new T3.BoxGeometry(20,7,13),toon(0x7a5cff),0.1);cab.position.set(93,3.5,-33);
+const drawer=mesh(new T3.BoxGeometry(17,1.8,0.5),toon(0xb8a6ff),0.05);drawer.position.set(93,4,-26.3);
+const pan=mesh(new T3.CylinderGeometry(5,5,0.6,20),toon(0x343747),0.08);pan.position.set(126,7,-64);
+const handle=mesh(new T3.CylinderGeometry(0.45,0.45,7,10),toon(0xc9d6e3),0.04);handle.rotation.z=Math.PI/2;handle.position.set(132,7,-64);
+const fridge=mesh(new T3.BoxGeometry(8,17,9),toon(0x3df5ff),0.1);fridge.position.set(143,8.5,-35);}
+/* Garage Rampage: bench, tool chest, car-sized kicker and high shelf. */
+rampMesh(GARAGE_RISE,toon(0xff8c42),0.1,24);boxMesh(GARAGE_RUN,toon(0xb98762),0.12);
+rampMesh(GARAGE_UP,toon(0xff3d7f),0.1,18);boxMesh(GARAGE_TOP,toon(0x7a5cff),0.12);
+{const bench=mesh(new T3.BoxGeometry(22,5,12),toon(0xb98762),0.1);bench.position.set(-93,2.5,-33);
+const chest=mesh(new T3.BoxGeometry(10,5,8),toon(0xff3d7f),0.1);chest.position.set(-112,2.5,-38);
+for(let i=0;i<3;i++){const d=mesh(new T3.BoxGeometry(8,0.8,0.3),toon(0xffd23f),0.03);d.position.set(-112,1.2+i*1.5,-33.8);}
+const car=mesh(new T3.BoxGeometry(22,3,10),toon(0x3df5ff),0.1);car.position.set(-139,2,-47);
+const hood=mesh(new T3.BoxGeometry(13,0.7,9),toon(0xff8c42),0.08);hood.position.set(-137,4,-62);}
+/* Neon Rooftop: broad plaza, quarter-pipe landmark, roof deck and rail. */
+rampMesh(PLAZA_RISE,toon(0x3df5ff),0.1,20);boxMesh(PLAZA_RUN,toon(0x7a5cff),0.1);
+rampMesh(PLAZA_UP,toon(0xff3d7f),0.1,18);boxMesh(PLAZA_TOP,toon(0xffd23f),0.1);
+{const q=mesh(new T3.CylinderGeometry(9,9,24,20,1,true,0,Math.PI),toon(0x3df5ff),0.1);q.rotation.z=Math.PI/2;q.position.set(-116,6,86);
+const sign=mesh(new T3.BoxGeometry(12,4.5,0.8),toon(0xff3d7f),0.08);sign.position.set(-137,12,97);
+const star=mesh(new T3.OctahedronGeometry(2.2),toon(0xffd23f),0.06);star.position.set(-139,16,97);}
+
 { const roll = mesh(new T3.CylinderGeometry(1.2, 1.2, 8.6, 20), toon(0xfffaf0), 0.08); roll.rotation.x = Math.PI / 2; roll.position.set(-15, 1.2, -20);
   const core = mesh(new T3.CylinderGeometry(0.5, 0.5, 8.7, 14), toon(0xd4a373)); core.rotation.x = Math.PI / 2; core.position.set(-15, 1.2, -20); }
 boxMesh(TOILET, toon(0xfbfdff), 0.14); boxMesh(CISTERN, toon(0xeef4fa), 0.14);
@@ -1355,7 +1416,7 @@ function drawSettingsPanel(px, py, pw, u) {
   txt('TOUCH CONTROLS REMAIN AVAILABLE', px + pw / 2, y + (bh + gap) * 4 + 34 * u, 10 * u, '#ffffff88', 'center', 'Bangers', false);
   button('BACK', bx, py + 267 * u, bw, 36 * u, () => { menuPage = settingsReturn; }, '#65527f');
 }
-function startGame() { newRun(); snapRig = true; updateCam(0, true); mode = 'play'; banner('THE BATHROOM', gameMode === 'timed' ? 'Two minutes. Go big.' : 'Free roam. Ride forever.', '#3df5ff'); }
+function startGame() { newRun(); snapRig = true; updateCam(0, true); mode = 'play'; banner('FOUR NEW DISTRICTS', gameMode === 'timed' ? 'Laundry · Kitchen · Garage · Neon' : 'Ride the whole giant park.', '#3df5ff'); }
 function pauseGame() { if (mode === 'play') { mode = 'pause'; input.btn = null; input.gestures.clear(); } }
 function exitToMenu() {
   input.btn = null; input.gestures.clear();
