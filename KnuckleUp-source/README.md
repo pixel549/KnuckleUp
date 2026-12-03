@@ -5,6 +5,9 @@ A fingerboard game: two fingers, one deck, a giant bathroom. HTML5 + Three.js, w
 ## Run / edit
 - `www/index.html` opens straight in desktop Chrome (no server needed). Everything is in `www/game.js` (~1100 lines, one IIFE).
 - Desktop test keys: **W** kick, **Q/E** angled kick, **A/D** carve, **Space** hold/release = drop/jump, **1-4** the four trick quarters, **Left/Right** spin, **P** pause. Mouse drags work as swipes.
+- **Play** opens a mode selector: **Timed** (two-minute score run) or **Free Roam** (no countdown or time-up). Pause freezes the session and timed clock.
+- On the ground, draw an inverted-U swipe (up, then curve/back down) to execute a controlled **180° turn**. Airborne left/right swipes remain trick spins.
+- The bathroom environment now has tiled wall bands, a smaller framed window, sink basin/faucet, wall cabinet, door, shower fittings/glass, rug and toiletries. Board-footprint height samples improve ground and airborne fixture-edge collision; riding fingers use alternating step motion.
 - Touch controls: **left-centre** hold/release = jump; **right-half upward flick** = forward kick; on-air taps/swipes on **either side** trigger trick prompts and spins. Both thumbs are intentionally available while airborne.
 - Settings are available from the title screen and pause menu. Gyro steering supports orientation and motion-sensor input, sensitivity presets, inverted tilt, neutral calibration and live sensor diagnostics. Settings persist between launches; touch controls always remain available.
 - Riding fingers now use separated tapered phalanges, visible joint creases and nails; the larger showcase hand has wider finger spacing.
