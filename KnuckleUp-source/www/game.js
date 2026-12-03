@@ -415,6 +415,10 @@ for (const e of EXTRA) { rig.add(e.d.g); setDigitAlpha(e.d, 0); }
 // camera-facing celebration prop. Index and middle fingers remain the two board
 // contact digits; the other three digits articulate around the deck.
 const handBody = new T3.Group(); rig.add(handBody);
+// Keep all articulated digits in the same local frame as the palm. They were
+// previously siblings of the hand mesh, so the wrist could move away from them.
+handBody.add(fingerF.g, fingerB.g);
+for (const e of EXTRA) handBody.add(e.d.g);
 const handSkin = toon(SKIN), handSkinShade = toon(SKIN_D), handCuff = toon(0x34243f), handCuffAccent = toon(0xff3d7f);
 function handPart(geo, mat, outline, parent, pos, scale, rot) {
   const m = new T3.Mesh(geo, mat); m.position.set(pos[0],pos[1],pos[2]); m.scale.set(scale[0],scale[1],scale[2]);
@@ -540,7 +544,7 @@ function applyPose(P, dt) {
   // A small alternating wrist roll echoes the front/back finger step, with a
   // separate push-down and pop recovery rather than a leg-like full-body swing.
   const stepDiff = stepF - stepB, pushAmt = P.push >= 0 ? Math.sin(Math.PI * P.push) : 0;
-  handBody.position.set(0, hipY + 0.12 + Math.max(0,stepDiff)*0.025*gait, -0.015 - pushAmt*0.035);
+  handBody.position.set(0, 0, 0);
   handBody.rotation.set(stepDiff*0.045*gait + (P.tips||0)*0.035, 0, stepDiff*0.055*gait - pushAmt*0.12 - (P.splay||0)*0.04);
   for (const e of EXTRA) {
     e.w += (ext - e.w) * (1 - Math.exp(-dt * e.rate)); if (Math.abs(ext - e.w) < 0.004) e.w = ext;
