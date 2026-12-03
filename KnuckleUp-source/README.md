@@ -41,5 +41,6 @@ Bump `versionCode` in `apk/apktool.yml` each build. Keep `resources.arsc` in `do
 
 ## Design briefs
 - [Physics, momentum & vertical level pass](docs/PHYSICS_MOMENTUM_VERTICAL_LEVELS.md) — momentum tuning goals, layered collision requirements, a vertical Bathroom prototype, and additional level themes.
+- [Expansion level pack: The Big Four](docs/EXPANSION_LEVELS_BIG_FOUR.md) — four connected, high-variety districts with accessible main lines, elevated technical routes, high-risk transfers, goals, and implementation acceptance criteria.
 
 Licences: Three.js r149 (MIT, `www/LICENSE-three.txt`), Bangers + Permanent Marker fonts (OFL, in `www/fonts/`).
