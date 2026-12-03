@@ -37,6 +37,7 @@ const POP_MIN = 3.4, POP_MAX = 9.2, CHARGE_T = 0.8;                  // tap = li
 const popV = c => POP_MIN + (POP_MAX - POP_MIN) * clamp(c, 0, 1);
 const FOCUS_CD = 4, FOCUS_WIN = 0.06, FOCUS_REAL = 3.4;              // focus: release-on-beat slow-mo (cooldown s, half-window s, target real-time air s)
 const RUN_TIME = 120, COMBO_GRACE = 1.2;
+let gameMode = 'timed';
 const ROOM_X = 60, ROOM_Z = 45;
 
 /* ================= level heightfield ================= */
@@ -207,6 +208,9 @@ const texTissue = canvasTex(128, 64, (g, w, h) => { g.fillStyle = '#7a5cff'; g.f
 
 // room
 const floorM = mesh(new T3.PlaneGeometry(ROOM_X * 2, ROOM_Z * 2), toon(0xffffff, texFloor)); floorM.rotation.x = -Math.PI / 2;
+// Bathroom tiled wainscot, coloured grout and trim around the complete room.
+const tileBandMat = toon(0xd8eee9, texWall), tileTrimMat = toon(0x7ebdbd);
+for (const [x,z,ry,len] of [[0,-ROOM_Z+0.18,0,ROOM_X*2],[0,ROOM_Z-0.18,Math.PI,ROOM_X*2],[-ROOM_X+0.18,0,Math.PI/2,ROOM_Z*2],[ROOM_X-0.18,0,-Math.PI/2,ROOM_Z*2]]) { const band=mesh(new T3.BoxGeometry(len,13,0.34),tileBandMat,0.04); band.position.set(x,7.1,z); band.rotation.y=ry; const trim=mesh(new T3.BoxGeometry(len,0.45,0.42),tileTrimMat,0.03); trim.position.set(x,13.7,z); trim.rotation.y=ry; }
 const wallMat = toon(0xffffff, texWall);
 for (const [x, z, ry, len] of [[0, -ROOM_Z, 0, ROOM_X * 2], [0, ROOM_Z, Math.PI, ROOM_X * 2], [-ROOM_X, 0, Math.PI / 2, ROOM_Z * 2], [ROOM_X, 0, -Math.PI / 2, ROOM_Z * 2]]) {
   const w = mesh(new T3.PlaneGeometry(len, 60), wallMat); w.position.set(x, 30, z); w.rotation.y = ry;
@@ -216,7 +220,7 @@ const ceil = mesh(new T3.PlaneGeometry(ROOM_X * 2, ROOM_Z * 2), new T3.MeshBasic
 // window light on the back wall
 { const wf = mesh(new T3.BoxGeometry(22, 16, 0.6), toon(0xbfe8ff), 0.12); wf.position.set(-5, 26, ROOM_Z - 0.2);
   const sky = canvasTex(64, 64, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#ffcf7a'); gr.addColorStop(1, '#ff7aa8'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#1a0f24'; g.fillRect(30, 0, 4, h); g.fillRect(0, 30, w, 4); });
-  const wp = mesh(new T3.PlaneGeometry(20, 14), new T3.MeshBasicMaterial({ map: sky })); wp.position.set(-5, 26, ROOM_Z - 0.55); wp.rotation.y = Math.PI; }
+  const wp = mesh(new T3.PlaneGeometry(10, 8), new T3.MeshBasicMaterial({ map: sky })); wp.position.set(-10, 22, ROOM_Z - 0.55); wp.rotation.y = Math.PI; const frame=mesh(new T3.BoxGeometry(10.8,8.8,0.45),toon(0xffffff),0.08); frame.position.set(-10,22,ROOM_Z-0.8); }
 // ramp meshes from their profiles
 function rampMesh(s, mat, th, steps) {
   const sh = new T3.Shape(); sh.moveTo(0, 0); const n = steps || 24;
@@ -260,6 +264,13 @@ boxMesh(TOILET, toon(0xfbfdff), 0.14); boxMesh(CISTERN, toon(0xeef4fa), 0.14);
   const seat = mesh(new T3.TorusGeometry(4, 0.5, 8, 24), toon(0xffffff), 0.06); seat.rotation.x = Math.PI / 2; seat.position.set(35, 5.8, 37);
   const btn = mesh(new T3.CylinderGeometry(0.8, 0.8, 0.3, 14), toon(0x9fb3c8), 0.05); btn.position.set(35, 9.15, 42); }
 boxMesh(SOAP, toon(0xffc8dd), 0.05);
+// Complete the bathroom read with a basin, storage, entry door, shower fittings and rug.
+{ const basin=mesh(new T3.SphereGeometry(1,20,12),toon(0xfafcff),0.06); basin.scale.set(4.1,0.75,6.2); basin.position.set(-51.8,4.55,-22); const drain=mesh(new T3.CylinderGeometry(0.55,0.55,0.12,16),toon(0x9fb3c8)); drain.position.set(-51.8,4.1,-22); const faucet=mesh(new T3.TorusGeometry(1.2,0.22,8,16,Math.PI),toon(0xc9d6e3),0.04); faucet.rotation.z=Math.PI; faucet.position.set(-56.5,6.5,-22); }
+{ const cab=mesh(new T3.BoxGeometry(14,8,1.3),toon(0x8fb9b4),0.08); cab.position.set(10,22,ROOM_Z-1.1); for(const x of [6.5,13.5]){const door=mesh(new T3.BoxGeometry(6.3,7.2,0.16),toon(0xeaf5f1),0.04);door.position.set(x,22,ROOM_Z-0.25);const knob=mesh(new T3.SphereGeometry(0.28,10,8),toon(0xffd23f));knob.position.set(x+2.2,22,ROOM_Z-0.08);} }
+{ const door=mesh(new T3.BoxGeometry(11,23,0.7),toon(0xb98762),0.1);door.position.set(49,11.5,ROOM_Z-0.45);const panel=mesh(new T3.BoxGeometry(8.5,18,0.18),toon(0xd5b08b),0.04);panel.position.set(49,11.5,ROOM_Z-0.02);const handle=mesh(new T3.SphereGeometry(0.45,12,10),toon(0xffd23f));handle.position.set(45.5,11.5,ROOM_Z+0.15); }
+{ const pipe=mesh(new T3.CylinderGeometry(0.18,0.18,10,10),toon(0xc9d6e3),0.04);pipe.position.set(56,28,-34);const head=mesh(new T3.CylinderGeometry(1.3,1.3,0.5,16),toon(0xc9d6e3),0.04);head.position.set(56,33,-34);head.rotation.z=Math.PI/2;const glass=mesh(new T3.BoxGeometry(0.18,25,18),new T3.MeshBasicMaterial({color:0xbfe8ff,transparent:true,opacity:0.22,depthWrite:false}),0.03);glass.position.set(52,13,-31); }
+{ const edge=mesh(new T3.BoxGeometry(18,0.08,12),toon(0xff3d7f),0.03);edge.position.set(0,0.06,17);const rug=mesh(new T3.BoxGeometry(17,0.12,11),toon(0x7a5cff),0.05);rug.position.set(0,0.08,17); }
+{ const bottle=(x,z,col)=>{const b=mesh(new T3.CylinderGeometry(0.7,0.9,2.4,10),toon(col),0.04);b.position.set(x,5.8,z);const cap=mesh(new T3.CylinderGeometry(0.35,0.35,0.5,10),toon(0xffffff));cap.position.set(x,7.25,z);}; bottle(-46,-16,0x3df5ff);bottle(-45,-24,0xff8c42);bottle(-54,-26,0xff3d7f); }
 // rails
 for (const r of RAILS) {
   const g = new T3.CylinderGeometry(0.13, 0.13, r.len, 10); const m = mesh(g, toon(r.name === 'Toothbrush' ? 0x3df5ff : 0xdfe8f1), 0.05);
@@ -472,6 +483,8 @@ function applyPose(P, dt) {
   const hipY = P.hipY, L = P.lift || 0, tipsUp = (P.tips || 0) * 0.3;
   const hf = _hf.set(-0.015, hipY, 0.15), hb = _hbk.set(0.015, hipY + 0.02, -0.15);
   const tf = _tf.set(-0.015, DECK_TOP + L + tipsUp, 0.27 - tipsUp * 0.25), tb = _tb.set(0.015, DECK_TOP + L + tipsUp, -0.27 + tipsUp * 0.25);
+  const gait=clamp(P.gait||0,0,1), gp=P.gaitPhase||0, stepF=Math.sin(gp), stepB=Math.sin(gp+Math.PI);
+  tf.z+=stepF*0.075*gait; tb.z+=stepB*0.075*gait; tf.y+=Math.max(0,stepF)*0.075*gait; tb.y+=Math.max(0,stepB)*0.075*gait;
   if (P.push >= 0) { const s = Math.sin(Math.PI * P.push); tb.set(0.05, DECK_TOP - 0.1 * Math.min(1, s * 1.8), -0.22 - 0.38 * s); }
   if (P.curlF) tf.lerp(_v1.set(0.14, DECK_TOP + L - 0.05, 0.5), P.curlF);
   if (P.curlB) tb.lerp(_v1.set(0.14, DECK_TOP + L - 0.05, -0.5), P.curlB);
@@ -522,11 +535,11 @@ function stepParts(dt) {
 let S, pl, mode = 'title', clock = 0, slow = 0, shake = 0, hitstop = 0, tscale = 1, focusEnd = -99;
 let best = 0; try { best = +localStorage.getItem('ku3_best') || 0; } catch (e) {}
 function newRun() {
-  S = { score: 0, time: RUN_TIME, combo: null, popups: [], banners: [], letters: LETTERS0.map(l => ({ c: l[0], got: false })), goals: GOALS0.map(([id, text]) => ({ id, text, done: false })),
+  S = { score: 0, time: gameMode === 'timed' ? RUN_TIME : 0, combo: null, popups: [], banners: [], letters: LETTERS0.map(l => ({ c: l[0], got: false })), goals: GOALS0.map(([id, text]) => ({ id, text, done: false })),
     longest: 0, bestCombo: 0, bails: 0, timeUp: false, ended: false, endT: 0, railT: 0, soapCd: 0, shows: 0, jumps: 0, focuses: 0 };
   pl = { st: 'ground', x: START.x, z: START.z, y: Hgt(START.x, START.z), fa: START.fa, v: 0, vl: 0, vx: 0, vy: 0, vz: 0, vyT: 0,
     crouch: 0, charge: 0, pushT: -1, carve: null, airT: 0, vert: 0, vertN: null, spin: 0, spinQ: 0, spinTot: 0,
-    air: null, rail: null, rt: 0, rv: 0, grindE: null, bailT: 0, bail: null, launchShape: null, up: new T3.Vector3(0, 1, 0), lastBeat: -9, kickCd: 0, flow: 0, lastKick: -9, focus: null, showFocus: null, hand: null };
+    air: null, rail: null, rt: 0, rv: 0, grindE: null, bailT: 0, bail: null, launchShape: null, up: new T3.Vector3(0, 1, 0), lastBeat: -9, kickCd: 0, flow: 0, lastKick: -9, focus: null, showFocus: null, hand: null, turn180: null };
   buildLetters(); clock = 0; tscale = 1; focusEnd = -99;
   camS.x = pl.x - 5; camS.z = pl.z; camS.a = pl.fa; camS.y = pl.y + 2;
 }
@@ -789,9 +802,11 @@ function pointAt(path, frac) {
   for (let i = 1; i < path.length; i++) { const s = Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]); if (acc + s >= want && s > 0) { const f = (want - acc) / s; return [lerp(path[i - 1][0], path[i][0], f), lerp(path[i - 1][1], path[i][1], f)]; } acc += s; }
   return path[path.length - 1];
 }
+function isInvertedUSwipe(path) { if (!path || path.length < 5) return false; let apex=0,minY=path[0][1],total=0; for(let i=1;i<path.length;i++){total+=Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]);if(path[i][1]<minY){minY=path[i][1];apex=i;}} const a=path[0],b=path[apex],e=path[path.length-1]; return apex>=2&&apex<=path.length-3&&a[1]-minY>34*UI&&e[1]-minY>20*UI&&total>82*UI&&Math.abs(e[0]-a[0])<110*UI&&Math.hypot(b[0]-a[0],b[1]-a[1])>24*UI; }
 function groundSwipe(g) {
   const dx = g.x - g.x0, dy = g.y - g.y0, len = Math.hypot(dx, dy);
   if (len < 24 * UI) return;
+  if (isInvertedUSwipe(g.path) && pl.st === 'ground' && !pl.turn180) { pl.turn180={from:pl.fa,t:0,dur:0.34}; pl.carve=null; flash('180', '#3df5ff'); return; }
   const tot = swipeAngle(dx, dy);
   const p1 = pointAt(g.path, 0.35), p2 = pointAt(g.path, 0.65), pe = g.path[g.path.length - 1];
   const th0 = Math.hypot(p1[0] - g.x0, p1[1] - g.y0) > 4 ? swipeAngle(p1[0] - g.x0, p1[1] - g.y0) : tot;
@@ -972,6 +987,7 @@ function stepGround(dt) {
     pl.fa += steer * dt;
     [fx, fz] = fdir(pl.fa);
   }
+  if (pl.turn180) { const turn=pl.turn180; turn.t+=dt; pl.fa=turn.from+Math.PI*ease(turn.t/turn.dur); pl.v*=Math.exp(-dt*0.35); if(turn.t>=turn.dur){pl.fa=turn.from+Math.PI;pl.v=-pl.v;pl.turn180=null;} [fx,fz]=fdir(pl.fa); }
   if (pl.carve) { const c = pl.carve, k = Math.min(dt, c.t); pl.fa += c.rate * k; c.t -= dt; if (c.t <= 0) pl.carve = null; [fx, fz] = fdir(pl.fa); }
   const g = grad(pl.x, pl.z), s = g[0] * fx + g[1] * fz, sl = g[0] * fz - g[1] * fx; // slope along nose / along the right-hand side
   const cosA = 1 / Math.sqrt(1 + s * s);
@@ -996,8 +1012,9 @@ function stepGround(dt) {
     }
   }
   const [h1] = hInfo(nx, nz2);
-  // walls / steps
-  if (h1 - (pl.y + s * hs) > 0.32 || Math.abs(nx) > ROOM_X - 0.4 || Math.abs(nz2) > ROOM_Z - 0.4) {
+  const edgeH=Math.max(Hgt(nx+fx*0.42,nz2+fz*0.42),Hgt(nx-fx*0.42,nz2-fz*0.42),Hgt(nx+rx*0.34,nz2+rz*0.34),Hgt(nx-rx*0.34,nz2-rz*0.34));
+  // Board-footprint samples catch fixture lips before the deck can tunnel through them.
+  if (h1 - (pl.y + s * hs) > 0.32 || edgeH - (pl.y + s * hs) > 0.42 || Math.abs(nx) > ROOM_X - 0.55 || Math.abs(nz2) > ROOM_Z - 0.55) {
     if (Math.abs(pl.v) > 2) { SFX.bonk(); flash('BONK', '#fff'); shake = 0.15; }
     pl.v = -pl.v * 0.3; pl.vl = 0; return;
   }
@@ -1030,7 +1047,8 @@ function stepAir(dt) {
     if (Math.hypot(nx - cx, nz2 - cz) < 0.6 && py >= cy - 0.05 && ny <= cy + 0.06 && t > 0.05 && t < r.len - 0.05) { startGrind(r, t); return; }
   }
   const [h1] = hInfo(nx, nz2);
-  if (h1 > ny + 0.45 && h1 > py + 0.2) { // smacked the side of something
+  const boardEdgeH=Math.max(Hgt(nx+0.42,nz2),Hgt(nx-0.42,nz2),Hgt(nx,nz2+0.34),Hgt(nx,nz2-0.34));
+  if (Math.max(h1,boardEdgeH) > ny + 0.45 && Math.max(h1,boardEdgeH) > py + 0.2) { // deck footprint hit a fixture side
     const hx = Hgt(nx, pz), hz = Hgt(px, nz2);
     if (hx > ny + 0.3) { pl.vx = -pl.vx * 0.35; nx = px; } if (hz > ny + 0.3) { pl.vz = -pl.vz * 0.35; nz2 = pz; }
     if (nx === px && nz2 === pz) { pl.vx = -pl.vx * 0.35; pl.vz = -pl.vz * 0.35; }
@@ -1153,7 +1171,7 @@ function syncRig(dt, P) {
   rig.quaternion.slerp(_qa, snapRig ? 1 : 1 - Math.exp(-dt * 20)); snapRig = false;
   shadow.position.set(pl.x, Hgt(pl.x, pl.z) + 0.03, pl.z); const ha = clamp(1 - (pl.y - Hgt(pl.x, pl.z)) / 8, 0.3, 1); shadow.scale.set(ha, ha, ha);
   // pose
-  const pose = Object.assign({ hipY: 0.62 - pl.crouch * 0.22 + Math.pow(1 - beatPhase(), 3) * 0.015, push: pl.pushT }, P);
+  const pose = Object.assign({ hipY: 0.62 - pl.crouch * 0.22 + Math.pow(1 - beatPhase(), 3) * 0.015, push: pl.pushT, gait: pl.st === 'ground' ? clamp(Math.abs(pl.v)/4,0,1) : 0, gaitPhase: clock*(5+Math.abs(pl.v)*1.5) }, P);
   if (pl.st === 'air' && !P.roll && !P.yaw && !P.pitch) pose.hipY = 0.55;
   if (pl.st === 'grind') { pose.hipY = 0.5; if (pl.grindName === 'Boardslide') pose.yaw = Math.PI / 2; }
   if (pl.st === 'bail' && pl.bail) {
@@ -1185,7 +1203,7 @@ function drawHUD(dt) {
   if (pl.st === 'air' && pl.air) drawPrompts();
   txt(fmt(S.score), 16 * u, 30 * u, 34 * u, '#fff');
   txt('BEST ' + fmt(Math.max(best, S.score)), 18 * u, 56 * u, 14 * u, '#ffd23f');
-  const tl = Math.max(0, Math.ceil(S.time)); txt(Math.floor(tl / 60) + ':' + String(tl % 60).padStart(2, '0'), W / 2 - 118 * u, 28 * u, (30 + pulse * 4) * u, S.time < 10 ? '#ff3d7f' : '#fff', 'center');
+  if(gameMode==='timed'){const tl=Math.max(0,Math.ceil(S.time));txt(Math.floor(tl/60)+':'+String(tl%60).padStart(2,'0'),W/2-118*u,28*u,(30+pulse*4)*u,S.time<10?'#ff3d7f':'#fff','center');}else txt('FREE ROAM',W/2-118*u,28*u,25*u,'#7cff6b','center');
   const bi = AU.on ? Math.floor((AU.ctx.currentTime - AU.t0) / BEAT) % 4 : 0;
   for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(W / 2 - 118 * u + (i - 1.5) * 14 * u, 52 * u, (i === bi ? 4.5 : 3) * u, 0, TAU); ctx.fillStyle = i === bi ? '#ff3d7f' : '#fff6'; ctx.fill(); }
   let lx = W - 200 * u; S.letters.forEach(L => { txt(L.c, lx, 30 * u, 26 * u, L.got ? '#ffd23f' : '#ffffff40', 'center', 'Bangers', L.got); lx += 22 * u; });
@@ -1309,7 +1327,7 @@ function drawSettingsPanel(px, py, pw, u) {
   txt('TOUCH CONTROLS REMAIN AVAILABLE', px + pw / 2, y + (bh + gap) * 4 + 34 * u, 10 * u, '#ffffff88', 'center', 'Bangers', false);
   button('BACK', bx, py + 267 * u, bw, 36 * u, () => { menuPage = settingsReturn; }, '#65527f');
 }
-function startGame() { newRun(); snapRig = true; updateCam(0, true); mode = 'play'; banner('THE BATHROOM', 'Two minutes. Go big.', '#3df5ff'); }
+function startGame() { newRun(); snapRig = true; updateCam(0, true); mode = 'play'; banner('THE BATHROOM', gameMode === 'timed' ? 'Two minutes. Go big.' : 'Free roam. Ride forever.', '#3df5ff'); }
 function pauseGame() { if (mode === 'play') { mode = 'pause'; input.btn = null; input.gestures.clear(); } }
 function exitToMenu() {
   input.btn = null; input.gestures.clear();
@@ -1336,19 +1354,24 @@ function drawTitle() {
 
   const px = W * 0.59, pw = Math.min(300 * u, W * 0.34), ph = 44 * u, gap = 9 * u;
   const py = H * 0.23;
-  const panelH = menuPage === 'settings' ? 320 * u : menuPage === 'controls' ? 292 * u : menuPage === 'home' ? 4 * ph + 3 * gap + 58 * u : 3 * ph + 2 * gap + 56 * u;
+  const panelH = menuPage === 'settings' ? 320 * u : menuPage === 'controls' ? 292 * u : menuPage === 'mode' ? 3 * ph + 2 * gap + 58 * u : menuPage === 'home' ? 4 * ph + 3 * gap + 58 * u : 3 * ph + 2 * gap + 56 * u;
   rrect(px - 18 * u, py - 22 * u, pw + 36 * u, panelH, 12 * u);
   ctx.fillStyle = 'rgba(26,15,36,0.88)'; ctx.fill();
   ctx.lineWidth = 2 * u; ctx.strokeStyle = '#ffffff35'; ctx.stroke();
   if (menuPage === 'home') {
     txt('MAIN MENU', px + pw / 2, py - 2 * u, 18 * u, '#3df5ff', 'center');
     const pulse = 1 + Math.pow(1 - beatPhase(), 4) * 0.035;
-    button('PLAY', px, py + 24 * u, pw, ph * pulse, () => startGame(), '#ff3d7f');
+    button('PLAY', px, py + 24 * u, pw, ph * pulse, () => { menuPage = 'mode'; }, '#ff3d7f');
     button('HOW TO PLAY', px, py + 24 * u + ph + gap, pw, ph, () => { menuPage = 'controls'; }, '#6650a4');
     button('UPDATE STATUS', px, py + 24 * u + (ph + gap) * 2, pw, ph, () => { menuPage = 'updates'; }, '#287f91');
     button('SETTINGS', px, py + 24 * u + (ph + gap) * 3, pw, ph, () => openSettings('home'), '#287f91');
     txt(best ? 'PERSONAL BEST  ' + fmt(best) : 'NO HIGH SCORE YET', px + pw / 2, py + 24 * u + (ph + gap) * 4 + 12 * u, 13 * u, '#ffd23f', 'center');
     txt('BUILD 0.7-HAND  ·  EARLY ACCESS', W - 18 * u, H - 15 * u, 10 * u, '#ffffff88', 'right', 'Bangers', false);
+  } else if (menuPage === 'mode') {
+    txt('CHOOSE YOUR SESSION', px + pw / 2, py - 2 * u, 21 * u, '#3df5ff', 'center');
+    button('TIMED · 2 MINUTES', px, py + 24 * u, pw, ph, () => { gameMode='timed'; startGame(); }, '#ff3d7f');
+    button('FREE ROAM', px, py + 24 * u + ph + gap, pw, ph, () => { gameMode='free'; startGame(); }, '#7cff6b');
+    button('BACK', px, py + 24 * u + (ph + gap) * 2, pw, ph, () => { menuPage='home'; }, '#65527f');
   } else if (menuPage === 'controls') {
     txt('HOW TO PLAY', px + pw / 2, py - 2 * u, 21 * u, '#3df5ff', 'center');
     const lines = [
@@ -1424,9 +1447,9 @@ function tick(dt) {
       acc -= FIXED; clock += FIXED;
       step(FIXED);
       lastPose = pl.st === 'air' ? stepAirAnims(FIXED) : {};
-      if (!S.timeUp) { S.time -= FIXED; if (S.time <= 0) { S.time = 0; S.timeUp = true; banner("TIME'S UP", 'land it!', '#ff3d7f'); } }
+      if (gameMode === 'timed' && !S.timeUp) { S.time -= FIXED; if (S.time <= 0) { S.time = 0; S.timeUp = true; banner("TIME'S UP", 'land it!', '#ff3d7f'); } }
     }
-    if (S.timeUp && !S.ended && !S.combo && (pl.st === 'ground' || pl.st === 'bail')) { S.ended = true; S.endT = 0; }
+    if (gameMode === 'timed' && S.timeUp && !S.ended && !S.combo && (pl.st === 'ground' || pl.st === 'bail')) { S.ended = true; S.endT = 0; }
     if (S.ended) { S.endT += dt; if (S.endT > 1) finishRun(); }
     shake = Math.max(0, shake - dt * 1.5); stepParts(sdt);
     updateAudio();
