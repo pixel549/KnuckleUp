@@ -1049,7 +1049,7 @@ function stepAir(dt) {
   const [h1] = hInfo(nx, nz2);
   const boardEdgeH=Math.max(Hgt(nx+0.42,nz2),Hgt(nx-0.42,nz2),Hgt(nx,nz2+0.34),Hgt(nx,nz2-0.34));
   if (Math.max(h1,boardEdgeH) > ny + 0.45 && Math.max(h1,boardEdgeH) > py + 0.2) { // deck footprint hit a fixture side
-    const hx = Hgt(nx, pz), hz = Hgt(px, nz2);
+    const hx = Math.max(Hgt(nx,pz),Hgt(nx+0.42,pz),Hgt(nx-0.42,pz)), hz = Math.max(Hgt(px,nz2),Hgt(px,nz2+0.34),Hgt(px,nz2-0.34));
     if (hx > ny + 0.3) { pl.vx = -pl.vx * 0.35; nx = px; } if (hz > ny + 0.3) { pl.vz = -pl.vz * 0.35; nz2 = pz; }
     if (nx === px && nz2 === pz) { pl.vx = -pl.vx * 0.35; pl.vz = -pl.vz * 0.35; }
     SFX.bonk(); shake = 0.15; flash('BONK', '#fff');
@@ -1207,7 +1207,9 @@ function drawHUD(dt) {
   const bi = AU.on ? Math.floor((AU.ctx.currentTime - AU.t0) / BEAT) % 4 : 0;
   for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(W / 2 - 118 * u + (i - 1.5) * 14 * u, 52 * u, (i === bi ? 4.5 : 3) * u, 0, TAU); ctx.fillStyle = i === bi ? '#ff3d7f' : '#fff6'; ctx.fill(); }
   let lx = W - 200 * u; S.letters.forEach(L => { txt(L.c, lx, 30 * u, 26 * u, L.got ? '#ffd23f' : '#ffffff40', 'center', 'Bangers', L.got); lx += 22 * u; });
-  ctx.fillStyle = '#fff'; ctx.globalAlpha = 0.8; rrect(W - 46 * u, 16 * u, 9 * u, 26 * u, 3 * u); ctx.fill(); rrect(W - 31 * u, 16 * u, 9 * u, 26 * u, 3 * u); ctx.fill(); ctx.globalAlpha = 1;
+  // Dedicated pause button with a clear hit target (inPause uses this same corner).
+  rrect(W-58*u,8*u,48*u,44*u,8*u); ctx.fillStyle='rgba(26,15,36,0.9)'; ctx.fill(); ctx.lineWidth=2*u; ctx.strokeStyle='#ffd23f'; ctx.stroke();
+  ctx.fillStyle='#fff'; ctx.globalAlpha=0.9; rrect(W-44*u,17*u,8*u,26*u,2*u); ctx.fill(); rrect(W-29*u,17*u,8*u,26*u,2*u); ctx.fill(); ctx.globalAlpha=1;
   txt(Math.round(sp * 3) + ' km/h*', 18 * u, H - 20 * u, 14 * u, '#fff8', 'left', 'Bangers', false);
   // combo
   if (S.combo && S.combo.entries.length) {
@@ -1354,7 +1356,7 @@ function drawTitle() {
 
   const px = W * 0.59, pw = Math.min(300 * u, W * 0.34), ph = 44 * u, gap = 9 * u;
   const py = H * 0.23;
-  const panelH = menuPage === 'settings' ? 320 * u : menuPage === 'controls' ? 292 * u : menuPage === 'mode' ? 3 * ph + 2 * gap + 58 * u : menuPage === 'home' ? 4 * ph + 3 * gap + 58 * u : 3 * ph + 2 * gap + 56 * u;
+  const panelH = menuPage === 'settings' ? 320 * u : menuPage === 'controls' ? 330 * u : menuPage === 'mode' ? 3 * ph + 2 * gap + 58 * u : menuPage === 'home' ? 4 * ph + 3 * gap + 58 * u : 3 * ph + 2 * gap + 56 * u;
   rrect(px - 18 * u, py - 22 * u, pw + 36 * u, panelH, 12 * u);
   ctx.fillStyle = 'rgba(26,15,36,0.88)'; ctx.fill();
   ctx.lineWidth = 2 * u; ctx.strokeStyle = '#ffffff35'; ctx.stroke();
@@ -1380,6 +1382,8 @@ function drawTitle() {
       ['IN THE AIR', 'Tap the named quarter to start a trick.'],
       ['CHAIN TRICKS', 'Follow each new prompt before you land.'],
       ['SPIN', 'Swipe left or right while airborne.'],
+      ['GROUND 180', 'Draw an inverted U: swipe up, then back down.'],
+      ['PAUSE', 'Tap the pause button in the top-right corner.'],
       ['FOCUS', 'Release JUMP on the beat for slow motion.']
     ];
     lines.forEach((it, i) => {
