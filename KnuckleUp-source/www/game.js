@@ -218,7 +218,7 @@ for (const [x, z, ry, len] of [[0, -ROOM_Z, 0, ROOM_X * 2], [0, ROOM_Z, Math.PI,
 }
 const ceil = mesh(new T3.PlaneGeometry(ROOM_X * 2, ROOM_Z * 2), new T3.MeshBasicMaterial({ color: 0xf3efe6 })); ceil.rotation.x = Math.PI / 2; ceil.position.y = 60;
 // window light on the back wall
-{ const wf = mesh(new T3.BoxGeometry(22, 16, 0.6), toon(0xbfe8ff), 0.12); wf.position.set(-5, 26, ROOM_Z - 0.2);
+{ const wf = mesh(new T3.BoxGeometry(10.8, 8.8, 0.6), toon(0xbfe8ff), 0.12); wf.position.set(-10, 22, ROOM_Z - 0.2);
   const sky = canvasTex(64, 64, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#ffcf7a'); gr.addColorStop(1, '#ff7aa8'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#1a0f24'; g.fillRect(30, 0, 4, h); g.fillRect(0, 30, w, 4); });
   const wp = mesh(new T3.PlaneGeometry(10, 8), new T3.MeshBasicMaterial({ map: sky })); wp.position.set(-10, 22, ROOM_Z - 0.55); wp.rotation.y = Math.PI; const frame=mesh(new T3.BoxGeometry(10.8,8.8,0.45),toon(0xffffff),0.08); frame.position.set(-10,22,ROOM_Z-0.8); }
 // ramp meshes from their profiles
@@ -743,9 +743,9 @@ function inPause(x, y) { return x > W - 70 * UI && y < 64 * UI; }
 function pDown(id, x, y) {
   audioInit();
   if (mode !== 'play') { uiTap(x, y); return; }
-  // In special-trick focus, any tap (even over pause) resumes normal speed.
-  if (pl.showFocus) { endShowFocus(); return; }
   if (inPause(x, y)) { pauseGame(); return; }
+  // Outside the pause hit target, a tap during special-trick focus resumes normal speed.
+  if (pl.showFocus) { endShowFocus(); return; }
   const g = { id, x0: x, y0: y, x, y, t0: performance.now() / 1000, path: [[x, y]], done: false };
   if (pl.st === 'air' && airTap(x, y)) { g.done = true; input.gestures.set(id, g); return; }
   // The left-centre jump pad is a ground control only. In the air, both thumbs
