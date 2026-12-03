@@ -76,17 +76,27 @@ const UPRAMP = rampX(30, 40, -14, -2, 1, d => 6.5 * d / 10, { name: 'Upper Trans
 const UPPER = box(40, 50, -14, -2, 6.5, { name: 'Upper Deck' });
 const DOWNRAMP = rampX(50, 60, -14, -2, -1, d => 4.2 + 2.3 * d / 10, { name: 'Tub Transfer' });
 const HUMP = rampX(-19, -11, -24, -16, 1, d => 2.6 * Math.pow(Math.sin(Math.PI * d / 8), 2), { name: 'Loo Roll' });
+const COUNTER_UP=rampX(-14,-7,-38,-30,1,d=>3.8*d/7,{name:'Counter Transfer'}), COUNTER=box(-7,8,-38,-30,3.8,{name:'Countertop'});
+const SHOWER_UP=rampX(34,43,-40,-32,1,d=>4.8*d/9,{name:'Shower Lip Transfer'}), SHOWER_LIP=box(43,60,-40,-32,4.8,{name:'Shower Lip'});
+const SHOWER_STEP=rampX(43,49,-31,-25,1,d=>2.8*d/6,{name:'Shower Step'}), SHOWER_DECK=box(49,60,-31,-25,2.8,{name:'Shower Deck'});
 const TOILET = box(30, 40, 33, 44, 4.5, { name: 'Toilet' });
 const CISTERN = box(31, 39, 40, 44, 9, { name: 'Cistern' });
 const SOAP = box(-31, -29, -1, 1, 0.22, { name: 'Soap', soap: 1 });
 const RAILS = [
   { name: 'Toothbrush', a: [2, 0.55, 26], b: [18, 0.55, 26] },
+  { name: 'Shower Rail', a: [44, 9.2, -34], b: [58, 9.2, -34] },
   { name: 'Tissue Rail', a: [16.6, 2.75, 0], b: [23.4, 2.75, 0] },
   { name: 'Upper Deck Rail', a: [41, 7.05, -8], b: [49, 7.05, -8] },
   { name: 'Towel Rail', a: [-40, 1.15, -30], b: [-24, 1.15, -30] },
 ];
 for (const r of RAILS) { r.d = [r.b[0] - r.a[0], r.b[1] - r.a[1], r.b[2] - r.a[2]]; r.len = Math.hypot(...r.d); r.u = r.d.map(v => v / r.len); }
 const LETTERS0 = [['H', 6, 4.6, 35], ['A', 39.5, 6.3, -10], ['N', 20, 4.6, 0], ['D', -39.5, 6.3, -20], ['Y', -15, 4.8, -20]];
+const WALL_RIDE_SURFACES = [
+{name:'Tiled Wall',axis:'x',value:-60,lo:-44,hi:0,y0:4,y1:30,grip:0.82,color:'#7cff6b'},
+{name:'Tiled Wall',axis:'z',value:45,lo:-35,hi:25,y0:4,y1:30,grip:0.78,color:'#7cff6b'},
+{name:'Shower Glass',axis:'x',value:52,lo:-40,hi:-22,y0:3,y1:25,grip:0.48,color:'#3df5ff'},
+{name:'Vanity Side',axis:'x',value:-41.75,lo:-44,hi:0,y0:4.2,y1:18,grip:0.72,color:'#b8a6ff'},
+{name:'Tub Side',axis:'x',value:41.75,lo:-40,hi:20,y0:4.2,y1:17,grip:0.66,color:'#b8a6ff'}];
 const GAPS = [
   { name: 'Toothpaste Launch', from: KICKER, toX: [8, 60], pts: 400 },
   { name: 'Box Jump', from: FUN_UP, toX: [24.5, 60], pts: 600 },
@@ -257,6 +267,9 @@ rampMesh(FUN_UP, toon(0xb8a6ff), 0.1, 12); boxMesh(FUN, tissueMat, 0.12); rampMe
 rampMesh(UPRAMP, toon(0xff8c42), 0.12, 24); boxMesh(UPPER, toon(0xffd23f), 0.14); rampMesh(DOWNRAMP, toon(0xb8a6ff), 0.12, 24);
 { const tis = mesh(new T3.ConeGeometry(1.2, 2.2, 6), toon(0xffffff), 0.06); tis.position.set(18, 3.2, 3.2); }
 rampMesh(HUMP, toon(0xfffaf0), 0.1, 24);
+rampMesh(COUNTER_UP,toon(0xff8c42),0.1,18);boxMesh(COUNTER,toon(0x8a5cf6),0.14);
+rampMesh(SHOWER_UP,toon(0x3df5ff),0.1,20);boxMesh(SHOWER_LIP,toon(0x8fb9b4),0.14);
+rampMesh(SHOWER_STEP,toon(0xb8a6ff),0.1,14);boxMesh(SHOWER_DECK,toon(0x8fb9b4),0.14);
 { const roll = mesh(new T3.CylinderGeometry(1.2, 1.2, 8.6, 20), toon(0xfffaf0), 0.08); roll.rotation.x = Math.PI / 2; roll.position.set(-15, 1.2, -20);
   const core = mesh(new T3.CylinderGeometry(0.5, 0.5, 8.7, 14), toon(0xd4a373)); core.rotation.x = Math.PI / 2; core.position.set(-15, 1.2, -20); }
 boxMesh(TOILET, toon(0xfbfdff), 0.14); boxMesh(CISTERN, toon(0xeef4fa), 0.14);
@@ -268,7 +281,7 @@ boxMesh(SOAP, toon(0xffc8dd), 0.05);
 { const basin=mesh(new T3.SphereGeometry(1,20,12),toon(0xfafcff),0.06); basin.scale.set(4.1,0.75,6.2); basin.position.set(-51.8,4.55,-22); const drain=mesh(new T3.CylinderGeometry(0.55,0.55,0.12,16),toon(0x9fb3c8)); drain.position.set(-51.8,4.1,-22); const faucet=mesh(new T3.TorusGeometry(1.2,0.22,8,16,Math.PI),toon(0xc9d6e3),0.04); faucet.rotation.z=Math.PI; faucet.position.set(-56.5,6.5,-22); }
 { const cab=mesh(new T3.BoxGeometry(14,8,1.3),toon(0x8fb9b4),0.08); cab.position.set(10,22,ROOM_Z-1.1); for(const x of [6.5,13.5]){const door=mesh(new T3.BoxGeometry(6.3,7.2,0.16),toon(0xeaf5f1),0.04);door.position.set(x,22,ROOM_Z-0.25);const knob=mesh(new T3.SphereGeometry(0.28,10,8),toon(0xffd23f));knob.position.set(x+2.2,22,ROOM_Z-0.08);} }
 { const door=mesh(new T3.BoxGeometry(11,23,0.7),toon(0xb98762),0.1);door.position.set(49,11.5,ROOM_Z-0.45);const panel=mesh(new T3.BoxGeometry(8.5,18,0.18),toon(0xd5b08b),0.04);panel.position.set(49,11.5,ROOM_Z-0.02);const handle=mesh(new T3.SphereGeometry(0.45,12,10),toon(0xffd23f));handle.position.set(45.5,11.5,ROOM_Z+0.15); }
-{ const pipe=mesh(new T3.CylinderGeometry(0.18,0.18,10,10),toon(0xc9d6e3),0.04);pipe.position.set(56,28,-34);const head=mesh(new T3.CylinderGeometry(1.3,1.3,0.5,16),toon(0xc9d6e3),0.04);head.position.set(56,33,-34);head.rotation.z=Math.PI/2;const glass=mesh(new T3.BoxGeometry(0.18,25,18),new T3.MeshBasicMaterial({color:0xbfe8ff,transparent:true,opacity:0.22,depthWrite:false}),0.03);glass.position.set(52,13,-31); }
+{ const pipe=mesh(new T3.CylinderGeometry(0.18,0.18,10,10),toon(0xc9d6e3),0.04);pipe.position.set(56,28,-34);const head=mesh(new T3.CylinderGeometry(1.3,1.3,0.5,16),toon(0xc9d6e3),0.04);head.position.set(56,33,-34);head.rotation.x=Math.PI/8;const spray=mesh(new T3.ConeGeometry(2.1,3.2,12,1,true),new T3.MeshBasicMaterial({color:0x9deaff,transparent:true,opacity:0.18,side:T3.DoubleSide,depthWrite:false}),0.01);spray.position.set(56,29.8,-34);const glass=mesh(new T3.BoxGeometry(0.18,25,18),new T3.MeshBasicMaterial({color:0xbfe8ff,transparent:true,opacity:0.22,depthWrite:false}),0.03);glass.position.set(52,13,-31); }
 { const edge=mesh(new T3.BoxGeometry(18,0.08,12),toon(0xff3d7f),0.03);edge.position.set(0,0.06,17);const rug=mesh(new T3.BoxGeometry(17,0.12,11),toon(0x7a5cff),0.05);rug.position.set(0,0.08,17); }
 { const bottle=(x,z,col)=>{const b=mesh(new T3.CylinderGeometry(0.7,0.9,2.4,10),toon(col),0.04);b.position.set(x,5.8,z);const cap=mesh(new T3.CylinderGeometry(0.35,0.35,0.5,10),toon(0xffffff));cap.position.set(x,7.25,z);}; bottle(-46,-16,0x3df5ff);bottle(-45,-24,0xff8c42);bottle(-54,-26,0xff3d7f); }
 // rails
@@ -539,7 +552,7 @@ function newRun() {
     longest: 0, bestCombo: 0, bails: 0, timeUp: false, ended: false, endT: 0, railT: 0, soapCd: 0, shows: 0, jumps: 0, focuses: 0 };
   pl = { st: 'ground', x: START.x, z: START.z, y: Hgt(START.x, START.z), fa: START.fa, v: 0, vl: 0, vx: 0, vy: 0, vz: 0, vyT: 0,
     crouch: 0, charge: 0, pushT: -1, carve: null, airT: 0, vert: 0, vertN: null, spin: 0, spinQ: 0, spinTot: 0,
-    air: null, rail: null, rt: 0, rv: 0, grindE: null, bailT: 0, bail: null, launchShape: null, up: new T3.Vector3(0, 1, 0), lastBeat: -9, kickCd: 0, flow: 0, lastKick: -9, focus: null, showFocus: null, hand: null, turn180: null };
+    air: null, rail: null, rt: 0, rv: 0, grindE: null, wallRide: null, bailT: 0, bail: null, launchShape: null, up: new T3.Vector3(0, 1, 0), lastBeat: -9, kickCd: 0, flow: 0, lastKick: -9, focus: null, showFocus: null, hand: null, turn180: null };
   buildLetters(); clock = 0; tscale = 1; focusEnd = -99;
   camS.x = pl.x - 5; camS.z = pl.z; camS.a = pl.fa; camS.y = pl.y + 2;
 }
@@ -806,7 +819,7 @@ function isInvertedUSwipe(path) { if (!path || path.length < 5) return false; le
 function groundSwipe(g) {
   const dx = g.x - g.x0, dy = g.y - g.y0, len = Math.hypot(dx, dy);
   if (len < 24 * UI) return;
-  if (isInvertedUSwipe(g.path) && pl.st === 'ground' && !pl.turn180) { pl.turn180={from:pl.fa,t:0,dur:0.34}; pl.carve=null; flash('180', '#3df5ff'); return; }
+  if (isInvertedUSwipe(g.path) && pl.st === 'ground' && !pl.turn180) { pl.turn180={from:pl.fa,t:0,dur:0.48}; pl.carve=null; flash('180', '#3df5ff'); return; }
   const tot = swipeAngle(dx, dy);
   const p1 = pointAt(g.path, 0.35), p2 = pointAt(g.path, 0.65), pe = g.path[g.path.length - 1];
   const th0 = Math.hypot(p1[0] - g.x0, p1[1] - g.y0) > 4 ? swipeAngle(p1[0] - g.x0, p1[1] - g.y0) : tot;
@@ -815,7 +828,7 @@ function groundSwipe(g) {
   const strength = clamp(len / (H * 0.4), 0.45, 1) * flick;
   // Right thumb owns the forward kick: flick up on the right half of the screen.
   if (Math.abs(tot) < 1.35 && dy < 0 && g.x0 > W * 0.5) doKick(th0, wrapA(th1 - th0), strength);
-  else if (Math.abs(dx) > Math.abs(dy)) pl.carve = { rate: -sgn(dx) * 1.7 * strength, t: 0.45 }; // sideways swipe = lean/carve, no kick
+  else if (Math.abs(dx) > Math.abs(dy)) pl.carve = { rate: -sgn(dx) * 0.95 * strength, t: 0.34 }; // sideways swipe = lean/carve, no kick
 }
 function doKick(th0, curl, strength) {
   if (pl.st !== 'ground' || pl.kickCd > 0) return;
@@ -888,7 +901,7 @@ function airTap(x, y) {
 }
 function airSwipe(dir) {
   if (pl.st !== 'air' || !pl.air || pl.air.trace) return;
-  pl.spinQ += (dir === 'L' ? 1 : -1) * Math.PI; SFX.whoosh(false);
+  if(pl.wallRide){const wr=pl.wallRide;if(wr.axis==='x')pl.vx=wr.normal*3.8;else pl.vz=wr.normal*3.8;pl.vy=4.6;pl.wallRide=null;flash('WALL POP','#3df5ff');} pl.spinQ += (dir === 'L' ? 1 : -1) * Math.PI; SFX.whoosh(false);
   const p = pl.air.prompts.find(p => p.kind === 'swipe' && p.dir === dir); if (p) choose(p);
 }
 function choose(p) {
@@ -987,7 +1000,7 @@ function stepGround(dt) {
     pl.fa += steer * dt;
     [fx, fz] = fdir(pl.fa);
   }
-  if (pl.turn180) { const turn=pl.turn180; turn.t+=dt; pl.fa=turn.from+Math.PI*ease(turn.t/turn.dur); pl.v*=Math.exp(-dt*0.35); if(turn.t>=turn.dur){pl.fa=turn.from+Math.PI;pl.v=-pl.v;pl.turn180=null;} [fx,fz]=fdir(pl.fa); }
+  if (pl.turn180) { const turn=pl.turn180; turn.t+=dt; pl.fa=turn.from+Math.PI*ease(turn.t/turn.dur); pl.v*=Math.exp(-dt*0.55); if(turn.t>=turn.dur){pl.fa=turn.from+Math.PI;pl.v=-pl.v;pl.turn180=null;} [fx,fz]=fdir(pl.fa); }
   if (pl.carve) { const c = pl.carve, k = Math.min(dt, c.t); pl.fa += c.rate * k; c.t -= dt; if (c.t <= 0) pl.carve = null; [fx, fz] = fdir(pl.fa); }
   const g = grad(pl.x, pl.z), s = g[0] * fx + g[1] * fz, sl = g[0] * fz - g[1] * fx; // slope along nose / along the right-hand side
   const cosA = 1 / Math.sqrt(1 + s * s);
@@ -1042,12 +1055,11 @@ function stepAir(dt) {
   let nx = pl.x + pl.vx * dt, nz2 = pl.z + pl.vz * dt; const ny = pl.y + pl.vy * dt;
   if (Math.abs(nx) > ROOM_X - 0.4) { pl.vx = -pl.vx * 0.4; nx = px; SFX.bonk(); }
   if (Math.abs(nz2) > ROOM_Z - 0.4) { pl.vz = -pl.vz * 0.4; nz2 = pz; SFX.bonk(); }
-  // rails
-  if (pl.vy < 0) for (const r of RAILS) {
-    const t = clamp(((nx - r.a[0]) * r.u[0] + (nz2 - r.a[2]) * r.u[2]) / (r.u[0] * r.u[0] + r.u[2] * r.u[2]) , 0, r.len);
-    const cx = r.a[0] + r.u[0] * t, cy = r.a[1] + r.u[1] * t, cz = r.a[2] + r.u[2] * t;
-    if (Math.hypot(nx - cx, nz2 - cz) < 0.6 && py >= cy - 0.05 && ny <= cy + 0.06 && t > 0.05 && t < r.len - 0.05) { startGrind(r, t); return; }
-  }
+  // Soft rail magnet: forgiving catch volume and velocity alignment.
+  if(pl.vy<0)for(const r of RAILS){const t=clamp(((nx-r.a[0])*r.u[0]+(nz2-r.a[2])*r.u[2])/(r.u[0]*r.u[0]+r.u[2]*r.u[2]),0,r.len),cx=r.a[0]+r.u[0]*t,cy=r.a[1]+r.u[1]*t,cz=r.a[2]+r.u[2]*t,dist=Math.hypot(nx-cx,nz2-cz);if(dist<1.35&&py>=cy-0.9&&ny<=cy+0.45&&t>0.05&&t<r.len-0.05){const approach=pl.vx*r.u[0]+pl.vz*r.u[2],snap=Math.min(1,Math.max(0.25,(1.35-dist)/0.7));pl.vx=lerp(pl.vx,r.u[0]*approach,snap);pl.vz=lerp(pl.vz,r.u[2]*approach,snap);startGrind(r,t);return;}}
+  // Surface-specific wall rides. Tile grips; shower glass is faster but less stable.
+  if(pl.wallRide){const wr=pl.wallRide,s=wr.surface,tan=wr.axis==='x'?pl.vz:pl.vx,gr=s.grip;pl.vy=Math.max(-2.4,pl.vy-G*(0.18+0.42*(1-gr))*dt);const v=tan*Math.exp(-dt*(0.45+2.1*(1-gr)));if(wr.axis==='x'){nx=s.value+wr.normal*0.32;nz2=pz+v*dt;pl.vx=0;pl.vz=v;}else{nz2=s.value+wr.normal*0.32;nx=px+v*dt;pl.vz=0;pl.vx=v;}wr.t+=dt;if(py<s.y0-0.5||ny>s.y1+1.5||Math.abs(v)<1)pl.wallRide=null;else{pl.vy=Math.min(pl.vy,0.8);if(clock-(wr.flashAt||-1)>0.65){wr.flashAt=clock;flash('WALL RIDE · '+s.name.toUpperCase(),s.color);}}}
+  else{let chosen=null,best=1.25;for(const s of WALL_RIDE_SURFACES){const c=s.axis==='x'?nx:nz2,d=Math.abs(c-s.value),along=s.axis==='x'?nz2:nx,vel=s.axis==='x'?pl.vx:pl.vz;if(d<best&&along>=s.lo&&along<=s.hi&&py>=s.y0&&ny<=s.y1&&(s.value-c)*vel>0&&Math.abs(vel)>1.6){chosen={surface:s,axis:s.axis,normal:Math.sign(c-s.value)||-Math.sign(vel),t:0};best=d;}}if(chosen){pl.wallRide=chosen;if(chosen.axis==='x'){nx=chosen.surface.value+chosen.normal*0.32;pl.vx=0;}else{nz2=chosen.surface.value+chosen.normal*0.32;pl.vz=0;}pl.vy=Math.min(pl.vy,0.8);flash('WALL RIDE · '+chosen.surface.name.toUpperCase(),chosen.surface.color);}}
   const [h1] = hInfo(nx, nz2);
   const boardEdgeH=Math.max(Hgt(nx+0.42,nz2),Hgt(nx-0.42,nz2),Hgt(nx,nz2+0.34),Hgt(nx,nz2-0.34));
   if (Math.max(h1,boardEdgeH) > ny + 0.45 && Math.max(h1,boardEdgeH) > py + 0.2) { // deck footprint hit a fixture side
@@ -1091,7 +1103,7 @@ function land(h) {
 function startGrind(r, t) {
   endFocus();
   const hv = pl.vx * r.u[0] + pl.vz * r.u[2], [fx, fz] = fdir(pl.fa), al = Math.abs(fx * r.u[0] + fz * r.u[2]);
-  pl.st = 'grind'; pl.rail = r; pl.rt = t; pl.rv = sgn(hv || 1) * Math.max(Math.abs(hv), 4);
+  pl.st = 'grind'; pl.rail = r; pl.rt = t; pl.rv = sgn(hv || 1) * Math.max(Math.abs(hv), 4); pl.wallRide=null;
   pl.fa = al > 0.55 ? Math.atan2(r.u[0] * sgn(fx * r.u[0] + fz * r.u[2]), r.u[2] * sgn(fx * r.u[0] + fz * r.u[2])) : Math.atan2(-r.u[2], r.u[0]);
   pl.grindName = al > 0.55 ? '50-50' : 'Boardslide';
   pl.spinQ = 0; pl.air = null;
