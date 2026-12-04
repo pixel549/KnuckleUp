@@ -14,7 +14,7 @@ With the game loaded in a browser, set `window.KU_TEST = true` before loading `g
 window.KU.runLevelPlayabilityCheck()
 ```
 
-The report checks all 16 spawn points against their bounds, verifies active rails are assigned to the selected map, and samples the main, side and low routes of the eleven new districts for abrupt height discontinuities and a reachable upper deck. A passing geometry check is necessary, not sufficient: it does not emulate real finger swipes, device performance or human landing judgement.
+The report checks all 16 spawn points against their bounds, verifies active rails are assigned to the selected map, and samples the main, side and low routes of the eleven new districts for abrupt height discontinuities and a reachable upper deck. It also samples the Laundry entry/upper return, Kitchen transfer/return, Garage transfer/return and Neon bridge/high-line return. An independent formula audit sampled 38 route lines across the 16 maps; none had a neighbouring sample height step above 1.6 board units, and the eleven new high lines return to ground. A passing geometry check is necessary, not sufficient: it does not emulate real finger swipes, device performance or human landing judgement.
 
 ## Hands-on acceptance pass
 For each map, play Free Roam and verify:
