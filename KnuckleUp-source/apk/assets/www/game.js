@@ -113,6 +113,7 @@ for(const z of BIG_ZONES){
   z.base=box(z.cx-16,z.cx+10,z.cz-16,z.cz+16,2.6,{name:z.name+' Main Line'});
   z.upperRamp=rampX(z.cx+10,z.cx+22,z.cz-16,z.cz+16,1,d=>2.6+3.8*d/12,{name:z.name+' Transfer'});
   z.upper=box(z.cx+22,z.cx+38,z.cz-16,z.cz+16,6.4,{name:z.name+' High Route'});
+  z.returnRamp=rampX(z.cx+38,z.cx+50,z.cz-16,z.cz+16,-1,d=>6.4*d/12,{name:z.name+' Return Ramp'});
   z.sideRamp=rampX(z.cx-8,z.cx+8,z.cz+16,z.cz+28,1,d=>2.6+1.8*d/16,{name:z.name+' Side Transfer'});
   z.sideDeck=box(z.cx+8,z.cx+24,z.cz+16,z.cz+28,4.4,{name:z.name+' Side Deck'});
   z.sideDown=rampX(z.cx+24,z.cx+36,z.cz+16,z.cz+28,-1,d=>4.4*d/12,{name:z.name+' Side Return'});
@@ -127,7 +128,7 @@ const LEVELS = [
  {name:'Kitchen Catastrophe',bounds:[56,140,-78,-18],start:{x:59,z:-33,fa:0},color:0x7a5cff},
  {name:'Garage Rampage',bounds:[-158,-54,-80,-18],start:{x:-59,z:-33,fa:Math.PI},color:0x6b7481},
  {name:'Neon Rooftop',bounds:[-158,-54,48,105],start:{x:-59,z:65,fa:Math.PI},color:0xff3d7f},
- ...BIG_ZONES.map(z=>({name:z.name,bounds:[z.cx-43,z.cx+43,z.cz-32,z.cz+32],start:{x:z.cx-39,z:z.cz,fa:0},color:z.color,zone:z}))
+ ...BIG_ZONES.map(z=>({name:z.name,bounds:[z.cx-43,z.cx+53,z.cz-32,z.cz+32],start:{x:z.cx-39,z:z.cz,fa:0},color:z.color,zone:z}))
 ];
 const TOILET = box(30, 40, 33, 44, 4.5, { name: 'Toilet' });
 const CISTERN = box(31, 39, 40, 44, 9, { name: 'Cistern' });
@@ -150,6 +151,7 @@ const RAILS = [
 
   ...BIG_ZONES.flatMap(z=>[
     {name:z.name+' Signature Rail',a:[z.cx+24,7.2,z.cz+9],b:[z.cx+36,7.2,z.cz+9]},
+    {name:z.name+' Return Rail',a:[z.cx+40,6.0,z.cz-5],b:[z.cx+48,1.8,z.cz-5]},
     {name:z.name+' Side Transfer Rail',a:[z.cx-6,4.5,z.cz+22],b:[z.cx+6,4.5,z.cz+22]},
     {name:z.name+' Side Return Rail',a:[z.cx+24,4.5,z.cz+22],b:[z.cx+34,4.5,z.cz+22]},
     {name:z.name+' Low Kicker Rail',a:[z.cx-25,2.5,z.cz-20],b:[z.cx-14,2.5,z.cz-20]}
@@ -346,7 +348,7 @@ rampMesh(SHOWER_STEP,toon(0xb8a6ff),0.1,14);boxMesh(SHOWER_DECK,toon(0x8fb9b4),0
 for(const z of BIG_ZONES){
   const mat=toon(z.color);
   rampMesh(z.entry,mat,0.1,20);boxMesh(z.base,mat,0.12);
-  rampMesh(z.upperRamp,mat,0.1,16);boxMesh(z.upper,mat,0.12);
+  rampMesh(z.upperRamp,mat,0.1,16);boxMesh(z.upper,mat,0.12);rampMesh(z.returnRamp,mat,0.1,18);
   rampMesh(z.sideRamp,mat,0.1,18);boxMesh(z.sideDeck,mat,0.12);rampMesh(z.sideDown,mat,0.1,16);
   rampMesh(z.lowRamp,mat,0.1,14);boxMesh(z.lowDeck,mat,0.12);
   const prop=(geo,color,x,y,zz,rx=0,ry=0,rz=0)=>{const m=mesh(geo,toon(color),0.08);m.position.set(x,y,z.cz+30+(zz-z.cz)*0.15);m.rotation.set(rx,ry,rz);return m;};
@@ -484,6 +486,8 @@ for(let i=0;i<LEVELS.length;i++){
  const b=LEVELS[i].bounds,w=b[1]-b[0],d=b[3]-b[2];
  const m=new T3.Mesh(new T3.PlaneGeometry(w,d),new T3.MeshToonMaterial({color:LEVELS[i].color}));
  m.rotation.x=-Math.PI/2;m.position.set((b[0]+b[1])/2,-0.08,(b[2]+b[3])/2);m.userData.kuLevelFloor=i;scene.add(m);levelFloorMeshes.push(m);
+ const edgeMat=new T3.MeshBasicMaterial({color:0x1a0f24});
+ for(const [x,z,w,d] of [[(b[0]+b[1])/2,b[2],w,0.45],[(b[0]+b[1])/2,b[3],w,0.45],[b[0],(b[2]+b[3])/2,0.45,d],[b[1],(b[2]+b[3])/2,0.45,d]]){const e=new T3.Mesh(new T3.BoxGeometry(w,0.28,d),edgeMat);e.position.set(x,0.08,z);e.userData.kuLevelFloor=i;scene.add(e);levelFloorMeshes.push(e);}
 }
 function applyLevelVisibility(){
  const env=activeLevel===0;
@@ -503,7 +507,7 @@ function runLevelPlayabilityCheck(){
   if(spawn.x<b[0]||spawn.x>b[1]||spawn.z<b[2]||spawn.z>b[3])issues.push('spawn outside bounds');
   if(!Number.isFinite(Hgt(spawn.x,spawn.z)))issues.push('spawn height invalid');
   const activeRails=RAILS.filter(r=>r.active).length;if(activeRails<2)issues.push('fewer than 2 active rails');
-  if(L.zone){const z=L.zone;let prev=null,max=0;for(let x=z.cx-39;x<=z.cx+39;x+=1){const h=Hgt(x,z.cz);max=Math.max(max,h);if(prev!==null&&Math.abs(h-prev)>1.6)issues.push('main route height discontinuity at x='+x);prev=h;}
+  if(L.zone){const z=L.zone;let prev=null,max=0;for(let x=z.cx-39;x<=z.cx+50;x+=1){const h=Hgt(x,z.cz);max=Math.max(max,h);if(prev!==null&&Math.abs(h-prev)>1.6)issues.push('main route height discontinuity at x='+x);prev=h;}
    if(max<6.2)issues.push('main route never reaches upper deck');
    prev=null;for(let x=z.cx-8;x<=z.cx+36;x+=1){const h=Hgt(x,z.cz+22);if(prev!==null&&Math.abs(h-prev)>1.6)issues.push('side route height discontinuity at x='+x);prev=h;}
    prev=null;for(let x=z.cx-28;x<=z.cx-4;x+=1){const h=Hgt(x,z.cz-19);if(prev!==null&&Math.abs(h-prev)>1.6)issues.push('low route height discontinuity at x='+x);prev=h;}
@@ -1252,7 +1256,8 @@ function stepGround(dt) {
   // Ignore footprint samples on the same continuous ramp/curve as the board centre.
   // Otherwise the rising edge of a half-pipe is misclassified as a fixture wall.
   const edgeObstacle=edgeSamples.some(([ex,ez])=>{const [eh,es]=hInfo(ex,ez);return !!es&&es!==sh0&&eh-(pl.y+s*hs)>0.42;});
-  if (h1 - (pl.y + s * hs) > 0.32 || edgeObstacle || Math.abs(nx) > ROOM_X - 0.55 || Math.abs(nz2) > ROOM_Z - 0.55) {
+  const lb=levelBounds();
+  if (h1 - (pl.y + s * hs) > 0.32 || edgeObstacle || nx < lb[0]+0.55 || nx > lb[1]-0.55 || nz2 < lb[2]+0.55 || nz2 > lb[3]-0.55) {
     if (Math.abs(pl.v) > 2) { SFX.bonk(); flash('BONK', '#fff'); shake = 0.15; }
     pl.v = -pl.v * 0.3; pl.vl = 0; return;
   }
@@ -1276,8 +1281,9 @@ function stepAir(dt) {
   pl.vy -= G * dt;
   const px = pl.x, pz = pl.z, py = pl.y;
   let nx = pl.x + pl.vx * dt, nz2 = pl.z + pl.vz * dt; const ny = pl.y + pl.vy * dt;
-  if (Math.abs(nx) > ROOM_X - 0.4) { pl.vx = -pl.vx * 0.4; nx = px; SFX.bonk(); }
-  if (Math.abs(nz2) > ROOM_Z - 0.4) { pl.vz = -pl.vz * 0.4; nz2 = pz; SFX.bonk(); }
+  const lb=levelBounds();
+  if (nx < lb[0]+0.4 || nx > lb[1]-0.4) { pl.vx = -pl.vx * 0.4; nx = px; SFX.bonk(); }
+  if (nz2 < lb[2]+0.4 || nz2 > lb[3]-0.4) { pl.vz = -pl.vz * 0.4; nz2 = pz; SFX.bonk(); }
   // Soft rail magnet: forgiving catch volume and velocity alignment.
   if(pl.vy<0)for(const r of RAILS){if(!r.active)continue;const t=clamp(((nx-r.a[0])*r.u[0]+(nz2-r.a[2])*r.u[2])/(r.u[0]*r.u[0]+r.u[2]*r.u[2]),0,r.len),cx=r.a[0]+r.u[0]*t,cy=r.a[1]+r.u[1]*t,cz=r.a[2]+r.u[2]*t,dist=Math.hypot(nx-cx,nz2-cz);if(dist<1.35&&py>=cy-0.9&&ny<=cy+0.45&&t>0.05&&t<r.len-0.05){const approach=pl.vx*r.u[0]+pl.vz*r.u[2],snap=Math.min(1,Math.max(0.25,(1.35-dist)/0.7));pl.vx=lerp(pl.vx,r.u[0]*approach,snap);pl.vz=lerp(pl.vz,r.u[2]*approach,snap);startGrind(r,t);return;}}
   // Surface-specific wall rides. Tile grips; shower glass is faster but less stable.
@@ -1603,7 +1609,7 @@ function drawTitle() {
 
   const px = W * 0.59, pw = Math.min(300 * u, W * 0.34), ph = 44 * u, gap = 9 * u;
   const py = H * 0.23;
-  const panelH = menuPage === 'settings' ? 320 * u : menuPage === 'controls' ? 330 * u : menuPage === 'mode' ? 3 * ph + 2 * gap + 58 * u : menuPage === 'home' ? 5 * ph + 4 * gap + 58 * u : menuPage === 'levels' ? 245 * u : 3 * ph + 2 * gap + 56 * u;
+  const panelH = menuPage === 'settings' ? 320 * u : menuPage === 'controls' ? 330 * u : menuPage === 'mode' ? 3 * ph + 2 * gap + 58 * u : menuPage === 'home' ? 5 * ph + 4 * gap + 58 * u : menuPage === 'levels' ? 285 * u : 3 * ph + 2 * gap + 56 * u;
   rrect(px - 18 * u, py - 22 * u, pw + 36 * u, panelH, 12 * u);
   ctx.fillStyle = 'rgba(26,15,36,0.88)'; ctx.fill();
   ctx.lineWidth = 2 * u; ctx.strokeStyle = '#ffffff35'; ctx.stroke();
