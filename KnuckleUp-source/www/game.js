@@ -522,10 +522,15 @@ function runLevelPlayabilityCheck(){
   if(spawn.x<b[0]||spawn.x>b[1]||spawn.z<b[2]||spawn.z>b[3])issues.push('spawn outside bounds');
   if(!Number.isFinite(Hgt(spawn.x,spawn.z)))issues.push('spawn height invalid');
   const activeRails=RAILS.filter(r=>r.active).length;if(activeRails<2)issues.push('fewer than 2 active rails');
+  const sample=(name,start,end,step,z)=>{let prev=null;for(let x=start;step>0?x<=end:x>=end;x+=step){const h=Hgt(x,z);if(prev!==null&&Math.abs(h-prev)>1.6)issues.push(name+' route height discontinuity at x='+x);prev=h;}};
+  if(i===1){sample('entry',59,104,1,35);sample('upper',92,132,1,51);}
+  if(i===2)sample('main',59,148,1,-33);
+  if(i===3)sample('main',-59,-162,-1,-33);
+  if(i===4)sample('main',-59,-163,-1,85);
   if(L.zone){const z=L.zone;let prev=null,max=0;for(let x=z.cx-39;x<=z.cx+50;x+=1){const h=Hgt(x,z.cz);max=Math.max(max,h);if(prev!==null&&Math.abs(h-prev)>1.6)issues.push('main route height discontinuity at x='+x);prev=h;}
    if(max<6.2)issues.push('main route never reaches upper deck');
-   prev=null;for(let x=z.cx-8;x<=z.cx+36;x+=1){const h=Hgt(x,z.cz+22);if(prev!==null&&Math.abs(h-prev)>1.6)issues.push('side route height discontinuity at x='+x);prev=h;}
-   prev=null;for(let x=z.cx-28;x<=z.cx-4;x+=1){const h=Hgt(x,z.cz-19);if(prev!==null&&Math.abs(h-prev)>1.6)issues.push('low route height discontinuity at x='+x);prev=h;}
+   sample('side',z.cx-8,z.cx+36,1,z.cz+22);
+   sample('low',z.cx-28,z.cx-4,1,z.cz-19);
   }
   report.push({level:L.name,rails:activeRails,ok:issues.length===0,issues});
  }
