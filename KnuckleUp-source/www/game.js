@@ -43,6 +43,9 @@ const ROOM_X = 430, ROOM_Z = 300;
 /* ================= level heightfield ================= */
 // every shape returns a height or -Infinity; the world height is the max (floor = 0)
 const shapes = [];
+let activeLevel = 0;
+const levelBounds = () => LEVELS[activeLevel].bounds;
+const inLevelBounds = (x,z,margin=0) => { const b=levelBounds(); return x>=b[0]-margin&&x<=b[1]+margin&&z>=b[2]-margin&&z<=b[3]+margin; };
 function box(x0, x1, z0, z1, h, opts) { const s = Object.assign({ kind: 'box', x0, x1, z0, z1, h }, opts || {}); s.fn = (x, z) => (x >= x0 && x <= x1 && z >= z0 && z <= z1) ? h : -Infinity; shapes.push(s); return s; }
 // ramp along x: dir +1 rises toward +x, -1 rises toward -x. f(d) where d = distance from the low end
 function rampX(xa, xb, z0, z1, dir, f, opts) {
@@ -51,11 +54,12 @@ function rampX(xa, xb, z0, z1, dir, f, opts) {
   shapes.push(s); return s;
 }
 function hInfo(x, z) {
+  if (!inLevelBounds(x,z)) return [0,null];
   let h = 0, sh = null;
   for (let i = 0; i < shapes.length; i++) { const v = shapes[i].fn(x, z); if (v > h) { h = v; sh = shapes[i]; } }
   return [h, sh];
 }
-function Hgt(x, z) { let h = 0; for (let i = 0; i < shapes.length; i++) { const v = shapes[i].fn(x, z); if (v > h) h = v; } return h; }
+function Hgt(x, z) { if (!inLevelBounds(x,z)) return 0; let h = 0; for (let i = 0; i < shapes.length; i++) { const v = shapes[i].fn(x, z); if (v > h) h = v; } return h; }
 function grad(x, z) { const e = 0.04; return [(Hgt(x + e, z) - Hgt(x - e, z)) / (2 * e), (Hgt(x, z + e) - Hgt(x, z - e)) / (2 * e)]; }
 
 // --- layout (x: -60..60, z: -45..45) ---
@@ -109,9 +113,22 @@ for(const z of BIG_ZONES){
   z.base=box(z.cx-16,z.cx+10,z.cz-16,z.cz+16,2.6,{name:z.name+' Main Line'});
   z.upperRamp=rampX(z.cx+10,z.cx+22,z.cz-16,z.cz+16,1,d=>2.6+3.8*d/12,{name:z.name+' Transfer'});
   z.upper=box(z.cx+22,z.cx+38,z.cz-16,z.cz+16,6.4,{name:z.name+' High Route'});
+  z.sideRamp=rampX(z.cx-8,z.cx+8,z.cz+16,z.cz+28,1,d=>2.6+1.8*d/16,{name:z.name+' Side Transfer'});
+  z.sideDeck=box(z.cx+8,z.cx+24,z.cz+16,z.cz+28,4.4,{name:z.name+' Side Deck'});
+  z.sideDown=rampX(z.cx+24,z.cx+36,z.cz+16,z.cz+28,-1,d=>4.4*d/12,{name:z.name+' Side Return'});
+  z.lowRamp=rampX(z.cx-28,z.cx-16,z.cz-24,z.cz-14,1,d=>2.2*d/12,{name:z.name+' Low Kicker'});
+  z.lowDeck=box(z.cx-16,z.cx-4,z.cz-24,z.cz-14,2.2,{name:z.name+' Low Deck'});
 }
 
 
+const LEVELS = [
+ {name:'Bathroom',bounds:[-62,62,-46,46],start:{x:-51,z:35,fa:Math.PI/2},color:0xefe6d8},
+ {name:'Laundry Mountain',bounds:[56,140,18,64],start:{x:59,z:35,fa:0},color:0xff8c42},
+ {name:'Kitchen Catastrophe',bounds:[56,140,-78,-18],start:{x:59,z:-33,fa:0},color:0x7a5cff},
+ {name:'Garage Rampage',bounds:[-158,-54,-80,-18],start:{x:-59,z:-33,fa:Math.PI},color:0x6b7481},
+ {name:'Neon Rooftop',bounds:[-158,-54,48,105],start:{x:-59,z:65,fa:Math.PI},color:0xff3d7f},
+ ...BIG_ZONES.map(z=>({name:z.name,bounds:[z.cx-43,z.cx+43,z.cz-32,z.cz+32],start:{x:z.cx-39,z:z.cz,fa:0},color:z.color,zone:z}))
+];
 const TOILET = box(30, 40, 33, 44, 4.5, { name: 'Toilet' });
 const CISTERN = box(31, 39, 40, 44, 9, { name: 'Cistern' });
 const SOAP = box(-31, -29, -1, 1, 0.22, { name: 'Soap', soap: 1 });
@@ -131,7 +148,12 @@ const RAILS = [
   { name: 'Neon Rail', a: [-102, 3.0, 85], b: [-82, 3.0, 85] },
   { name: 'Roof Rail', a: [-147, 7.7, 85], b: [-128, 7.7, 85] },
 
-  ...BIG_ZONES.map(z=>({name:z.name+' Signature Rail',a:[z.cx+24,7.2,z.cz+9],b:[z.cx+36,7.2,z.cz+9]})),
+  ...BIG_ZONES.flatMap(z=>[
+    {name:z.name+' Signature Rail',a:[z.cx+24,7.2,z.cz+9],b:[z.cx+36,7.2,z.cz+9]},
+    {name:z.name+' Side Transfer Rail',a:[z.cx-6,4.5,z.cz+22],b:[z.cx+6,4.5,z.cz+22]},
+    {name:z.name+' Side Return Rail',a:[z.cx+24,4.5,z.cz+22],b:[z.cx+34,4.5,z.cz+22]},
+    {name:z.name+' Low Kicker Rail',a:[z.cx-25,2.5,z.cz-20],b:[z.cx-14,2.5,z.cz-20]}
+  ]),
 
 ];
 for (const r of RAILS) { r.d = [r.b[0] - r.a[0], r.b[1] - r.a[1], r.b[2] - r.a[2]]; r.len = Math.hypot(...r.d); r.u = r.d.map(v => v / r.len); }
@@ -276,6 +298,7 @@ const ceil = mesh(new T3.PlaneGeometry(ROOM_X * 2, ROOM_Z * 2), new T3.MeshBasic
 { const wf = mesh(new T3.BoxGeometry(10.8, 8.8, 0.6), toon(0xbfe8ff), 0.12); wf.position.set(-10, 22, ROOM_Z - 0.2);
   const sky = canvasTex(64, 64, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#ffcf7a'); gr.addColorStop(1, '#ff7aa8'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#1a0f24'; g.fillRect(30, 0, 4, h); g.fillRect(0, 30, w, 4); });
   const wp = mesh(new T3.PlaneGeometry(10, 8), new T3.MeshBasicMaterial({ map: sky })); wp.position.set(-10, 22, ROOM_Z - 0.55); wp.rotation.y = Math.PI; const frame=mesh(new T3.BoxGeometry(10.8,8.8,0.45),toon(0xffffff),0.08); frame.position.set(-10,22,ROOM_Z-0.8); }
+const ROOM_ENV_OBJECTS = new Set(scene.children);
 // ramp meshes from their profiles
 function rampMesh(s, mat, th, steps) {
   const sh = new T3.Shape(); sh.moveTo(0, 0); const n = steps || 24;
@@ -324,7 +347,9 @@ for(const z of BIG_ZONES){
   const mat=toon(z.color);
   rampMesh(z.entry,mat,0.1,20);boxMesh(z.base,mat,0.12);
   rampMesh(z.upperRamp,mat,0.1,16);boxMesh(z.upper,mat,0.12);
-  const prop=(geo,color,x,y,zz,rx=0,ry=0,rz=0)=>{const m=mesh(geo,toon(color),0.08);m.position.set(x,y,zz);m.rotation.set(rx,ry,rz);return m;};
+  rampMesh(z.sideRamp,mat,0.1,18);boxMesh(z.sideDeck,mat,0.12);rampMesh(z.sideDown,mat,0.1,16);
+  rampMesh(z.lowRamp,mat,0.1,14);boxMesh(z.lowDeck,mat,0.12);
+  const prop=(geo,color,x,y,zz,rx=0,ry=0,rz=0)=>{const m=mesh(geo,toon(color),0.08);m.position.set(x,y,z.cz+30+(zz-z.cz)*0.15);m.rotation.set(rx,ry,rz);return m;};
   const x=z.cx-4, zz=z.cz-3;
   if(z.kind==='sewer'){
     prop(new T3.TorusGeometry(7,1.2,10,24),0x4b756e,z.cx-26,5,z.cz-2,0,Math.PI/2);
@@ -442,6 +467,50 @@ let letterSprites = [];
 function buildLetters() {
   for (const s of letterSprites) scene.remove(s);
   letterSprites = LETTERS0.map(([c, x, y, z]) => { const sp = new T3.Sprite(new T3.SpriteMaterial({ map: letterTex(c), depthTest: true })); sp.scale.set(1.8, 1.8, 1); sp.position.set(x, y, z); scene.add(sp); return sp; });
+}
+
+/* ================= selectable compact levels ================= */
+function levelIndexAt(x,z) {
+  for(let i=5;i<LEVELS.length;i++){const b=LEVELS[i].bounds;if(x>=b[0]-2&&x<=b[1]+2&&z>=b[2]-2&&z<=b[3]+2)return i;}
+  if(x>=55&&x<=145&&z>=15&&z<=70)return 1;
+  if(x>=55&&x<=145&&z>=-85&&z<=-15)return 2;
+  if(x>=-165&&x<=-55&&z>=-85&&z<=-15)return 3;
+  if(x>=-165&&x<=-55&&z>=45&&z<=115)return 4;
+  if(x>=-66&&x<=66&&z>=-50&&z<=50)return 0;
+  return -1;
+}
+const levelFloorMeshes=[];
+for(let i=0;i<LEVELS.length;i++){
+ const b=LEVELS[i].bounds,w=b[1]-b[0],d=b[3]-b[2];
+ const m=new T3.Mesh(new T3.PlaneGeometry(w,d),new T3.MeshToonMaterial({color:LEVELS[i].color}));
+ m.rotation.x=-Math.PI/2;m.position.set((b[0]+b[1])/2,-0.08,(b[2]+b[3])/2);m.userData.kuLevelFloor=i;scene.add(m);levelFloorMeshes.push(m);
+}
+function applyLevelVisibility(){
+ const env=activeLevel===0;
+ for(const o of scene.children){
+  if(o.userData&&o.userData.kuLevelFloor!==undefined){o.visible=o.userData.kuLevelFloor===activeLevel;continue;}
+  if(ROOM_ENV_OBJECTS.has(o)){if(o.isMesh||o.isSprite)o.visible=env;continue;}
+  if(o===rig||o.isLight)continue;
+  if(o.isMesh||o.isSprite){const p=new T3.Vector3();o.getWorldPosition(p);o.visible=levelIndexAt(p.x,p.z)===activeLevel;}
+ }
+ for(const r of RAILS)r.active=levelIndexAt((r.a[0]+r.b[0])/2,(r.a[2]+r.b[2])/2)===activeLevel;
+}
+function selectLevel(index){activeLevel=clamp(Math.floor(index),0,LEVELS.length-1);applyLevelVisibility();newRun();snapRig=true;updateCam(0,true);}
+function runLevelPlayabilityCheck(){
+ const prior=activeLevel,report=[];
+ for(let i=0;i<LEVELS.length;i++){
+  activeLevel=i;applyLevelVisibility();const L=LEVELS[i],b=L.bounds,spawn=L.start;const issues=[];
+  if(spawn.x<b[0]||spawn.x>b[1]||spawn.z<b[2]||spawn.z>b[3])issues.push('spawn outside bounds');
+  if(!Number.isFinite(Hgt(spawn.x,spawn.z)))issues.push('spawn height invalid');
+  const activeRails=RAILS.filter(r=>r.active).length;if(activeRails<2)issues.push('fewer than 2 active rails');
+  if(L.zone){const z=L.zone;let prev=null,max=0;for(let x=z.cx-39;x<=z.cx+39;x+=1){const h=Hgt(x,z.cz);max=Math.max(max,h);if(prev!==null&&Math.abs(h-prev)>1.6)issues.push('main route height discontinuity at x='+x);prev=h;}
+   if(max<6.2)issues.push('main route never reaches upper deck');
+   prev=null;for(let x=z.cx-8;x<=z.cx+36;x+=1){const h=Hgt(x,z.cz+22);if(prev!==null&&Math.abs(h-prev)>1.6)issues.push('side route height discontinuity at x='+x);prev=h;}
+   prev=null;for(let x=z.cx-28;x<=z.cx-4;x+=1){const h=Hgt(x,z.cz-19);if(prev!==null&&Math.abs(h-prev)>1.6)issues.push('low route height discontinuity at x='+x);prev=h;}
+  }
+  report.push({level:L.name,rails:activeRails,ok:issues.length===0,issues});
+ }
+ selectLevel(prior);return report;
 }
 
 /* ================= the skater: two fingers on a fingerboard ================= */
@@ -703,10 +772,11 @@ let best = 0; try { best = +localStorage.getItem('ku3_best') || 0; } catch (e) {
 function newRun() {
   S = { score: 0, time: gameMode === 'timed' ? RUN_TIME : 0, combo: null, popups: [], banners: [], letters: LETTERS0.map(l => ({ c: l[0], got: false })), goals: GOALS0.map(([id, text]) => ({ id, text, done: false })),
     longest: 0, bestCombo: 0, bails: 0, timeUp: false, ended: false, endT: 0, railT: 0, soapCd: 0, shows: 0, jumps: 0, focuses: 0 };
-  pl = { st: 'ground', x: START.x, z: START.z, y: Hgt(START.x, START.z), fa: START.fa, v: 0, vl: 0, vx: 0, vy: 0, vz: 0, vyT: 0,
+  const spawn=LEVELS[activeLevel].start;
+  pl = { st: 'ground', x: spawn.x, z: spawn.z, y: Hgt(spawn.x, spawn.z), fa: spawn.fa, v: 0, vl: 0, vx: 0, vy: 0, vz: 0, vyT: 0,
     crouch: 0, charge: 0, pushT: -1, carve: null, airT: 0, vert: 0, vertN: null, spin: 0, spinQ: 0, spinTot: 0,
     air: null, rail: null, rt: 0, rv: 0, grindE: null, wallRide: null, bailT: 0, bail: null, launchShape: null, up: new T3.Vector3(0, 1, 0), lastBeat: -9, kickCd: 0, flow: 0, lastKick: -9, focus: null, showFocus: null, hand: null, turn180: null };
-  buildLetters(); clock = 0; tscale = 1; focusEnd = -99;
+  buildLetters(); applyLevelVisibility(); clock = 0; tscale = 1; focusEnd = -99;
   camS.x = pl.x - 5; camS.z = pl.z; camS.a = pl.fa; camS.y = pl.y + 2;
 }
 
@@ -1209,7 +1279,7 @@ function stepAir(dt) {
   if (Math.abs(nx) > ROOM_X - 0.4) { pl.vx = -pl.vx * 0.4; nx = px; SFX.bonk(); }
   if (Math.abs(nz2) > ROOM_Z - 0.4) { pl.vz = -pl.vz * 0.4; nz2 = pz; SFX.bonk(); }
   // Soft rail magnet: forgiving catch volume and velocity alignment.
-  if(pl.vy<0)for(const r of RAILS){const t=clamp(((nx-r.a[0])*r.u[0]+(nz2-r.a[2])*r.u[2])/(r.u[0]*r.u[0]+r.u[2]*r.u[2]),0,r.len),cx=r.a[0]+r.u[0]*t,cy=r.a[1]+r.u[1]*t,cz=r.a[2]+r.u[2]*t,dist=Math.hypot(nx-cx,nz2-cz);if(dist<1.35&&py>=cy-0.9&&ny<=cy+0.45&&t>0.05&&t<r.len-0.05){const approach=pl.vx*r.u[0]+pl.vz*r.u[2],snap=Math.min(1,Math.max(0.25,(1.35-dist)/0.7));pl.vx=lerp(pl.vx,r.u[0]*approach,snap);pl.vz=lerp(pl.vz,r.u[2]*approach,snap);startGrind(r,t);return;}}
+  if(pl.vy<0)for(const r of RAILS){if(!r.active)continue;const t=clamp(((nx-r.a[0])*r.u[0]+(nz2-r.a[2])*r.u[2])/(r.u[0]*r.u[0]+r.u[2]*r.u[2]),0,r.len),cx=r.a[0]+r.u[0]*t,cy=r.a[1]+r.u[1]*t,cz=r.a[2]+r.u[2]*t,dist=Math.hypot(nx-cx,nz2-cz);if(dist<1.35&&py>=cy-0.9&&ny<=cy+0.45&&t>0.05&&t<r.len-0.05){const approach=pl.vx*r.u[0]+pl.vz*r.u[2],snap=Math.min(1,Math.max(0.25,(1.35-dist)/0.7));pl.vx=lerp(pl.vx,r.u[0]*approach,snap);pl.vz=lerp(pl.vz,r.u[2]*approach,snap);startGrind(r,t);return;}}
   // Surface-specific wall rides. Tile grips; shower glass is faster but less stable.
   if(pl.wallRide){const wr=pl.wallRide,s=wr.surface,tan=wr.axis==='x'?pl.vz:pl.vx,gr=s.grip;pl.vy=Math.max(-2.4,pl.vy-G*(0.18+0.42*(1-gr))*dt);const v=tan*Math.exp(-dt*(0.45+2.1*(1-gr)));if(wr.axis==='x'){nx=s.value+wr.normal*0.32;nz2=pz+v*dt;pl.vx=0;pl.vz=v;}else{nz2=s.value+wr.normal*0.32;nx=px+v*dt;pl.vz=0;pl.vx=v;}wr.t+=dt;if(py<s.y0-0.5||ny>s.y1+1.5||Math.abs(v)<1)pl.wallRide=null;else{pl.vy=Math.min(pl.vy,0.8);if(clock-(wr.flashAt||-1)>0.65){wr.flashAt=clock;flash('WALL RIDE · '+s.name.toUpperCase(),s.color);}}}
   else{let chosen=null,best=1.25;for(const s of WALL_RIDE_SURFACES){const c=s.axis==='x'?nx:nz2,d=Math.abs(c-s.value),along=s.axis==='x'?nz2:nx,vel=s.axis==='x'?pl.vx:pl.vz;if(d<best&&along>=s.lo&&along<=s.hi&&py>=s.y0&&ny<=s.y1&&(s.value-c)*vel>0&&Math.abs(vel)>1.6){chosen={surface:s,axis:s.axis,normal:Math.sign(c-s.value)||-Math.sign(vel),t:0};best=d;}}if(chosen){pl.wallRide=chosen;if(chosen.axis==='x'){nx=chosen.surface.value+chosen.normal*0.32;pl.vx=0;}else{nz2=chosen.surface.value+chosen.normal*0.32;pl.vz=0;}pl.vy=Math.min(pl.vy,0.8);flash('WALL RIDE · '+chosen.surface.name.toUpperCase(),chosen.surface.color);}}
@@ -1469,6 +1539,7 @@ function drawPrompts() {
 /* ================= menus ================= */
 let uiBtns = [];
 let menuPage = 'home';
+let levelPage = 0;
 function uiTap(x, y) {
   for (const b of uiBtns) if (x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) { SFX.click(); b.fn(); return; }
 }
@@ -1501,7 +1572,7 @@ function drawSettingsPanel(px, py, pw, u) {
   txt('TOUCH CONTROLS REMAIN AVAILABLE', px + pw / 2, y + (bh + gap) * 4 + 34 * u, 10 * u, '#ffffff88', 'center', 'Bangers', false);
   button('BACK', bx, py + 267 * u, bw, 36 * u, () => { menuPage = settingsReturn; }, '#65527f');
 }
-function startGame() { closeUpdatePanel(); newRun(); snapRig = true; updateCam(0, true); mode = 'play'; banner('FOUR NEW DISTRICTS', gameMode === 'timed' ? 'Laundry · Kitchen · Garage · Neon' : 'Ride the whole giant park.', '#3df5ff'); }
+function startGame() { closeUpdatePanel(); newRun(); snapRig = true; updateCam(0, true); mode = 'play'; banner(LEVELS[activeLevel].name, gameMode === 'timed' ? '2-minute line session' : 'Free roam · build your own lines', '#3df5ff'); }
 function pauseGame() { if (mode === 'play') { mode = 'pause'; input.btn = null; input.gestures.clear(); } }
 function resumeGame() { closeUpdatePanel(); mode = 'play'; }
 // the updater lives in the menus only: never during a run
@@ -1532,7 +1603,7 @@ function drawTitle() {
 
   const px = W * 0.59, pw = Math.min(300 * u, W * 0.34), ph = 44 * u, gap = 9 * u;
   const py = H * 0.23;
-  const panelH = menuPage === 'settings' ? 320 * u : menuPage === 'controls' ? 330 * u : menuPage === 'mode' ? 3 * ph + 2 * gap + 58 * u : menuPage === 'home' ? 4 * ph + 3 * gap + 58 * u : 3 * ph + 2 * gap + 56 * u;
+  const panelH = menuPage === 'settings' ? 320 * u : menuPage === 'controls' ? 330 * u : menuPage === 'mode' ? 3 * ph + 2 * gap + 58 * u : menuPage === 'home' ? 5 * ph + 4 * gap + 58 * u : menuPage === 'levels' ? 245 * u : 3 * ph + 2 * gap + 56 * u;
   rrect(px - 18 * u, py - 22 * u, pw + 36 * u, panelH, 12 * u);
   ctx.fillStyle = 'rgba(26,15,36,0.88)'; ctx.fill();
   ctx.lineWidth = 2 * u; ctx.strokeStyle = '#ffffff35'; ctx.stroke();
@@ -1540,11 +1611,18 @@ function drawTitle() {
     txt('MAIN MENU', px + pw / 2, py - 2 * u, 18 * u, '#3df5ff', 'center');
     const pulse = 1 + Math.pow(1 - beatPhase(), 4) * 0.035;
     button('PLAY', px, py + 24 * u, pw, ph * pulse, () => { menuPage = 'mode'; }, '#ff3d7f');
-    button('HOW TO PLAY', px, py + 24 * u + ph + gap, pw, ph, () => { menuPage = 'controls'; }, '#6650a4');
-    button('UPDATE STATUS', px, py + 24 * u + (ph + gap) * 2, pw, ph, () => { menuPage = 'updates'; }, '#287f91');
-    button('SETTINGS', px, py + 24 * u + (ph + gap) * 3, pw, ph, () => openSettings('home'), '#287f91');
-    txt(best ? 'PERSONAL BEST  ' + fmt(best) : 'NO HIGH SCORE YET', px + pw / 2, py + 24 * u + (ph + gap) * 4 + 12 * u, 13 * u, '#ffd23f', 'center');
+    button('LEVEL SELECT', px, py + 24 * u + ph + gap, pw, ph, () => { menuPage='levels'; levelPage=0; }, '#7a5cff');
+    button('HOW TO PLAY', px, py + 24 * u + (ph + gap) * 2, pw, ph, () => { menuPage = 'controls'; }, '#6650a4');
+    button('UPDATE STATUS', px, py + 24 * u + (ph + gap) * 3, pw, ph, () => { menuPage = 'updates'; }, '#287f91');
+    button('SETTINGS', px, py + 24 * u + (ph + gap) * 4, pw, ph, () => openSettings('home'), '#287f91');
+    txt('PERSONAL BEST ' + fmt(best) + ' · ' + LEVELS[activeLevel].name.toUpperCase(), px + pw / 2, py + 24 * u + (ph + gap) * 5 + 12 * u, 12 * u, '#ffd23f', 'center');
     txt('BUILD ' + ((window.KnuckleUpUpdate && window.KnuckleUpUpdate.version) || '?').toUpperCase() + '  ·  EARLY ACCESS', W - 18 * u, H - 15 * u, 10 * u, '#ffffff88', 'right', 'Bangers', false);
+  } else if (menuPage === 'levels') {
+    txt('CHOOSE YOUR SPOT', px + pw / 2, py - 2 * u, 21 * u, '#3df5ff', 'center');
+    const bw=(pw-8*u)/2,bh=31*u,top=py+22*u;
+    for(let j=0;j<8;j++){const i=levelPage*8+j;if(i>=LEVELS.length)break;const x=px+(j%2)*(bw+8*u),y=top+Math.floor(j/2)*(bh+6*u);button((i===activeLevel?'★ ':'')+LEVELS[i].name,x,y,bw,bh,()=>{selectLevel(i);menuPage='mode';},i===activeLevel?'#ff3d7f':'#6650a4');}
+    button(levelPage===0?'NEXT ▶':'◀ PREVIOUS',px,top+4*(bh+6*u)+2*u,pw,bh,()=>{levelPage=levelPage===0?1:0;},'#287f91');
+    button('BACK',px,top+4*(bh+6*u)+bh+10*u,pw,bh,()=>{menuPage='home';},'#65527f');
   } else if (menuPage === 'mode') {
     txt('CHOOSE YOUR SESSION', px + pw / 2, py - 2 * u, 21 * u, '#3df5ff', 'center');
     button('TIMED · 2 MINUTES', px, py + 24 * u, pw, ph, () => { gameMode='timed'; startGame(); }, '#ff3d7f');
@@ -1656,6 +1734,6 @@ function render(dt) {
 function frame(ts) { const now = ts / 1000, dt = Math.min(0.05, now - (last || now)); last = now; tick(dt); render(dt); requestAnimationFrame(frame); }
 
 newRun(); snapRig = true;
-window.KU = { celebrate, updateHand, HAND, EXTRA, fingerF, fingerB, poseDigit, beatOff, gyro, settings, setGyroEnabled, calibrateGyro, onDeviceOrientation, onDeviceMotion, get clock() { return clock; }, get tscale() { return tscale; }, get S() { return S; }, get pl() { return pl; }, get mode() { return mode; }, set mode(m) { mode = m; }, input, tick, render, startGame, airTap, airSwipe, doKick, jump, groundSwipe, pDown, pMove, pUp, Hgt, TREE, camera, renderer, updateCam, syncRig, btnRelease, step, scene, applyPose, ANIM, get lastPose() { return lastPose; } };
+window.KU = { levels: LEVELS, get activeLevel(){return activeLevel;}, selectLevel, applyLevelVisibility, runLevelPlayabilityCheck, celebrate, updateHand, HAND, EXTRA, fingerF, fingerB, poseDigit, beatOff, gyro, settings, setGyroEnabled, calibrateGyro, onDeviceOrientation, onDeviceMotion, get clock() { return clock; }, get tscale() { return tscale; }, get S() { return S; }, get pl() { return pl; }, get mode() { return mode; }, set mode(m) { mode = m; }, input, tick, render, startGame, airTap, airSwipe, doKick, jump, groundSwipe, pDown, pMove, pUp, Hgt, TREE, camera, renderer, updateCam, syncRig, btnRelease, step, scene, applyPose, ANIM, get lastPose() { return lastPose; } };
 if (!window.KU_TEST) { const go = () => requestAnimationFrame(frame); if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('30px Bangers'), document.fonts.load('30px Marker')]).then(() => { buildLetters(); go(); }, go); else go(); }
 })();
