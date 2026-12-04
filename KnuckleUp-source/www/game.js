@@ -38,7 +38,7 @@ const popV = c => POP_MIN + (POP_MAX - POP_MIN) * clamp(c, 0, 1);
 const FOCUS_CD = 4, FOCUS_WIN = 0.06, FOCUS_REAL = 3.4;              // focus: release-on-beat slow-mo (cooldown s, half-window s, target real-time air s)
 const RUN_TIME = 120, COMBO_GRACE = 1.2;
 let gameMode = 'timed';
-const ROOM_X = 170, ROOM_Z = 120;
+const ROOM_X = 430, ROOM_Z = 300;
 
 /* ================= level heightfield ================= */
 // every shape returns a height or -Infinity; the world height is the max (floor = 0)
@@ -100,6 +100,18 @@ const PLAZA_RUN = box(-105, -78, 75, 96, 2.4, {name:'Neon Plaza'});
 const PLAZA_UP = rampX(-125, -115, 75, 96, 1, d => 6.8*d/10, {name:'Neon Quarter'});
 const PLAZA_TOP = box(-151, -125, 75, 96, 6.8, {name:'Neon Roof'});
 
+/* ================= BIG WORLD: eleven more districts =================
+   Wide low entry + elevated transfer. All surfaces are separated in X/Z
+   because the collision model is a single max-height field. */
+const BIG_ZONES = [["Sewer Surf",-330,190,4704161,"sewer"],["Roof Rat Run",-200,190,16753755,"attic"],["Office After Hours",-70,190,9149695,"office"],["Toybox Assembly",60,190,16736158,"factory"],["Mall Madness",190,190,16765774,"mall"],["Aquarium Drift",320,190,4577264,"aquarium"],["The Stacks",-330,-190,12029183,"library"],["Arcade Afterburn",-200,-190,16731617,"arcade"],["Greenhouse Glide",-70,-190,8182648,"greenhouse"],["Construction Chaos",60,-190,16747333,"construction"],["Orbit Room",190,-190,8166911,"space"]].map(([name,cx,cz,color,kind])=>({name,cx,cz,color,kind}));
+for(const z of BIG_ZONES){
+  z.entry=rampX(z.cx-36,z.cx-16,z.cz-16,z.cz+16,1,d=>2.6*d/20,{name:z.name+' Entry'});
+  z.base=box(z.cx-16,z.cx+10,z.cz-16,z.cz+16,2.6,{name:z.name+' Main Line'});
+  z.upperRamp=rampX(z.cx+10,z.cx+22,z.cz-16,z.cz+16,1,d=>2.6+3.8*d/12,{name:z.name+' Transfer'});
+  z.upper=box(z.cx+22,z.cx+38,z.cz-16,z.cz+16,6.4,{name:z.name+' High Route'});
+}
+
+
 const TOILET = box(30, 40, 33, 44, 4.5, { name: 'Toilet' });
 const CISTERN = box(31, 39, 40, 44, 9, { name: 'Cistern' });
 const SOAP = box(-31, -29, -1, 1, 0.22, { name: 'Soap', soap: 1 });
@@ -118,6 +130,9 @@ const RAILS = [
   { name: 'Shelf Rail', a: [-146, 8.1, -65], b: [-130, 8.1, -65] },
   { name: 'Neon Rail', a: [-102, 3.0, 85], b: [-82, 3.0, 85] },
   { name: 'Roof Rail', a: [-147, 7.7, 85], b: [-128, 7.7, 85] },
+
+  ...BIG_ZONES.map(z=>({name:z.name+' Signature Rail',a:[z.cx+24,7.2,z.cz+9],b:[z.cx+36,7.2,z.cz+9]})),
+
 ];
 for (const r of RAILS) { r.d = [r.b[0] - r.a[0], r.b[1] - r.a[1], r.b[2] - r.a[2]]; r.len = Math.hypot(...r.d); r.u = r.d.map(v => v / r.len); }
 const LETTERS0 = [['H', 6, 4.6, 35], ['A', 39.5, 6.3, -10], ['N', 20, 4.6, 0], ['D', -39.5, 6.3, -20], ['Y', -15, 4.8, -20]];
@@ -256,7 +271,7 @@ for (const [x, z, ry, len] of [[0, -ROOM_Z, 0, ROOM_X * 2], [0, ROOM_Z, Math.PI,
   const w = mesh(new T3.PlaneGeometry(len, 60), wallMat); w.position.set(x, 30, z); w.rotation.y = ry;
   const sk = mesh(new T3.BoxGeometry(len, 1.2, 0.6), toon(0xe8f7f2)); sk.position.set(x, 0.6, z); sk.rotation.y = ry;
 }
-const ceil = mesh(new T3.PlaneGeometry(ROOM_X * 2, ROOM_Z * 2), new T3.MeshBasicMaterial({ color: 0xf3efe6 })); ceil.rotation.x = Math.PI / 2; ceil.position.y = 60;
+const ceil = mesh(new T3.PlaneGeometry(ROOM_X * 2, ROOM_Z * 2), new T3.MeshBasicMaterial({ color: 0xf3efe6 })); ceil.rotation.x = Math.PI / 2; ceil.position.y = 90;
 // window light on the back wall
 { const wf = mesh(new T3.BoxGeometry(10.8, 8.8, 0.6), toon(0xbfe8ff), 0.12); wf.position.set(-10, 22, ROOM_Z - 0.2);
   const sky = canvasTex(64, 64, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#ffcf7a'); gr.addColorStop(1, '#ff7aa8'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#1a0f24'; g.fillRect(30, 0, 4, h); g.fillRect(0, 30, w, 4); });
@@ -302,6 +317,74 @@ rampMesh(SHOWER_UP,toon(0x3df5ff),0.1,20);boxMesh(SHOWER_LIP,toon(0x8fb9b4),0.14
 rampMesh(SHOWER_STEP,toon(0xb8a6ff),0.1,14);boxMesh(SHOWER_DECK,toon(0x8fb9b4),0.14);
 
 /* Laundry Mountain: washer landmark, towel-stack rhythm, and elevated ironing board. */
+
+/* The Big Weird Eleven: each area gets its own palette, silhouette, props and rail.
+   Landmarks are deliberately outside the easiest line so the route stays readable. */
+for(const z of BIG_ZONES){
+  const mat=toon(z.color);
+  rampMesh(z.entry,mat,0.1,20);boxMesh(z.base,mat,0.12);
+  rampMesh(z.upperRamp,mat,0.1,16);boxMesh(z.upper,mat,0.12);
+  const prop=(geo,color,x,y,zz,rx=0,ry=0,rz=0)=>{const m=mesh(geo,toon(color),0.08);m.position.set(x,y,zz);m.rotation.set(rx,ry,rz);return m;};
+  const x=z.cx-4, zz=z.cz-3;
+  if(z.kind==='sewer'){
+    prop(new T3.TorusGeometry(7,1.2,10,24),0x4b756e,z.cx-26,5,z.cz-2,0,Math.PI/2);
+    prop(new T3.BoxGeometry(12,0.5,8),0x263d43,z.cx-22,0.5,z.cz+9);
+    for(let i=0;i<5;i++)prop(new T3.CylinderGeometry(0.22,0.22,5,8),0x9ab9ae,z.cx-27+i*2.5,3,z.cz+9);
+    prop(new T3.CylinderGeometry(2,2,15,12),0x3b6d68,z.cx-4,3,z.cz-12,Math.PI/2);
+  }else if(z.kind==='attic'){
+    for(let i=0;i<5;i++)prop(new T3.BoxGeometry(1.2,17,38),0x704b35,z.cx-28+i*14,14,z.cz-2,0,0,0.28);
+    prop(new T3.BoxGeometry(17,5,12),0x9b6d4b,z.cx-24,3,z.cz+10);
+    prop(new T3.BoxGeometry(9,4,8),0xd8b68a,z.cx-20,7,z.cz+10);
+    prop(new T3.CylinderGeometry(1.1,1.1,18,12),0x6c5140,z.cx+1,9,z.cz-10,0,0,Math.PI/2);
+  }else if(z.kind==='office'){
+    prop(new T3.BoxGeometry(18,1.2,10),0x4a536c,z.cx-25,5,z.cz-4);
+    for(const dx of [-7,7])prop(new T3.BoxGeometry(1,7,1),0x707d9b,z.cx-25+dx,2,z.cz-4);
+    prop(new T3.BoxGeometry(7,5,0.5),0x2c344e,z.cx-24,8,z.cz-7);
+    prop(new T3.CylinderGeometry(2,2,1,16),0x39415c,z.cx-6,1,z.cz+7);
+    prop(new T3.CylinderGeometry(0.45,0.45,5,10),0x39415c,z.cx-6,3.5,z.cz+7);
+    prop(new T3.BoxGeometry(9,1,9),0x56617b,z.cx-6,6,z.cz+7);
+  }else if(z.kind==='factory'){
+    prop(new T3.TorusGeometry(6,1.2,10,20),0xffd34e,z.cx-27,6,z.cz-4,Math.PI/2);
+    prop(new T3.TorusGeometry(3,0.8,8,16),0xfff0a0,z.cx-27,6,z.cz-4,Math.PI/2);
+    for(let i=0;i<4;i++)prop(new T3.BoxGeometry(5,5,5),[0x3f6cff,0xff4de1,0x54e6b2,0xffd34e][i],z.cx-17+i*7,2.5,z.cz+9);
+    prop(new T3.BoxGeometry(18,2,3),0x493d61,z.cx-6,9,z.cz-10);
+  }else if(z.kind==='mall'){
+    for(let i=0;i<4;i++)prop(new T3.BoxGeometry(7,12,7),[0xff7b8e,0x53cde5,0x9c83ff,0xffd34e][i],z.cx-28+i*12,6,z.cz-10);
+    prop(new T3.BoxGeometry(22,2,12),0xf8e8bc,z.cx-5,3,z.cz+10);
+    prop(new T3.BoxGeometry(8,5,4),0x7c8c9c,z.cx-2,5.5,z.cz+10);
+    prop(new T3.CylinderGeometry(0.4,0.4,12,10),0x8795a4,z.cx+4,6,z.cz+10,0,0,Math.PI/2);
+  }else if(z.kind==='aquarium'){
+    prop(new T3.BoxGeometry(18,14,2),0x2a8db5,z.cx-25,9,z.cz-10);
+    for(let i=0;i<4;i++){prop(new T3.SphereGeometry(1.6,12,8),[0xffc857,0xff6b9a,0x8dffde,0xffc857][i],z.cx-30+i*6,8+(i%2)*4,z.cz-7,0,0,0.4);
+      prop(new T3.OctahedronGeometry(0.7),0xb5f5ff,z.cx-28+i*5,13+(i%2)*3,z.cz-5);}
+    prop(new T3.TorusGeometry(5,0.7,8,18),0x45d7f0,z.cx-4,6,z.cz-12,Math.PI/2);
+  }else if(z.kind==='library'){
+    for(let i=0;i<3;i++){prop(new T3.BoxGeometry(5,16,8),0x654a83,z.cx-28+i*10,8,z.cz-8);
+      for(let j=0;j<5;j++)prop(new T3.BoxGeometry(4,1.4,7),[0xffb85c,0x77d5e8,0xe7a6ff][(i+j)%3],z.cx-28+i*10,2+j*2.7,z.cz-8);}
+    prop(new T3.BoxGeometry(20,1,8),0x9c7a57,z.cx-5,5,z.cz+10);
+  }else if(z.kind==='arcade'){
+    for(let i=0;i<4;i++){prop(new T3.BoxGeometry(6,13,5),0x29233f,z.cx-28+i*11,6.5,z.cz-8);
+      prop(new T3.BoxGeometry(4.8,5,0.4),[0xff4de1,0x45d7f0,0xffd34e,0x7cdb78][i],z.cx-28+i*11,9,z.cz-5.2);}
+    prop(new T3.TorusGeometry(4,0.7,8,20),0xff4de1,z.cx-4,7,z.cz+9,Math.PI/2);
+  }else if(z.kind==='greenhouse'){
+    prop(new T3.BoxGeometry(24,0.4,15),0x78a8a0,z.cx-9,1,z.cz+5);
+    for(let i=0;i<5;i++){prop(new T3.CylinderGeometry(0.35,0.6,8,8),0x4c9b57,z.cx-27+i*9,4,z.cz-8);
+      prop(new T3.SphereGeometry(3.2,12,8),[0x7cdb78,0x4dbb6c,0x9eea87][i%3],z.cx-27+i*9,8,z.cz-8,0,0,0.5);}
+    prop(new T3.TorusGeometry(5,0.45,8,18),0x9ce7c4,z.cx-3,6,z.cz-11,Math.PI/2);
+  }else if(z.kind==='construction'){
+    prop(new T3.BoxGeometry(26,1.2,12),0x6b7481,z.cx-8,4,z.cz-6);
+    prop(new T3.CylinderGeometry(0.5,0.5,22,10),0xff8b45,z.cx-25,11,z.cz-8);
+    prop(new T3.BoxGeometry(27,1.4,1.4),0xffc857,z.cx-13,22,z.cz-8);
+    prop(new T3.CylinderGeometry(0.3,0.3,13,8),0xe5e8ed,z.cx-2,15,z.cz-8);
+    prop(new T3.BoxGeometry(6,6,6),0x8a98a8,z.cx-2,7,z.cz-8);
+  }else if(z.kind==='space'){
+    prop(new T3.SphereGeometry(7,20,16),0x344a86,z.cx-25,12,z.cz-9);
+    prop(new T3.TorusGeometry(10,0.8,10,24),0x7c9dff,z.cx-25,12,z.cz-9,0.4,0,0.3);
+    for(let i=0;i<5;i++)prop(new T3.OctahedronGeometry(1.2),0xc7d5ff,z.cx-9+i*5,11+(i%2)*4,z.cz-7);
+    prop(new T3.BoxGeometry(15,1.5,9),0x525d8e,z.cx-4,4,z.cz+9);
+  }
+}
+
 rampMesh(LAUNDRY_RISE,toon(0xff8c42),0.1,24);boxMesh(LAUNDRY_RUN,toon(0xff8c42),0.12);
 rampMesh(LAUNDRY_LOFT_UP,toon(0x7a5cff),0.1,18);boxMesh(LAUNDRY_LOFT,toon(0xb8a6ff),0.12);
 {const w=mesh(new T3.CylinderGeometry(4.8,4.8,5.5,20),toon(0xbfe8ff),0.1);w.rotation.z=Math.PI/2;w.position.set(86,2.8,28);
