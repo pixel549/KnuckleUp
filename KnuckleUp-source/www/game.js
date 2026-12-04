@@ -484,6 +484,8 @@ for(let i=0;i<LEVELS.length;i++){
  const b=LEVELS[i].bounds,w=b[1]-b[0],d=b[3]-b[2];
  const m=new T3.Mesh(new T3.PlaneGeometry(w,d),new T3.MeshToonMaterial({color:LEVELS[i].color}));
  m.rotation.x=-Math.PI/2;m.position.set((b[0]+b[1])/2,-0.08,(b[2]+b[3])/2);m.userData.kuLevelFloor=i;scene.add(m);levelFloorMeshes.push(m);
+ const edgeMat=new T3.MeshBasicMaterial({color:0x1a0f24});
+ for(const [x,z,w,d] of [[(b[0]+b[1])/2,b[2],w,0.45],[(b[0]+b[1])/2,b[3],w,0.45],[b[0],(b[2]+b[3])/2,0.45,d],[b[1],(b[2]+b[3])/2,0.45,d]]){const e=new T3.Mesh(new T3.BoxGeometry(w,0.28,d),edgeMat);e.position.set(x,0.08,z);e.userData.kuLevelFloor=i;scene.add(e);levelFloorMeshes.push(e);}
 }
 function applyLevelVisibility(){
  const env=activeLevel===0;
@@ -1252,7 +1254,8 @@ function stepGround(dt) {
   // Ignore footprint samples on the same continuous ramp/curve as the board centre.
   // Otherwise the rising edge of a half-pipe is misclassified as a fixture wall.
   const edgeObstacle=edgeSamples.some(([ex,ez])=>{const [eh,es]=hInfo(ex,ez);return !!es&&es!==sh0&&eh-(pl.y+s*hs)>0.42;});
-  if (h1 - (pl.y + s * hs) > 0.32 || edgeObstacle || Math.abs(nx) > ROOM_X - 0.55 || Math.abs(nz2) > ROOM_Z - 0.55) {
+  const lb=levelBounds();
+  if (h1 - (pl.y + s * hs) > 0.32 || edgeObstacle || nx < lb[0]+0.55 || nx > lb[1]-0.55 || nz2 < lb[2]+0.55 || nz2 > lb[3]-0.55) {
     if (Math.abs(pl.v) > 2) { SFX.bonk(); flash('BONK', '#fff'); shake = 0.15; }
     pl.v = -pl.v * 0.3; pl.vl = 0; return;
   }
@@ -1276,8 +1279,9 @@ function stepAir(dt) {
   pl.vy -= G * dt;
   const px = pl.x, pz = pl.z, py = pl.y;
   let nx = pl.x + pl.vx * dt, nz2 = pl.z + pl.vz * dt; const ny = pl.y + pl.vy * dt;
-  if (Math.abs(nx) > ROOM_X - 0.4) { pl.vx = -pl.vx * 0.4; nx = px; SFX.bonk(); }
-  if (Math.abs(nz2) > ROOM_Z - 0.4) { pl.vz = -pl.vz * 0.4; nz2 = pz; SFX.bonk(); }
+  const lb=levelBounds();
+  if (nx < lb[0]+0.4 || nx > lb[1]-0.4) { pl.vx = -pl.vx * 0.4; nx = px; SFX.bonk(); }
+  if (nz2 < lb[2]+0.4 || nz2 > lb[3]-0.4) { pl.vz = -pl.vz * 0.4; nz2 = pz; SFX.bonk(); }
   // Soft rail magnet: forgiving catch volume and velocity alignment.
   if(pl.vy<0)for(const r of RAILS){if(!r.active)continue;const t=clamp(((nx-r.a[0])*r.u[0]+(nz2-r.a[2])*r.u[2])/(r.u[0]*r.u[0]+r.u[2]*r.u[2]),0,r.len),cx=r.a[0]+r.u[0]*t,cy=r.a[1]+r.u[1]*t,cz=r.a[2]+r.u[2]*t,dist=Math.hypot(nx-cx,nz2-cz);if(dist<1.35&&py>=cy-0.9&&ny<=cy+0.45&&t>0.05&&t<r.len-0.05){const approach=pl.vx*r.u[0]+pl.vz*r.u[2],snap=Math.min(1,Math.max(0.25,(1.35-dist)/0.7));pl.vx=lerp(pl.vx,r.u[0]*approach,snap);pl.vz=lerp(pl.vz,r.u[2]*approach,snap);startGrind(r,t);return;}}
   // Surface-specific wall rides. Tile grips; shower glass is faster but less stable.
