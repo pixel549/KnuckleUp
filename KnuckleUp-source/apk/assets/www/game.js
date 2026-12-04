@@ -91,18 +91,27 @@ const LAUNDRY_RISE = rampX(60, 78, 25, 43, 1, d => 3.2*d/18, {name:'Laundry Conn
 const LAUNDRY_RUN = box(78, 100, 25, 43, 3.2, {name:'Laundry Deck'});
 const LAUNDRY_LOFT_UP = rampX(92, 102, 46, 56, 1, d => 7*d/10, {name:'Ironing Board'});
 const LAUNDRY_LOFT = box(102, 120, 46, 56, 7, {name:'Laundry Loft'});
+const LAUNDRY_RETURN = rampX(120, 132, 46, 56, -1, d => 7*d/12, {name:'Laundry Return'});
 const KITCHEN_RISE = rampX(60, 82, -42, -24, 1, d => 3.5*d/22, {name:'Kitchen Connector'});
 const KITCHEN_RUN = box(82, 104, -42, -24, 3.5, {name:'Kitchen Run'});
 const KITCHEN_UP = rampX(105, 115, -70, -58, 1, d => 6.5*d/10, {name:'Counter Rise'});
 const KITCHEN_TOP = box(115, 136, -70, -58, 6.5, {name:'Kitchen Counter'});
+const KITCHEN_TRANSFER = rampX(104,116,-42,-24,1,d=>3.5+3*d/12,{name:'Kitchen Transfer'});
+const KITCHEN_HIGH = box(116,136,-42,-24,6.5,{name:'Kitchen High Line'});
+const KITCHEN_RETURN = rampX(136,148,-42,-24,-1,d=>6.5*d/12,{name:'Kitchen Return'});
 const GARAGE_RISE = rampX(-82, -60, -42, -24, -1, d => 3.6*d/22, {name:'Garage Connector'});
 const GARAGE_RUN = box(-104, -82, -42, -24, 3.6, {name:'Workbench'});
 const GARAGE_UP = rampX(-126, -116, -72, -58, 1, d => 7.2*d/10, {name:'Bonnet Launch'});
 const GARAGE_TOP = box(-150, -126, -72, -58, 7.2, {name:'Garage Shelf'});
+const GARAGE_TRANSFER = rampX(-116,-104,-42,-24,-1,d=>3.6+3.6*d/12,{name:'Garage Transfer'});
+const GARAGE_HIGH = box(-150,-116,-42,-24,7.2,{name:'Garage High Line'});
+const GARAGE_RETURN = rampX(-162,-150,-42,-24,1,d=>7.2*d/12,{name:'Garage Return'});
 const PLAZA_RISE = rampX(-60, -78, 55, 75, -1, d => 2.4*d/18, {name:'Neon Entry'});
 const PLAZA_RUN = box(-105, -78, 75, 96, 2.4, {name:'Neon Plaza'});
-const PLAZA_UP = rampX(-125, -115, 75, 96, 1, d => 6.8*d/10, {name:'Neon Quarter'});
+const PLAZA_BRIDGE = box(-115,-105,75,96,2.4,{name:'Neon Bridge'});
+const PLAZA_UP = rampX(-125, -115, 75, 96, -1, d => 2.4+4.4*d/10, {name:'Neon Quarter'});
 const PLAZA_TOP = box(-151, -125, 75, 96, 6.8, {name:'Neon Roof'});
+const PLAZA_RETURN = rampX(-163,-151,75,96,1,d=>6.8*d/12,{name:'Neon Return'});
 
 /* ================= BIG WORLD: eleven more districts =================
    Wide low entry + elevated transfer. All surfaces are separated in X/Z
@@ -125,9 +134,9 @@ for(const z of BIG_ZONES){
 const LEVELS = [
  {name:'Bathroom',bounds:[-62,62,-46,46],start:{x:-51,z:35,fa:Math.PI/2},color:0xefe6d8},
  {name:'Laundry Mountain',bounds:[56,140,18,64],start:{x:59,z:35,fa:Math.PI/2},color:0xff8c42},
- {name:'Kitchen Catastrophe',bounds:[56,140,-78,-18],start:{x:59,z:-33,fa:Math.PI/2},color:0x7a5cff},
- {name:'Garage Rampage',bounds:[-158,-54,-80,-18],start:{x:-59,z:-33,fa:-Math.PI/2},color:0x6b7481},
- {name:'Neon Rooftop',bounds:[-158,-54,48,105],start:{x:-59,z:65,fa:-Math.PI/2},color:0xff3d7f},
+ {name:'Kitchen Catastrophe',bounds:[56,152,-78,-18],start:{x:59,z:-33,fa:Math.PI/2},color:0x7a5cff},
+ {name:'Garage Rampage',bounds:[-165,-54,-80,-18],start:{x:-59,z:-33,fa:-Math.PI/2},color:0x6b7481},
+ {name:'Neon Rooftop',bounds:[-170,-54,48,105],start:{x:-59,z:65,fa:-Math.PI/2},color:0xff3d7f},
  ...BIG_ZONES.map(z=>({name:z.name,bounds:[z.cx-43,z.cx+53,z.cz-32,z.cz+32],start:{x:z.cx-39,z:z.cz,fa:Math.PI/2},color:z.color,zone:z}))
 ];
 const TOILET = box(30, 40, 33, 44, 4.5, { name: 'Toilet' });
@@ -148,6 +157,10 @@ const RAILS = [
   { name: 'Shelf Rail', a: [-146, 8.1, -65], b: [-130, 8.1, -65] },
   { name: 'Neon Rail', a: [-102, 3.0, 85], b: [-82, 3.0, 85] },
   { name: 'Roof Rail', a: [-147, 7.7, 85], b: [-128, 7.7, 85] },
+  { name: 'Laundry Return Rail', a: [122, 6.7, 51], b: [130, 1.7, 51] },
+  { name: 'Kitchen Return Rail', a: [138, 6.2, -33], b: [146, 1.6, -33] },
+  { name: 'Garage Return Rail', a: [-160, 1.2, -33], b: [-152, 6.5, -33] },
+  { name: 'Neon Return Rail', a: [-162, 1.2, 85], b: [-154, 6.3, 85] },
 
   ...BIG_ZONES.flatMap(z=>[
     {name:z.name+' Signature Rail',a:[z.cx+24,7.2,z.cz+9],b:[z.cx+36,7.2,z.cz+9]},
@@ -413,7 +426,7 @@ for(const z of BIG_ZONES){
 }
 
 rampMesh(LAUNDRY_RISE,toon(0xff8c42),0.1,24);boxMesh(LAUNDRY_RUN,toon(0xff8c42),0.12);
-rampMesh(LAUNDRY_LOFT_UP,toon(0x7a5cff),0.1,18);boxMesh(LAUNDRY_LOFT,toon(0xb8a6ff),0.12);
+rampMesh(LAUNDRY_LOFT_UP,toon(0x7a5cff),0.1,18);boxMesh(LAUNDRY_LOFT,toon(0xb8a6ff),0.12);rampMesh(LAUNDRY_RETURN,toon(0xb8a6ff),0.1,18);
 {const w=mesh(new T3.CylinderGeometry(4.8,4.8,5.5,20),toon(0xbfe8ff),0.1);w.rotation.z=Math.PI/2;w.position.set(86,2.8,28);
 const ring=mesh(new T3.TorusGeometry(2.8,0.38,10,20),toon(0x3df5ff),0.07);ring.rotation.y=Math.PI/2;ring.position.set(89,2.8,28);
 for(let i=0;i<3;i++){const t=mesh(new T3.BoxGeometry(6,1,5),toon([0xff3d7f,0x3df5ff,0xffd23f][i]),0.05);t.position.set(80+i*5,4+i*0.9,39);}
@@ -421,6 +434,7 @@ const board=mesh(new T3.BoxGeometry(16,0.55,5),toon(0xff3d7f),0.08);board.positi
 /* Kitchen Catastrophe: cabinet run, drawer ledge, pan target and fridge tower. */
 rampMesh(KITCHEN_RISE,toon(0xff8c42),0.1,24);boxMesh(KITCHEN_RUN,toon(0x8fb9b4),0.12);
 rampMesh(KITCHEN_UP,toon(0xff3d7f),0.1,18);boxMesh(KITCHEN_TOP,toon(0xffd23f),0.12);
+rampMesh(KITCHEN_TRANSFER,toon(0xff8c42),0.1,18);boxMesh(KITCHEN_HIGH,toon(0xffd23f),0.12);rampMesh(KITCHEN_RETURN,toon(0xffd23f),0.1,18);
 {const cab=mesh(new T3.BoxGeometry(20,7,13),toon(0x7a5cff),0.1);cab.position.set(93,3.5,-33);
 const drawer=mesh(new T3.BoxGeometry(17,1.8,0.5),toon(0xb8a6ff),0.05);drawer.position.set(93,4,-26.3);
 const pan=mesh(new T3.CylinderGeometry(5,5,0.6,20),toon(0x343747),0.08);pan.position.set(126,7,-64);
@@ -429,6 +443,7 @@ const fridge=mesh(new T3.BoxGeometry(8,17,9),toon(0x3df5ff),0.1);fridge.position
 /* Garage Rampage: bench, tool chest, car-sized kicker and high shelf. */
 rampMesh(GARAGE_RISE,toon(0xff8c42),0.1,24);boxMesh(GARAGE_RUN,toon(0xb98762),0.12);
 rampMesh(GARAGE_UP,toon(0xff3d7f),0.1,18);boxMesh(GARAGE_TOP,toon(0x7a5cff),0.12);
+rampMesh(GARAGE_TRANSFER,toon(0xff8c42),0.1,18);boxMesh(GARAGE_HIGH,toon(0x7a5cff),0.12);rampMesh(GARAGE_RETURN,toon(0x7a5cff),0.1,18);
 {const bench=mesh(new T3.BoxGeometry(22,5,12),toon(0xb98762),0.1);bench.position.set(-93,2.5,-33);
 const chest=mesh(new T3.BoxGeometry(10,5,8),toon(0xff3d7f),0.1);chest.position.set(-112,2.5,-38);
 for(let i=0;i<3;i++){const d=mesh(new T3.BoxGeometry(8,0.8,0.3),toon(0xffd23f),0.03);d.position.set(-112,1.2+i*1.5,-33.8);}
@@ -436,7 +451,7 @@ const car=mesh(new T3.BoxGeometry(22,3,10),toon(0x3df5ff),0.1);car.position.set(
 const hood=mesh(new T3.BoxGeometry(13,0.7,9),toon(0xff8c42),0.08);hood.position.set(-137,4,-62);}
 /* Neon Rooftop: broad plaza, quarter-pipe landmark, roof deck and rail. */
 rampMesh(PLAZA_RISE,toon(0x3df5ff),0.1,20);boxMesh(PLAZA_RUN,toon(0x7a5cff),0.1);
-rampMesh(PLAZA_UP,toon(0xff3d7f),0.1,18);boxMesh(PLAZA_TOP,toon(0xffd23f),0.1);
+boxMesh(PLAZA_BRIDGE,toon(0x7a5cff),0.1);rampMesh(PLAZA_UP,toon(0xff3d7f),0.1,18);boxMesh(PLAZA_TOP,toon(0xffd23f),0.1);rampMesh(PLAZA_RETURN,toon(0xffd23f),0.1,18);
 {const q=mesh(new T3.CylinderGeometry(9,9,24,20,1,true,0,Math.PI),toon(0x3df5ff),0.1);q.rotation.z=Math.PI/2;q.position.set(-116,6,86);
 const sign=mesh(new T3.BoxGeometry(12,4.5,0.8),toon(0xff3d7f),0.08);sign.position.set(-137,12,97);
 const star=mesh(new T3.OctahedronGeometry(2.2),toon(0xffd23f),0.06);star.position.set(-139,16,97);}
@@ -475,9 +490,9 @@ function buildLetters() {
 function levelIndexAt(x,z) {
   for(let i=5;i<LEVELS.length;i++){const b=LEVELS[i].bounds;if(x>=b[0]-2&&x<=b[1]+2&&z>=b[2]-2&&z<=b[3]+2)return i;}
   if(x>=55&&x<=145&&z>=15&&z<=70)return 1;
-  if(x>=55&&x<=145&&z>=-85&&z<=-15)return 2;
-  if(x>=-165&&x<=-55&&z>=-85&&z<=-15)return 3;
-  if(x>=-165&&x<=-55&&z>=45&&z<=115)return 4;
+  if(x>=55&&x<=155&&z>=-85&&z<=-15)return 2;
+  if(x>=-172&&x<=-55&&z>=-85&&z<=-15)return 3;
+  if(x>=-177&&x<=-55&&z>=45&&z<=115)return 4;
   if(x>=-66&&x<=66&&z>=-50&&z<=50)return 0;
   return -1;
 }
@@ -507,10 +522,15 @@ function runLevelPlayabilityCheck(){
   if(spawn.x<b[0]||spawn.x>b[1]||spawn.z<b[2]||spawn.z>b[3])issues.push('spawn outside bounds');
   if(!Number.isFinite(Hgt(spawn.x,spawn.z)))issues.push('spawn height invalid');
   const activeRails=RAILS.filter(r=>r.active).length;if(activeRails<2)issues.push('fewer than 2 active rails');
+  const sample=(name,start,end,step,z)=>{let prev=null;for(let x=start;step>0?x<=end:x>=end;x+=step){const h=Hgt(x,z);if(prev!==null&&Math.abs(h-prev)>1.6)issues.push(name+' route height discontinuity at x='+x);prev=h;}};
+  if(i===1){sample('entry',59,104,1,35);sample('upper',92,132,1,51);}
+  if(i===2)sample('main',59,148,1,-33);
+  if(i===3)sample('main',-59,-162,-1,-33);
+  if(i===4)sample('main',-59,-163,-1,85);
   if(L.zone){const z=L.zone;let prev=null,max=0;for(let x=z.cx-39;x<=z.cx+50;x+=1){const h=Hgt(x,z.cz);max=Math.max(max,h);if(prev!==null&&Math.abs(h-prev)>1.6)issues.push('main route height discontinuity at x='+x);prev=h;}
    if(max<6.2)issues.push('main route never reaches upper deck');
-   prev=null;for(let x=z.cx-8;x<=z.cx+36;x+=1){const h=Hgt(x,z.cz+22);if(prev!==null&&Math.abs(h-prev)>1.6)issues.push('side route height discontinuity at x='+x);prev=h;}
-   prev=null;for(let x=z.cx-28;x<=z.cx-4;x+=1){const h=Hgt(x,z.cz-19);if(prev!==null&&Math.abs(h-prev)>1.6)issues.push('low route height discontinuity at x='+x);prev=h;}
+   sample('side',z.cx-8,z.cx+36,1,z.cz+22);
+   sample('low',z.cx-28,z.cx-4,1,z.cz-19);
   }
   report.push({level:L.name,rails:activeRails,ok:issues.length===0,issues});
  }
