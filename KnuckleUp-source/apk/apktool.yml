@@ -21,5 +21,5 @@ usesFramework:
   tag: null
 version: 2.10.0
 versionInfo:
-  versionCode: 19
-  versionName: 0.18-arm-pause
+  versionCode: 20
+  versionName: 0.19-level-select
