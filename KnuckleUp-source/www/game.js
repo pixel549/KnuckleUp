@@ -369,6 +369,20 @@ rampMesh(BATHMAT_UP,toon(0x3df5ff),0.1,16);boxMesh(BATHMAT_DECK,toon(0x8fb9b4),0
 rampMesh(SOAP_UP,toon(0xff3d7f),0.1,16);boxMesh(SOAP_DECK,toon(0xffc8dd),0.12);rampMesh(SOAP_DN,toon(0xffc8dd),0.1,16);
 rampMesh(STOOL_UP,toon(0x7a5cff),0.1,14);boxMesh(STOOL_DECK,toon(0x8fb9b4),0.12);rampMesh(STOOL_DN,toon(0x8fb9b4),0.1,14);
 
+// Bathroom set dressing: fill the room with useful landmarks without blocking the line.
+{ const boxProp=(x,z,w,h,d,color,y=h/2)=>{const m=mesh(new T3.BoxGeometry(w,h,d),toon(color),0.08);m.position.set(x,y,z);return m;};
+  boxProp(-34,29,9,6,8,0x9b6d4b);boxProp(-34,24,9,0.45,8,0xd8b68a,6.2);
+  boxProp(-27,29,6,4,5,0x704b35);boxProp(-26,26,5,0.3,4,0x9b6d4b,4.2);
+  boxProp(-4,17,7,2.8,5,0xff8c42);boxProp(4,15,7,2.8,5,0x7a5cff);boxProp(12,17,7,2.8,5,0x3df5ff);
+  boxProp(41,27,8,5,7,0x8fb9b4);boxProp(41,23,8,0.35,7,0xeaf5f1,5.2);
+  const bucket=mesh(new T3.CylinderGeometry(3.2,3.8,4.8,14),toon(0x3d7dff),0.08);bucket.position.set(17,2.4,27);
+  const mop=mesh(new T3.CylinderGeometry(0.22,0.22,13,8),toon(0x9b6d4b),0.04);mop.position.set(21,6.5,28);mop.rotation.z=-0.22;
+  for(let i=0;i<4;i++){const tile=boxProp(-13+i*4,-2,3.4,0.55,3.4,[0xff3d7f,0x3df5ff,0xffd23f,0x7a5cff][i],0.35);tile.rotation.y=0.2*i;}
+  const towelBar=mesh(new T3.CylinderGeometry(0.2,0.2,11,8),toon(0xc9d6e3),0.04);towelBar.rotation.z=Math.PI/2;towelBar.position.set(-37,8,-31);
+  for(let i=0;i<3;i++){const towel=mesh(new T3.BoxGeometry(3.4,5.5,0.35),toon([0xff8c42,0x7a5cff,0x3df5ff][i]),0.05);towel.position.set(-33+i*3.6,5.2,-31);}
+  const mirror=mesh(new T3.BoxGeometry(12,8,0.25),toon(0xbfe8ff),0.08);mirror.position.set(20,17,-44.7);
+  const frame=mesh(new T3.BoxGeometry(13,9,0.45),toon(0x8a5cf6),0.05);frame.position.set(20,17,-44.9);
+}
 /* Laundry Mountain: washer landmark, towel-stack rhythm, and elevated ironing board. */
 
 /* The Big Weird Eleven: each area gets its own palette, silhouette, props and rail.
