@@ -15,7 +15,7 @@ rm -rf apk/assets/www && mkdir -p apk/assets && cp -r www apk/assets/www
 # Keep the updater's installed-version value in sync with apktool.yml.
 APP_VERSION=$(grep 'versionName:' apk/apktool.yml | awk '{print $2}' | tr -d "'\\\"")
 if [ -f apk/assets/www/update-check.js ]; then
-  sed -i -E "s/const CURRENT_VERSION ?= ?'[^']*';/const CURRENT_VERSION='${APP_VERSION}';/" apk/assets/www/update-check.js
+  sed -i -E "s/const CURRENT_VERSION ?= ?'[^']*';/const CURRENT_VERSION='${APP_VERSION}';/" apk/assets/www/update-check.js www/update-check.js
 fi
 rm -rf build/out build/knuckleup-unsigned.apk
 java -jar tools/apktool.jar b apk -o build/knuckleup-unsigned.apk

@@ -477,7 +477,8 @@ function handPart(geo, mat, outline, pos, scale, rot) {
   handPart(new T3.CylinderGeometry(0.17, 0.2, 0.34, 18), handSkin, 0.012, [-0.55, 0, -0.03], [1, 1, 1.1], [0, 0, Math.PI / 2]); // wrist
   handPart(new T3.CylinderGeometry(0.215, 0.215, 0.15, 18), handCuff, 0.009, [-0.77, 0, -0.03], [1, 1, 1.05], [0, 0, Math.PI / 2]);
   handPart(new T3.CylinderGeometry(0.22, 0.22, 0.035, 18), handCuffAccent, 0, [-0.77, 0, -0.03], [1, 1, 1.05], [0, 0, Math.PI / 2]);
-  handPart(new T3.CylinderGeometry(0.25, 0.2, 3.6, 18), handSkin, 0.012, [-2.65, 0, -0.03], [1, 1, 1.05], [0, 0, Math.PI / 2]);        // forearm, runs out of frame
+  // the wrist is the rider's neck: the arm stops just past it, leaving room for one watch/band, with a rounded end
+  handPart(new T3.CapsuleGeometry(0.2, 0.22, 6, 18), handSkin, 0.012, [-0.92, 0, -0.03], [1, 1, 1.05], [0, 0, Math.PI / 2]);
 }
 const RIDE = { yaw: 0.42, roll: 1.4, x: 0.0, z: 0.0 }; // riding attitude: fingers hang down, forearm rises out of frame to the screen-right
 const _hInv = new T3.Matrix4(), _hq = new T3.Quaternion(), _hqi = new T3.Quaternion(), _he = new T3.Euler();
@@ -872,7 +873,7 @@ window.addEventListener('keydown', e => {
   else if (k === 'KeyD') pl.carve = { rate: -1.6, t: 0.4 };
   else if (k === 'ArrowLeft') airSwipe('L'); else if (k === 'ArrowRight') airSwipe('R');
   else if (/Digit[1-4]/.test(k)) { const i = +k.slice(5) - 1; airTap(W * (i % 2 ? 0.75 : 0.25), H * (i < 2 ? 0.25 : 0.75)); }
-  else if (k === 'KeyP' || k === 'Escape') pauseGame();
+  else if (k === 'KeyP' || k === 'Escape') { if (mode === 'pause') resumeGame(); else pauseGame(); }
 });
 window.addEventListener('keyup', e => { if (e.code === 'Space' && input.btn && input.btn.id === 'kb') { input.btn = null; if (mode === 'play') btnRelease(); } });
 
@@ -1417,8 +1418,12 @@ function drawSettingsPanel(px, py, pw, u) {
   txt('TOUCH CONTROLS REMAIN AVAILABLE', px + pw / 2, y + (bh + gap) * 4 + 34 * u, 10 * u, '#ffffff88', 'center', 'Bangers', false);
   button('BACK', bx, py + 267 * u, bw, 36 * u, () => { menuPage = settingsReturn; }, '#65527f');
 }
-function startGame() { newRun(); snapRig = true; updateCam(0, true); mode = 'play'; banner('FOUR NEW DISTRICTS', gameMode === 'timed' ? 'Laundry · Kitchen · Garage · Neon' : 'Ride the whole giant park.', '#3df5ff'); }
+function startGame() { closeUpdatePanel(); newRun(); snapRig = true; updateCam(0, true); mode = 'play'; banner('FOUR NEW DISTRICTS', gameMode === 'timed' ? 'Laundry · Kitchen · Garage · Neon' : 'Ride the whole giant park.', '#3df5ff'); }
 function pauseGame() { if (mode === 'play') { mode = 'pause'; input.btn = null; input.gestures.clear(); } }
+function resumeGame() { closeUpdatePanel(); mode = 'play'; }
+// the updater lives in the menus only: never during a run
+function checkForUpdates() { if (window.KnuckleUpUpdate) window.KnuckleUpUpdate.check(); }
+function closeUpdatePanel() { const el = document.getElementById('ku-update-panel'); if (el) el.hidden = true; }
 function exitToMenu() {
   input.btn = null; input.gestures.clear();
   endFocus(); endShowFocus(); tscale = 1; slow = 0; hitstop = 0;
@@ -1456,7 +1461,7 @@ function drawTitle() {
     button('UPDATE STATUS', px, py + 24 * u + (ph + gap) * 2, pw, ph, () => { menuPage = 'updates'; }, '#287f91');
     button('SETTINGS', px, py + 24 * u + (ph + gap) * 3, pw, ph, () => openSettings('home'), '#287f91');
     txt(best ? 'PERSONAL BEST  ' + fmt(best) : 'NO HIGH SCORE YET', px + pw / 2, py + 24 * u + (ph + gap) * 4 + 12 * u, 13 * u, '#ffd23f', 'center');
-    txt('BUILD 0.17-HAND  ·  EARLY ACCESS', W - 18 * u, H - 15 * u, 10 * u, '#ffffff88', 'right', 'Bangers', false);
+    txt('BUILD ' + ((window.KnuckleUpUpdate && window.KnuckleUpUpdate.version) || '?').toUpperCase() + '  ·  EARLY ACCESS', W - 18 * u, H - 15 * u, 10 * u, '#ffffff88', 'right', 'Bangers', false);
   } else if (menuPage === 'mode') {
     txt('CHOOSE YOUR SESSION', px + pw / 2, py - 2 * u, 21 * u, '#3df5ff', 'center');
     button('TIMED · 2 MINUTES', px, py + 24 * u, pw, ph, () => { gameMode='timed'; startGame(); }, '#ff3d7f');
@@ -1471,7 +1476,7 @@ function drawTitle() {
       ['CHAIN TRICKS', 'Follow each new prompt before you land.'],
       ['SPIN', 'Swipe left or right while airborne.'],
       ['GROUND 180', 'Draw an inverted U: swipe up, then back down.'],
-      ['PAUSE', 'Tap the pause button in the top-right corner.'],
+      ['PAUSE', 'Top-right button (updates live in the menus).'],
       ['FOCUS', 'Release JUMP on the beat for slow motion.']
     ];
     lines.forEach((it, i) => {
@@ -1485,10 +1490,10 @@ function drawTitle() {
   } else if (menuPage === 'updates') {
     txt('UPDATE STATUS', px + pw / 2, py - 2 * u, 21 * u, '#3df5ff', 'center');
     txt('CURRENT BUILD', px + 12 * u, py + 38 * u, 13 * u, '#ffd23f', 'left');
-    txt('KNUCKLE UP 0.17-HAND', px + 12 * u, py + 62 * u, 20 * u, '#fff', 'left');
-    txt('Update checking is not connected yet.', px + 12 * u, py + 108 * u, 13 * u, '#fff', 'left', 'Bangers', false);
-    txt('This screen is the home for future', px + 12 * u, py + 132 * u, 12 * u, '#ffffffbb', 'left', 'Bangers', false);
-    txt('update alerts and install prompts.', px + 12 * u, py + 151 * u, 12 * u, '#ffffffbb', 'left', 'Bangers', false);
+    txt('KNUCKLE UP ' + ((window.KnuckleUpUpdate && window.KnuckleUpUpdate.version) || '?').toUpperCase(), px + 12 * u, py + 62 * u, 20 * u, '#fff', 'left');
+    txt('Checks the official GitHub releases', px + 12 * u, py + 100 * u, 12 * u, '#ffffffbb', 'left', 'Bangers', false);
+    txt('and installs over your current game.', px + 12 * u, py + 119 * u, 12 * u, '#ffffffbb', 'left', 'Bangers', false);
+    button('CHECK FOR UPDATES', px, py + 140 * u, pw, 44 * u, () => checkForUpdates(), '#ff3d7f');
     menuBackButton();
   }
 }
@@ -1502,12 +1507,13 @@ function drawPause() {
     drawSettingsPanel(px, py, pw, u);
     return;
   }
-  txt('PAUSED', W * 0.3, H * 0.18, 48 * u, '#ffd23f', 'center');
-  const bx = W * 0.3 - 110 * u, bw = 220 * u, bh = 44 * u, by = H * 0.34, gap = 10 * u;
-  button('RESUME', bx, by, bw, bh, () => { mode = 'play'; }, '#3df5ff');
+  txt('PAUSED', W * 0.3, H * 0.13, 44 * u, '#ffd23f', 'center');
+  const bh = Math.min(42 * u, H * 0.1), gap = Math.min(8 * u, H * 0.02), bx = W * 0.3 - 110 * u, bw = 220 * u, by = Math.max(H * 0.22, H - 16 * u - 5 * bh - 4 * gap);
+  button('RESUME', bx, by, bw, bh, () => resumeGame(), '#3df5ff');
   button('RESTART', bx, by + (bh + gap), bw, bh, () => startGame());
   button('SETTINGS', bx, by + (bh + gap) * 2, bw, bh, () => openSettings('pause'), '#287f91');
-  button('EXIT TO MENU', bx, by + (bh + gap) * 3, bw, bh, () => exitToMenu(), '#a83255');
+  button('CHECK FOR UPDATES', bx, by + (bh + gap) * 3, bw, bh, () => checkForUpdates(), '#65527f');
+  button('EXIT TO MENU', bx, by + (bh + gap) * 4, bw, bh, () => exitToMenu(), '#a83255');
   txt('GOALS', W * 0.72, H * 0.18, 26 * u, '#7cff6b', 'center');
   S.goals.forEach((g, i) => txt((g.done ? '✔ ' : '○ ') + g.text, W * 0.56, H * 0.28 + i * 22 * u, 15 * u, g.done ? '#7cff6b' : '#fff', 'left', 'Bangers', false));
 }
