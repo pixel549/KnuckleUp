@@ -1436,7 +1436,7 @@ function updateCam(dt, snap) {
   const CAM_SIDE = -0.32; // look over the back of the hand (3/4 view), like the reference photos
   let tx = pl.x - Math.sin(camS.a + CAM_SIDE) * dist, tz = pl.z - Math.cos(camS.a + CAM_SIDE) * dist, ty = pl.y + hgt;
   if (pl.vert) { tx = pl.x - pl.vert * 8.5; tz = pl.z; ty = pl.y + 0.5; }
-  tx = clamp(tx, -ROOM_X + 1, ROOM_X - 1); tz = clamp(tz, -ROOM_Z + 1, ROOM_Z - 1);
+  const cb=levelBounds(); tx = clamp(tx, cb[0]+1, cb[1]-1); tz = clamp(tz, cb[2]+1, cb[3]-1);
   ty = Math.max(ty, Hgt(tx, tz) + 1.0);
   const k = snap ? 1 : 1 - Math.exp(-dt * (pl.vert ? 4 : 16));
   camS.x = lerp(camS.x, tx, k); camS.z = lerp(camS.z, tz, k); camS.y = lerp(camS.y, ty, snap ? 1 : 1 - Math.exp(-dt * 4));
