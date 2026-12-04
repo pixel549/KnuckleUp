@@ -794,7 +794,7 @@ function stepParts(dt) {
 let S, pl, mode = 'title', clock = 0, slow = 0, shake = 0, hitstop = 0, tscale = 1, focusEnd = -99;
 let best = 0; try { best = +localStorage.getItem('ku3_best') || 0; } catch (e) {}
 function newRun() {
-  S = { score: 0, time: gameMode === 'timed' ? RUN_TIME : 0, combo: null, popups: [], banners: [], letters: LETTERS0.map(l => ({ c: l[0], got: false })), goals: GOALS0.map(([id, text]) => ({ id, text, done: false })),
+  S = { score: 0, time: gameMode === 'timed' ? RUN_TIME : 0, combo: null, popups: [], banners: [], letters: activeLevel===0?LETTERS0.map(l => ({ c: l[0], got: false })):[], goals: GOALS0.filter(([id])=>activeLevel===0||id!=='handy').map(([id,text])=>({id,text:id==='rail'&&activeLevel!==0?'Grind any rail':text,done:false})),
     longest: 0, bestCombo: 0, bails: 0, timeUp: false, ended: false, endT: 0, railT: 0, soapCd: 0, shows: 0, jumps: 0, focuses: 0 };
   const spawn=LEVELS[activeLevel].start;
   pl = { st: 'ground', x: spawn.x, z: spawn.z, y: Hgt(spawn.x, spawn.z), fa: spawn.fa, v: 0, vl: 0, vx: 0, vy: 0, vz: 0, vyT: 0,
@@ -1362,7 +1362,7 @@ function startGrind(r, t) {
 function endGrind() { pl.grindE = null; }
 function stepGrind(dt) {
   const r = pl.rail; if (pl.grindE) pl.grindE.t += dt;
-  if (r.name === 'Toothbrush') { S.railT += dt; if (S.railT > 1) goal('rail'); }
+  if (r.name === 'Toothbrush' || (activeLevel!==0&&r.active)) { S.railT += dt; if (S.railT > 1) goal('rail'); }
   pl.rv -= sgn(pl.rv) * RAIL_DRAG * dt; pl.rt += pl.rv * dt;
   pl.x = r.a[0] + r.u[0] * pl.rt; pl.y = r.a[1] + r.u[1] * pl.rt; pl.z = r.a[2] + r.u[2] * pl.rt;
   if (Math.random() < 0.8) spark(pl.x, pl.y, pl.z, 1, 1, 1.5);
@@ -1388,7 +1388,7 @@ function stepBail(dt) {
 }
 function pickups() {
   LETTERS0.forEach((L, i) => {
-    if (S.letters[i].got) return;
+    if (!S.letters[i] || S.letters[i].got) return;
     if (Math.hypot(pl.x - L[1], pl.y + 0.4 - L[2], pl.z - L[3]) < 1.5) { S.letters[i].got = true; letterSprites[i].visible = false; SFX.collect(); flash(L[0] + '!', '#ffd23f'); spark(L[1], L[2], L[3], 20, 3, 4); if (S.letters.every(l => l.got)) goal('handy'); }
   });
 }
