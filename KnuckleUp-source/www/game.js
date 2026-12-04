@@ -1609,7 +1609,7 @@ function drawTitle() {
 
   const px = W * 0.59, pw = Math.min(300 * u, W * 0.34), ph = 44 * u, gap = 9 * u;
   const py = H * 0.23;
-  const panelH = menuPage === 'settings' ? 320 * u : menuPage === 'controls' ? 330 * u : menuPage === 'mode' ? 3 * ph + 2 * gap + 58 * u : menuPage === 'home' ? 5 * ph + 4 * gap + 58 * u : menuPage === 'levels' ? 245 * u : 3 * ph + 2 * gap + 56 * u;
+  const panelH = menuPage === 'settings' ? 320 * u : menuPage === 'controls' ? 330 * u : menuPage === 'mode' ? 3 * ph + 2 * gap + 58 * u : menuPage === 'home' ? 5 * ph + 4 * gap + 58 * u : menuPage === 'levels' ? 285 * u : 3 * ph + 2 * gap + 56 * u;
   rrect(px - 18 * u, py - 22 * u, pw + 36 * u, panelH, 12 * u);
   ctx.fillStyle = 'rgba(26,15,36,0.88)'; ctx.fill();
   ctx.lineWidth = 2 * u; ctx.strokeStyle = '#ffffff35'; ctx.stroke();
