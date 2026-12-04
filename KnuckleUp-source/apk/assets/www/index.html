@@ -20,6 +20,10 @@ canvas{display:block;position:fixed;left:0;top:0;touch-action:none}
 .ku-update-actions{display:flex;gap:10px;justify-content:flex-end}
 .ku-update-actions button{border:0;border-radius:8px;padding:10px 14px;background:#ff3d7f;color:#fff;font:18px 'Bangers',sans-serif;letter-spacing:1px}
 #ku-update-check{display:none!important;position:fixed;z-index:25;right:12px;top:12px;padding:8px 12px;border:2px solid #ffd23f;border-radius:8px;background:rgba(23,16,42,.88);color:#ffd23f;font:16px 'Bangers',sans-serif;letter-spacing:1px;pointer-events:auto}
+
+#ku-startup-error{display:none;position:fixed;z-index:9999;inset:0;box-sizing:border-box;padding:24px;background:#17102a;color:#fff;font:16px monospace;white-space:pre-wrap;overflow:auto}
+#ku-startup-error strong{display:block;color:#ff3d7f;font:28px sans-serif;margin-bottom:14px}
+#ku-startup-error small{display:block;color:#ffd23f;margin-top:18px}
 </style>
 </head>
 <body>
@@ -28,6 +32,10 @@ canvas{display:block;position:fixed;left:0;top:0;touch-action:none}
 <div id="rot">TURN YOUR PHONE SIDEWAYS<br>KNUCKLE UP</div>
 <button id="ku-update-check" type="button">CHECK FOR UPDATES</button>
 <section id="ku-update-panel" role="dialog" aria-modal="true" aria-live="polite" hidden><strong id="ku-update-status">CHECKING FOR UPDATES</strong><span id="ku-update-details"></span><div class="ku-update-actions"><button id="ku-update-close" type="button">CLOSE</button><button id="ku-update-install" type="button" hidden>DOWNLOAD &amp; INSTALL</button></div></section>
+<div id="ku-startup-error" role="alert"><strong>KNUCKLE UP FAILED TO START</strong><span id="ku-startup-error-text"></span><small>Screenshot this message and send it to the developer.</small></div>
+<script>
+(function(){var panel=document.getElementById('ku-startup-error'),text=document.getElementById('ku-startup-error-text');function report(label,detail){if(!panel||!text)return;panel.style.display='block';text.textContent=label+'\\n\\n'+String(detail||'Unknown startup error');}window.addEventListener('error',function(e){report('Startup error',e.message||((e.target&&e.target.src)?'Could not load '+e.target.src:'Script or resource error'));},true);window.addEventListener('unhandledrejection',function(e){report('Unhandled promise rejection',e.reason&&e.reason.stack||e.reason);});})();
+</script>
 <script src="three.min.js"></script>
 <script src="game.js"></script>
 <script src="update-check.js"></script>
