@@ -28,3 +28,10 @@ For each map, play Free Roam and verify:
 
 ## Verification status
 The source includes an in-game geometry report for the route checks above. Android packaging is handled by the repository's push-to-main workflows. A build passing proves the WebView source packages; it is not a substitute for a real-device thumb-control test. Record any failed level by name and route (entry / main / side / high / low / landing) so its geometry can be tuned independently.
+
+
+## Bathroom density and level-selection update
+- The Bathroom room shell, floor and ceiling now match the compact play bounds (about 124 × 92 board units) rather than the former mega-park room dimensions.
+- The home screen has Level Select, and the session chooser also shows the currently selected map with a Change button, so switching levels is available immediately before starting Timed or Free Roam.
+- Added linked low-height transfers around the vanity shelf, folded towels, bath mat, soap box and bath stool, with nearby grind rails. Added wall-side storage, towel stacks, bottles, a bucket/mop, bath toys and mirror dressing to break up open floor without closing the primary routes.
+- These are geometry and visual-density changes. They still require thumb-control playtesting on device for jump distance, landings and whether any new obstacle feels awkward.
