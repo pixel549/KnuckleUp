@@ -128,7 +128,7 @@ const LEVELS = [
  {name:'Kitchen Catastrophe',bounds:[56,140,-78,-18],start:{x:59,z:-33,fa:Math.PI/2},color:0x7a5cff},
  {name:'Garage Rampage',bounds:[-158,-54,-80,-18],start:{x:-59,z:-33,fa:-Math.PI/2},color:0x6b7481},
  {name:'Neon Rooftop',bounds:[-158,-54,48,105],start:{x:-59,z:65,fa:-Math.PI/2},color:0xff3d7f},
- ...BIG_ZONES.map(z=>({name:z.name,bounds:[z.cx-43,z.cx+53,z.cz-32,z.cz+32],start:{x:z.cx-39,z:z.cz,fa:0},color:z.color,zone:z}))
+ ...BIG_ZONES.map(z=>({name:z.name,bounds:[z.cx-43,z.cx+53,z.cz-32,z.cz+32],start:{x:z.cx-39,z:z.cz,fa:Math.PI/2},color:z.color,zone:z}))
 ];
 const TOILET = box(30, 40, 33, 44, 4.5, { name: 'Toilet' });
 const CISTERN = box(31, 39, 40, 44, 9, { name: 'Cistern' });
