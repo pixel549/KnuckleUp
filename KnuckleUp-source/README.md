@@ -5,7 +5,7 @@ A fingerboard game: two fingers, one deck, a giant bathroom. HTML5 + Three.js, w
 ## Run / edit
 - `www/index.html` opens straight in desktop Chrome (no server needed). Everything is in `www/game.js` (~1100 lines, one IIFE).
 - Desktop test keys: **W** kick, **Q/E** angled kick, **A/D** carve, **Space** hold/release = drop/jump, **1-4** the four trick quarters, **Left/Right** spin, **P** pause. Mouse drags work as swipes.
-- **Play** opens a mode selector: **Timed** (two-minute score run) or **Free Roam** (no countdown or time-up). Pause freezes the session and timed clock.
+- **Play** opens a mode selector: **Timed** (two-minute score run) or **Free Roam** (no countdown or time-up). **Level Select** now chooses one of 16 standalone maps; other maps are hidden and movement is bounded to the selected map. Pause freezes the session and timed clock.
 - On the ground, draw an inverted-U swipe (up, then curve/back down) to execute a controlled **180° turn**. Airborne left/right swipes remain trick spins.
 - The bathroom environment now has tiled wall bands, a smaller framed window, sink basin/faucet, wall cabinet, door, shower fittings/glass, rug and toiletries. Board-footprint height samples improve ground and airborne fixture-edge collision; riding fingers use alternating step motion.
 - Touch controls: **left-centre** hold/release = jump; **right-half upward flick** = forward kick; on-air taps/swipes on **either side** trigger trick prompts and spins. Both thumbs are intentionally available while airborne.
@@ -43,5 +43,6 @@ Bump `versionCode` in `apk/apktool.yml` each build. Keep `resources.arsc` in `do
 - [Physics, momentum & vertical level pass](docs/PHYSICS_MOMENTUM_VERTICAL_LEVELS.md) — momentum tuning goals, layered collision requirements, a vertical Bathroom prototype, and additional level themes.
 - [Expansion level pack: The Big Four](docs/EXPANSION_LEVELS_BIG_FOUR.md) — four connected, high-variety districts with accessible main lines, elevated technical routes, high-risk transfers, goals, and implementation acceptance criteria.
 - [16-district mega-park](docs/16_DISTRICT_MEGA_PARK.md) — the Bathroom, first four expansions and eleven additional weird districts with main/technical/high-risk routes.
+- [Standalone level split and playability pass](docs/LEVEL_SPLIT_PLAYABILITY.md) — level selection, per-map boundaries, route smoke checks and hands-on acceptance criteria.
 
 Licences: Three.js r149 (MIT, `www/LICENSE-three.txt`), Bangers + Permanent Marker fonts (OFL, in `www/fonts/`).
