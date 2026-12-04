@@ -124,10 +124,10 @@ for(const z of BIG_ZONES){
 
 const LEVELS = [
  {name:'Bathroom',bounds:[-62,62,-46,46],start:{x:-51,z:35,fa:Math.PI/2},color:0xefe6d8},
- {name:'Laundry Mountain',bounds:[56,140,18,64],start:{x:59,z:35,fa:0},color:0xff8c42},
- {name:'Kitchen Catastrophe',bounds:[56,140,-78,-18],start:{x:59,z:-33,fa:0},color:0x7a5cff},
- {name:'Garage Rampage',bounds:[-158,-54,-80,-18],start:{x:-59,z:-33,fa:Math.PI},color:0x6b7481},
- {name:'Neon Rooftop',bounds:[-158,-54,48,105],start:{x:-59,z:65,fa:Math.PI},color:0xff3d7f},
+ {name:'Laundry Mountain',bounds:[56,140,18,64],start:{x:59,z:35,fa:Math.PI/2},color:0xff8c42},
+ {name:'Kitchen Catastrophe',bounds:[56,140,-78,-18],start:{x:59,z:-33,fa:Math.PI/2},color:0x7a5cff},
+ {name:'Garage Rampage',bounds:[-158,-54,-80,-18],start:{x:-59,z:-33,fa:-Math.PI/2},color:0x6b7481},
+ {name:'Neon Rooftop',bounds:[-158,-54,48,105],start:{x:-59,z:65,fa:-Math.PI/2},color:0xff3d7f},
  ...BIG_ZONES.map(z=>({name:z.name,bounds:[z.cx-43,z.cx+53,z.cz-32,z.cz+32],start:{x:z.cx-39,z:z.cz,fa:0},color:z.color,zone:z}))
 ];
 const TOILET = box(30, 40, 33, 44, 4.5, { name: 'Toilet' });
