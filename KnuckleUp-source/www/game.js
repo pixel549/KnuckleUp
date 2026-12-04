@@ -1629,7 +1629,7 @@ function drawTitle() {
 
   const px = W * 0.59, pw = Math.min(300 * u, W * 0.34), ph = 44 * u, gap = 9 * u;
   const py = H * 0.23;
-  const panelH = menuPage === 'settings' ? 320 * u : menuPage === 'controls' ? 330 * u : menuPage === 'mode' ? 3 * ph + 2 * gap + 58 * u : menuPage === 'home' ? 5 * ph + 4 * gap + 58 * u : menuPage === 'levels' ? 285 * u : 3 * ph + 2 * gap + 56 * u;
+  const panelH = menuPage === 'settings' ? 320 * u : menuPage === 'controls' ? 330 * u : menuPage === 'mode' ? 3 * ph + 2 * gap + 58 * u : menuPage === 'home' ? 5 * ph + 4 * gap + 58 * u : menuPage === 'levels' ? 300 * u : 3 * ph + 2 * gap + 56 * u;
   rrect(px - 18 * u, py - 22 * u, pw + 36 * u, panelH, 12 * u);
   ctx.fillStyle = 'rgba(26,15,36,0.88)'; ctx.fill();
   ctx.lineWidth = 2 * u; ctx.strokeStyle = '#ffffff35'; ctx.stroke();
@@ -1645,10 +1645,10 @@ function drawTitle() {
     txt('BUILD ' + ((window.KnuckleUpUpdate && window.KnuckleUpUpdate.version) || '?').toUpperCase() + '  ·  EARLY ACCESS', W - 18 * u, H - 15 * u, 10 * u, '#ffffff88', 'right', 'Bangers', false);
   } else if (menuPage === 'levels') {
     txt('CHOOSE YOUR SPOT', px + pw / 2, py - 2 * u, 21 * u, '#3df5ff', 'center');
-    const bw=(pw-8*u)/2,bh=31*u,top=py+22*u;
-    for(let j=0;j<8;j++){const i=levelPage*8+j;if(i>=LEVELS.length)break;const x=px+(j%2)*(bw+8*u),y=top+Math.floor(j/2)*(bh+6*u);button((i===activeLevel?'★ ':'')+LEVELS[i].name,x,y,bw,bh,()=>{selectLevel(i);menuPage='mode';},i===activeLevel?'#ff3d7f':'#6650a4');}
-    button(levelPage===0?'NEXT ▶':'◀ PREVIOUS',px,top+4*(bh+6*u)+2*u,pw,bh,()=>{levelPage=levelPage===0?1:0;},'#287f91');
-    button('BACK',px,top+4*(bh+6*u)+bh+10*u,pw,bh,()=>{menuPage='home';},'#65527f');
+    const bh=34*u,top=py+22*u;
+    for(let j=0;j<4;j++){const i=levelPage*4+j;if(i>=LEVELS.length)break;const y=top+j*(bh+7*u);button((i===activeLevel?'★ ':'')+LEVELS[i].name,px,y,pw,bh,()=>{selectLevel(i);menuPage='mode';},i===activeLevel?'#ff3d7f':'#6650a4');}
+    button('PAGE '+(levelPage+1)+'/4  ·  NEXT ▶',px,top+4*(bh+7*u)+2*u,pw,bh,()=>{levelPage=(levelPage+1)%4;},'#287f91');
+    button('BACK',px,top+4*(bh+7*u)+bh+10*u,pw,bh,()=>{menuPage='home';},'#65527f');
   } else if (menuPage === 'mode') {
     txt('CHOOSE YOUR SESSION', px + pw / 2, py - 2 * u, 21 * u, '#3df5ff', 'center');
     button('TIMED · 2 MINUTES', px, py + 24 * u, pw, ph, () => { gameMode='timed'; startGame(); }, '#ff3d7f');
