@@ -1791,5 +1791,5 @@ function frame(ts) { const now = ts / 1000, dt = Math.min(0.05, now - (last || n
 
 newRun(); snapRig = true;
 window.KU = { levels: LEVELS, get activeLevel(){return activeLevel;}, selectLevel, applyLevelVisibility, runLevelPlayabilityCheck, celebrate, updateHand, HAND, EXTRA, fingerF, fingerB, poseDigit, beatOff, gyro, settings, setGyroEnabled, calibrateGyro, onDeviceOrientation, onDeviceMotion, get clock() { return clock; }, get tscale() { return tscale; }, get S() { return S; }, get pl() { return pl; }, get mode() { return mode; }, set mode(m) { mode = m; }, input, tick, render, startGame, airTap, airSwipe, doKick, jump, groundSwipe, pDown, pMove, pUp, Hgt, TREE, camera, renderer, updateCam, syncRig, btnRelease, step, scene, applyPose, ANIM, get lastPose() { return lastPose; } };
-if (!window.KU_TEST) { const go = () => requestAnimationFrame(frame); if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('30px Bangers'), document.fonts.load('30px Marker')]).then(() => { buildLetters(); go(); }, go); else go(); }
+if (!window.KU_TEST) { requestAnimationFrame(frame); if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('30px Bangers'), document.fonts.load('30px Marker')]).then(() => { buildLetters(); }).catch(() => {}); }
 })();
