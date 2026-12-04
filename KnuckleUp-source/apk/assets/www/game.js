@@ -38,7 +38,7 @@ const popV = c => POP_MIN + (POP_MAX - POP_MIN) * clamp(c, 0, 1);
 const FOCUS_CD = 4, FOCUS_WIN = 0.06, FOCUS_REAL = 3.4;              // focus: release-on-beat slow-mo (cooldown s, half-window s, target real-time air s)
 const RUN_TIME = 120, COMBO_GRACE = 1.2;
 let gameMode = 'timed';
-const ROOM_X = 430, ROOM_Z = 300;
+const ROOM_X = 62, ROOM_Z = 46;
 
 /* ================= level heightfield ================= */
 // every shape returns a height or -Infinity; the world height is the max (floor = 0)
@@ -83,6 +83,11 @@ const HUMP = rampX(-19, -11, -24, -16, 1, d => 2.6 * Math.pow(Math.sin(Math.PI *
 const COUNTER_UP=rampX(-14,-7,-38,-30,1,d=>3.8*d/7,{name:'Counter Transfer'}), COUNTER=box(-7,8,-38,-30,3.8,{name:'Countertop'});
 const SHOWER_UP=rampX(34,43,-40,-32,1,d=>4.8*d/9,{name:'Shower Lip Transfer'}), SHOWER_LIP=box(43,60,-40,-32,4.8,{name:'Shower Lip'});
 const SHOWER_STEP=rampX(43,49,-31,-25,1,d=>2.8*d/6,{name:'Shower Step'}), SHOWER_DECK=box(49,60,-31,-25,2.8,{name:'Shower Deck'});
+const BATH_SHELF_UP=rampX(-43,-35,-15,-5,1,d=>2.8*d/8,{name:'Vanity Shelf Transfer'}), BATH_SHELF=box(-35,-24,-15,-5,2.8,{name:'Vanity Shelf'}), BATH_SHELF_DN=rampX(-24,-16,-15,-5,-1,d=>2.8*d/8,{name:'Vanity Shelf Return'});
+const TOWEL_UP=rampX(-6,2,12,20,1,d=>2.2*d/8,{name:'Folded Towel Rise'}), TOWEL_DECK=box(2,10,12,20,2.2,{name:'Folded Towels'}), TOWEL_DN=rampX(10,18,12,20,-1,d=>2.2*d/8,{name:'Folded Towel Drop'});
+const BATHMAT_UP=rampX(28,36,12,22,1,d=>3*d/8,{name:'Bath Mat Transfer'}), BATHMAT_DECK=box(36,44,12,22,3,{name:'Bath Mat Deck'}), BATHMAT_DN=rampX(44,52,12,22,-1,d=>3*d/8,{name:'Bath Mat Return'});
+const SOAP_UP=rampX(-30,-22,5,13,1,d=>1.8*d/8,{name:'Soap Box Rise'}), SOAP_DECK=box(-22,-14,5,13,1.8,{name:'Soap Box'}), SOAP_DN=rampX(-14,-6,5,13,-1,d=>1.8*d/8,{name:'Soap Box Return'});
+const STOOL_UP=rampX(22,28,-23,-15,1,d=>2.5*d/6,{name:'Bath Stool Rise'}), STOOL_DECK=box(28,36,-23,-15,2.5,{name:'Bath Stool'}), STOOL_DN=rampX(36,42,-23,-15,-1,d=>2.5*d/6,{name:'Bath Stool Return'});
 
 /* ================= expansion districts =================
    Connected, broad-entry routes with optional elevated skill lines.
@@ -148,6 +153,11 @@ const RAILS = [
   { name: 'Tissue Rail', a: [16.6, 2.75, 0], b: [23.4, 2.75, 0] },
   { name: 'Upper Deck Rail', a: [41, 7.05, -8], b: [49, 7.05, -8] },
   { name: 'Towel Rail', a: [-40, 1.15, -30], b: [-24, 1.15, -30] },
+  { name: 'Vanity Shelf Rail', a: [-33, 3.5, -10], b: [-26, 3.5, -10] },
+  { name: 'Towel Stack Rail', a: [3, 2.9, 16], b: [9, 2.9, 16] },
+  { name: 'Bath Mat Rail', a: [37, 3.7, 17], b: [43, 3.7, 17] },
+  { name: 'Soap Box Rail', a: [-21, 2.5, 9], b: [-15, 2.5, 9] },
+  { name: 'Bath Stool Rail', a: [29, 3.2, -19], b: [35, 3.2, -19] },
 
   { name: 'Laundry Line', a: [80, 4.1, 34], b: [98, 4.1, 34] },
   { name: 'Loft Rail', a: [104, 8.1, 51], b: [118, 8.1, 51] },
@@ -353,7 +363,26 @@ rampMesh(HUMP, toon(0xfffaf0), 0.1, 24);
 rampMesh(COUNTER_UP,toon(0xff8c42),0.1,18);boxMesh(COUNTER,toon(0x8a5cf6),0.14);
 rampMesh(SHOWER_UP,toon(0x3df5ff),0.1,20);boxMesh(SHOWER_LIP,toon(0x8fb9b4),0.14);
 rampMesh(SHOWER_STEP,toon(0xb8a6ff),0.1,14);boxMesh(SHOWER_DECK,toon(0x8fb9b4),0.14);
+rampMesh(BATH_SHELF_UP,toon(0x8a5cf6),0.1,16);boxMesh(BATH_SHELF,toon(0xb8a6ff),0.12);rampMesh(BATH_SHELF_DN,toon(0xb8a6ff),0.1,16);
+rampMesh(TOWEL_UP,toon(0xff8c42),0.1,16);boxMesh(TOWEL_DECK,toon(0xffd23f),0.12);rampMesh(TOWEL_DN,toon(0xffd23f),0.1,16);
+rampMesh(BATHMAT_UP,toon(0x3df5ff),0.1,16);boxMesh(BATHMAT_DECK,toon(0x8fb9b4),0.12);rampMesh(BATHMAT_DN,toon(0x8fb9b4),0.1,16);
+rampMesh(SOAP_UP,toon(0xff3d7f),0.1,16);boxMesh(SOAP_DECK,toon(0xffc8dd),0.12);rampMesh(SOAP_DN,toon(0xffc8dd),0.1,16);
+rampMesh(STOOL_UP,toon(0x7a5cff),0.1,14);boxMesh(STOOL_DECK,toon(0x8fb9b4),0.12);rampMesh(STOOL_DN,toon(0x8fb9b4),0.1,14);
 
+// Bathroom set dressing: fill the room with useful landmarks without blocking the line.
+{ const boxProp=(x,z,w,h,d,color,y=h/2)=>{const m=mesh(new T3.BoxGeometry(w,h,d),toon(color),0.08);m.position.set(x,y,z);return m;};
+  boxProp(-34,29,9,6,8,0x9b6d4b);boxProp(-34,24,9,0.45,8,0xd8b68a,6.2);
+  boxProp(-27,29,6,4,5,0x704b35);boxProp(-26,26,5,0.3,4,0x9b6d4b,4.2);
+  boxProp(-4,17,7,2.8,5,0xff8c42);boxProp(4,15,7,2.8,5,0x7a5cff);boxProp(12,17,7,2.8,5,0x3df5ff);
+  boxProp(41,27,8,5,7,0x8fb9b4);boxProp(41,23,8,0.35,7,0xeaf5f1,5.2);
+  const bucket=mesh(new T3.CylinderGeometry(3.2,3.8,4.8,14),toon(0x3d7dff),0.08);bucket.position.set(17,2.4,27);
+  const mop=mesh(new T3.CylinderGeometry(0.22,0.22,13,8),toon(0x9b6d4b),0.04);mop.position.set(21,6.5,28);mop.rotation.z=-0.22;
+  for(let i=0;i<4;i++){const tile=boxProp(-13+i*4,-2,3.4,0.55,3.4,[0xff3d7f,0x3df5ff,0xffd23f,0x7a5cff][i],0.35);tile.rotation.y=0.2*i;}
+  const towelBar=mesh(new T3.CylinderGeometry(0.2,0.2,11,8),toon(0xc9d6e3),0.04);towelBar.rotation.z=Math.PI/2;towelBar.position.set(-37,8,-31);
+  for(let i=0;i<3;i++){const towel=mesh(new T3.BoxGeometry(3.4,5.5,0.35),toon([0xff8c42,0x7a5cff,0x3df5ff][i]),0.05);towel.position.set(-33+i*3.6,5.2,-31);}
+  const mirror=mesh(new T3.BoxGeometry(12,8,0.25),toon(0xbfe8ff),0.08);mirror.position.set(20,17,-44.7);
+  const frame=mesh(new T3.BoxGeometry(13,9,0.45),toon(0x8a5cf6),0.05);frame.position.set(20,17,-44.9);
+}
 /* Laundry Mountain: washer landmark, towel-stack rhythm, and elevated ironing board. */
 
 /* The Big Weird Eleven: each area gets its own palette, silhouette, props and rail.
@@ -1629,7 +1658,7 @@ function drawTitle() {
 
   const px = W * 0.59, pw = Math.min(300 * u, W * 0.34), ph = 44 * u, gap = 9 * u;
   const py = H * 0.23;
-  const panelH = menuPage === 'settings' ? 320 * u : menuPage === 'controls' ? 330 * u : menuPage === 'mode' ? 3 * ph + 2 * gap + 58 * u : menuPage === 'home' ? 5 * ph + 4 * gap + 58 * u : menuPage === 'levels' ? 300 * u : 3 * ph + 2 * gap + 56 * u;
+  const panelH = menuPage === 'settings' ? 320 * u : menuPage === 'controls' ? 330 * u : menuPage === 'mode' ? 4 * ph + 3 * gap + 58 * u : menuPage === 'home' ? 5 * ph + 4 * gap + 58 * u : menuPage === 'levels' ? 300 * u : 3 * ph + 2 * gap + 56 * u;
   rrect(px - 18 * u, py - 22 * u, pw + 36 * u, panelH, 12 * u);
   ctx.fillStyle = 'rgba(26,15,36,0.88)'; ctx.fill();
   ctx.lineWidth = 2 * u; ctx.strokeStyle = '#ffffff35'; ctx.stroke();
@@ -1651,9 +1680,10 @@ function drawTitle() {
     button('BACK',px,top+4*(bh+7*u)+bh+10*u,pw,bh,()=>{menuPage='home';},'#65527f');
   } else if (menuPage === 'mode') {
     txt('CHOOSE YOUR SESSION', px + pw / 2, py - 2 * u, 21 * u, '#3df5ff', 'center');
-    button('TIMED · 2 MINUTES', px, py + 24 * u, pw, ph, () => { gameMode='timed'; startGame(); }, '#ff3d7f');
-    button('FREE ROAM', px, py + 24 * u + ph + gap, pw, ph, () => { gameMode='free'; startGame(); }, '#7cff6b');
-    button('BACK', px, py + 24 * u + (ph + gap) * 2, pw, ph, () => { menuPage='home'; }, '#65527f');
+    button('LEVEL: '+LEVELS[activeLevel].name.toUpperCase()+' · CHANGE', px, py + 24 * u, pw, ph, () => { menuPage='levels'; levelPage=0; }, '#7a5cff');
+    button('TIMED · 2 MINUTES', px, py + 24 * u + ph + gap, pw, ph, () => { gameMode='timed'; startGame(); }, '#ff3d7f');
+    button('FREE ROAM', px, py + 24 * u + (ph + gap) * 2, pw, ph, () => { gameMode='free'; startGame(); }, '#7cff6b');
+    button('BACK', px, py + 24 * u + (ph + gap) * 3, pw, ph, () => { menuPage='home'; }, '#65527f');
   } else if (menuPage === 'controls') {
     txt('HOW TO PLAY', px + pw / 2, py - 2 * u, 21 * u, '#3df5ff', 'center');
     const lines = [
