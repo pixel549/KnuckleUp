@@ -1505,6 +1505,7 @@ function pUp(id) {
   if (input.btn && input.btn.id === id) { input.btn = null; if (mode === 'play') btnRelease(); return; }
   const g = input.gestures.get(id); input.gestures.delete(id); if (!g || mode !== 'play') return;
   if (!g.done && pl.st !== 'air' && pl.st !== 'bail') groundSwipe(g);
+  else if (!g.done && pl.st === 'air' && pl.air && pl.air.tiny) pl.bufSwipe = { g, t: clock };
 }
 hud.addEventListener('touchstart', e => { e.preventDefault(); for (const t of e.changedTouches) pDown(t.identifier, t.clientX, t.clientY); }, { passive: false });
 hud.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) pMove(t.identifier, t.clientX, t.clientY); }, { passive: false });
@@ -1656,19 +1657,27 @@ function queueTrick(name, pts, anim, dur, show, pose) {
   if (show) { SFX.show(); shake = 0.3; startShowFocus(); }
 }
 let curTapX = null, curTapY = null;
+// stunts only appear when there's enough air left to land them (tiny hops stay pure movement)
+const AIR_MIN_START = 0.3, AIR_TINY = 0.65, AIR_SCORE = 0.6; // seconds of airtime: min hop is ~0.55 s
+function airLeft() { const hh = Hgt(pl.x, pl.z); return (pl.vy + Math.sqrt(Math.max(0, pl.vy * pl.vy + 2 * G * (pl.y - hh)))) / G; }
+function needSp(o) { return (o.show ? 0.55 : 0.42) / 1.6 + 0.1 + (o.type === 'square' ? 0 : 0.35); }
+function stuntsOpen() { const A = pl.air; if (!A || pl.st !== 'air') return false; if (A.sp) return true; if (A.tiny) return false; return airLeft() > AIR_MIN_START; }
+function liveOffers(A) { const al = airLeft(); return offers(A).filter(o => al > needSp(o)); }
 function airTap(x, y) {
   curTapX = x; curTapY = y;
   const A = pl.air; if (!A || pl.st !== 'air') return false;
   if (A.sp) { spTap(x, y); return true; }
+  if (!stuntsOpen()) return false;
   const q = quadOf(x, y);
   tutUnfreeze('pick');
   if (!A.start) { if (settings.stuntSlow) A.slowmo = true; A.start = STARTS[q]; A.lastQ = q; A.reps = 0; const b = BASE[A.start]; queueTrick(b.name, REP_PTS[0], b.anim, b.dur); rollDirs(A); return true; }
-  for (const o of offers(A)) { const [cx, cy] = quadCentre(o.q); if (Math.hypot(x - cx, y - cy) < DIFF[o.diff].r * UI * 1.2) { beginSpecial(o); return true; } }
+  for (const o of liveOffers(A)) { const [cx, cy] = quadCentre(o.q); if (Math.hypot(x - cx, y - cy) < DIFF[o.diff].r * UI * 1.2) { beginSpecial(o); return true; } }
   if (q === A.lastQ) { A.reps = Math.min(A.reps + 1, 4); const b = BASE[A.start]; queueTrick(REP_NAMES[A.reps] + b.name, REP_PTS[A.reps], b.anim, Math.max(0.26, b.dur - 0.03 * A.reps)); return true; }
   return false;
 }
 function airSwipe(dir) {
   if (pl.st !== 'air' || !pl.air || pl.air.sp) return;
+  if (pl.air.tiny && !pl.wallRide) return;
   if (pl.wallRide) { const wr = pl.wallRide; if (wr.axis === 'x') pl.vx = wr.normal * 3.8; else pl.vz = wr.normal * 3.8; pl.vy = 4.6; pl.wallRide = null; pl.wallE = null; flash('WALL POP', '#3df5ff'); }
   pl.spinQ += (dir === 'L' ? 1 : -1) * Math.PI; SFX.whoosh(false);
 }
@@ -1782,7 +1791,7 @@ function drawPrompts() {
       const ly = y + (q[0] === 'T' ? H * 0.12 : H * 0.38);
       txt(label, x + W / 4, ly, 22 * u, A.start ? '#3df5ff' : '#ffffffcc', 'center'); if (A.start) txt('TAP AGAIN TO REPEAT', x + W / 4, ly + 20 * u, 11 * u, '#ffffffaa', 'center', 'Bangers', false);
     }
-    if (A.start) for (const o of offers(A)) drawSpecialButton(o, (A.rolls && A.rolls[o.q]) || 0, pop);
+    if (A.start) for (const o of liveOffers(A)) drawSpecialButton(o, (A.rolls && A.rolls[o.q]) || 0, pop);
     else txt('◀ SWIPE TO SPIN ▶  ·  ' + TIER_NAMES[A.tier || 0], W / 2, H / 2, 14 * u, '#ffffffaa', 'center');
   } else {
     const o = sp.o, D = DIFF[o.diff], left = sp.o.type === 'target' ? 1 - (nowS() - sp.tt) / sp.life : 1 - (nowS() - sp.t0) / sp.lim;
@@ -1874,6 +1883,7 @@ function jump(charge, perfect) {
 function takeoff(vx, vy, vz, shape) {
   pl.st = 'air'; pl.vx = vx; pl.vy = vy; pl.vz = vz; pl.airT = 0; pl.y += 0.02; pl.spinQ = 0; pl.spinTot = 0; pl.launchShape = shape; pl.launchX = pl.x;
   pl.air = { queue: [], cur: null, chain: 0, start: null, lastQ: null, reps: 0, sp: null, tier: vy > 8.5 ? 2 : vy > 5.2 ? 1 : 0, promptT: performance.now() / 1000 };
+  pl.air.tiny = airLeft() < AIR_TINY && !pl.wallRide;
   { const s0 = st(); if (s0) s0.jumps[pl.air.tier]++; }
   pl.crouch = 0; pl.carve = null;
   if (S.combo) S.combo.groundT = 0;
@@ -1998,15 +2008,16 @@ function land(h) {
   if (psi > 0.35) flash('OFF-ANGLE', '#ffb347');
   const sloppy = psi > 0.35;
   // spin + air bonuses
-  const deg = Math.round(Math.abs(pl.spinTot) / Math.PI) * 180;
-  if (deg >= 180) { addTrick(deg + ' Spin', { 180: 100, 360: 250, 540: 500, 720: 900, 900: 1400 }[deg] || 2000); if (deg >= 540) goal('spin'); }
+  const scoreAir = pl.airT >= AIR_SCORE, deg = Math.round(Math.abs(pl.spinTot) / Math.PI) * 180;
+  if (deg >= 180 && scoreAir) { addTrick(deg + ' Spin', { 180: 100, 360: 250, 540: 500, 720: 900, 900: 1400 }[deg] || 2000); if (deg >= 540) goal('spin'); }
   if (pl.airT > 1.6 && S.combo) addTrick('Big Air', 250);
   for (const gp of GAPS) if (pl.launchShape === gp.from && pl.x >= gp.toX[0] && pl.x <= gp.toX[1]) addTrick(gp.name, gp.pts);
   if (S.combo && S.combo.entries.some(e => e.show)) goal('show');
-  if (S.combo && !sloppy && beatDist() < 0.09 && clock - pl.lastBeat > 0.5) { S.combo.bonus++; pl.lastBeat = clock; flash('ON BEAT +1x', '#ff3d7f'); SFX.beat(); }
+  if (S.combo && scoreAir && !sloppy && beatDist() < 0.09 && clock - pl.lastBeat > 0.5) { S.combo.bonus++; pl.lastBeat = clock; flash('ON BEAT +1x', '#ff3d7f'); SFX.beat(); }
   pl.air = null; pl.st = 'ground'; pl.vl = 0;  pl.vyT = 0; pl.spinTot = 0; pl.fatigue = 0;
   const imp = clamp(-vn / 14, 0, 1); SFX.land(imp); shake = Math.max(shake, imp * 0.25); spark(pl.x, pl.y, pl.z, 4 + imp * 12 | 0, 2, 1.5);
   if (S.combo) S.combo.groundT = 0;
+  if (pl.bufSwipe) { const b = pl.bufSwipe; pl.bufSwipe = null; if (clock - b.t < 0.9 && pl.st === 'ground') { b.g.t0 = performance.now() / 1000 - 0.12; groundSwipe(b.g); } }
 }
 function startGrind(r, t) {
   endFocus();
@@ -2198,8 +2209,8 @@ function tutorStep(dt) {
   if (T.obj !== null && !T.objDone && tutDone(T, T.obj)) { T.objDone = true; banner('NICE!', TUT[T.obj].last ? '' : 'Ride on to the next sign', '#7cff6b'); SFX.chime(5); }
   // context cards
   const sub = k => { if (!T.seen[k]) { T.seen[k] = 1; if (TUT_SUB[k].freeze) T.freeze = TUT_SUB[k].freeze; showCard(T, TUT_SUB[k]); return true; } return false; };
-  if (T.obj === 4 && pl.st === 'air' && pl.air && !pl.air.start && sub('airA')) return;
-  if (T.obj === 4 && pl.st === 'air' && pl.air && pl.air.start && !pl.air.sp && sub('airB')) return;
+  if (T.obj === 4 && stuntsOpen() && !pl.air.start && sub('airA')) return;
+  if (T.obj === 4 && stuntsOpen() && pl.air.start && !pl.air.sp && liveOffers(pl.air).length && sub('airB')) return;
   if (T.obj === 5 && pl.st === 'grind' && sub('grind')) return;
   if (T.obj === 6 && pl.wallRide && sub('wall')) return;
   if (T.obj === 8 && pl.st === 'track' && sub('track')) return;
@@ -2414,13 +2425,13 @@ const QNAME = {};
 let stuntK = 0;
 function drawHUD(dt) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H);
-  const u = UI, pulse = Math.pow(1 - beatPhase(), 5), stunting = pl.st === 'air' && !!pl.air && mode === 'play';
+  const u = UI, pulse = Math.pow(1 - beatPhase(), 5), stunting = mode === 'play' && stuntsOpen();
   stuntK += ((stunting ? 1 : 0) - stuntK) * (1 - Math.exp(-(dt || 0.016) * 6));
   if (stuntK > 0.02) { const gr = ctx.createRadialGradient(W / 2, H / 2, MIN * 0.3, W / 2, H / 2, Math.max(W, H) * 0.72); gr.addColorStop(0, 'rgba(10,6,24,0)'); gr.addColorStop(1, `rgba(10,6,24,${0.62 * stuntK})`); ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H); }
   // speed lines
   const sp = pl.st === 'air' ? Math.hypot(pl.vx, pl.vz) : Math.abs(pl.v || 0);
   if (sp > 10) { ctx.strokeStyle = `rgba(255,255,255,${clamp((sp - 10) / 10, 0, 0.5)})`; ctx.lineWidth = 2; ctx.beginPath(); for (let i = 0; i < 14; i++) { const a = rand(0, TAU), r0 = MIN * rand(0.45, 0.6); ctx.moveTo(W / 2 + Math.cos(a) * r0, H / 2 + Math.sin(a) * r0); ctx.lineTo(W / 2 + Math.cos(a) * r0 * 1.6, H / 2 + Math.sin(a) * r0 * 1.6); } ctx.stroke(); }
-  if (pl.st === 'air' && pl.air) drawPrompts();
+  if (stuntsOpen()) drawPrompts();
   if (!stunting) {
   txt(fmt(S.score), 16 * u, 30 * u, 34 * u, '#fff');
   txt('BEST ' + fmt(Math.max(best, S.score)), 18 * u, 56 * u, 14 * u, '#ffd23f');

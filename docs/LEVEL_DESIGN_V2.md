@@ -124,5 +124,8 @@ These need their own rig, controls and tuning, so each one is a mode, not a leve
 Shared groundwork: split the current skater into a `rider` interface (rig, pose, ground controls, trick tree) so modes
 plug into the same levels, HUD, goals and update flow.
 
+## 5b. Small hops (v0.26)
+Jumps with under 0.65 s of predicted airtime (a minimum-charge hop is ~0.55 s) offer no stunts at all and score nothing (spins / on-beat need 0.6 s). A kick swipe released during such a hop is buffered and fires on landing. During any jump, the starting tricks only show while ≥0.3 s of air remains, and each special only while there's enough air to input and land it.
+
 ## 6. Tuning stats
 Pause → EXPORT STATS shows JSON (current run + last 30 saved runs in localStorage `ku_stats_v1`): trick counts/points, special attempts by type and difficulty (tries / ok / seconds used), every grind (length, fatigue, balance hits, how it ended: balance / jump / hop / end / hazard), focus release offsets vs the charge-full moment, bails, knocks, kicks + average strength, jump tiers, wasted / off-angle landings. Paste it back to tune.
