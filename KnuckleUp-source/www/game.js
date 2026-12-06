@@ -1469,7 +1469,9 @@ function pDown(id, x, y) {
   if (showTrickHard()) { const t = trickHardGeom(); if (x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h) { settings.stuntSlow = true; saveSettings(); banner('STUNT SLOW-MO ON', 'Time slows once you start a trick', '#3df5ff'); return; } }
   if (pl.st === 'air' && pl.wallRide && inBtn(x, y) && !input.btn) { input.btn = { id, t0: clock }; return; }
   if (S.tutor && S.tutor.freeze === 'pick' && !(pl.st === 'air' && pl.air)) S.tutor.freeze = null;
-  if (pl.st === 'air' && airTap(x, y)) { g.done = true; input.gestures.set(id, g); return; }
+  curTapId = id;
+  if (pl.st === 'air' && airTap(x, y)) { curTapId = null; g.done = true; input.gestures.set(id, g); return; }
+  curTapId = null;
   if ((pl.st === 'ground' || pl.st === 'track') && inKick(x, y)) { doKick(0, 0, 0.7); S.seenKick = true; return; }
   if (inStrip(x, y) && !input.steer) { input.steer = { id, x0: x, peak: x, dir: 0, val: 0, max: 0 }; return; }
   // The left-centre jump pad is a ground control only. In the air, both thumbs
@@ -1641,14 +1643,17 @@ function offerFor(start, tier, q) {
 const nowS = () => performance.now() / 1000;
 function quadOf(x, y) { return (y < H / 2 ? 'T' : 'B') + (x < W / 2 ? 'L' : 'R'); }
 function quadCentre(q) { return [W * (q[1] === 'L' ? 0.25 : 0.75), H * (q[0] === 'T' ? 0.27 : 0.73)]; }
-function rollDirs(A) { A.rolls = {}; for (const q of QUADS) A.rolls[q] = Math.floor(Math.random() * 8) * Math.PI / 4; }
+function rollDirs(A) { A.rolls = {}; for (const q of QUADS) { const inA = Math.atan2(q[0] === 'T' ? -1 : 1, q[1] === 'L' ? 1 : -1); A.rolls[q] = Math.round((inA + (Math.random() * 2 - 1) * Math.PI / 2) / (Math.PI / 4)) * Math.PI / 4; } }
+let curTapId = null;
 function offers(A) { return A.start ? QUADS.filter(q => q !== A.lastQ).map(q => offerFor(A.start, A.tier, q)) : []; }
 function queueTrick(name, pts, anim, dur, show, pose) {
   const A = pl.air; A.queue.push({ anim, dur, award: { name, pts, show, pose } }); A.chain++; A.promptT = nowS();
   flash(name.toUpperCase(), show ? '#ffd23f' : '#3df5ff'); SFX.whoosh(!!show); SFX.tick(A.chain);
   if (show) { SFX.show(); shake = 0.3; startShowFocus(); }
 }
+let curTapX = null, curTapY = null;
 function airTap(x, y) {
+  curTapX = x; curTapY = y;
   const A = pl.air; if (!A || pl.st !== 'air') return false;
   if (A.sp) { spTap(x, y); return true; }
   const q = quadOf(x, y);
@@ -1664,18 +1669,22 @@ function airSwipe(dir) {
   pl.spinQ += (dir === 'L' ? 1 : -1) * Math.PI; SFX.whoosh(false);
 }
 // ---- specials ----
-const SP_CFG = {
-  arrow: { need: [0.2, 0.3, 0.4], tol: [40, 28, 18], lim: [1.7, 1.25, 0.95] },
-  loop: { n: [4, 6, 8], step: [0.17, 0.14, 0.11], turn: [55, 85, 115], hit: [0.09, 0.072, 0.056], lim: [2.4, 2.8, 3.1] },
-  star: { need: [5, 9, 14], lim: [1.8, 2.0, 2.2] },
-  target: { n: [3, 5, 7], life: [1.0, 0.78, 0.58], r: [46, 36, 27] },
+const SP_CFG = { // all follow-ups are one motion that can start on the button you pressed
+  arrow: { need: [0.13, 0.17, 0.21], tol: [52, 40, 30], lim: [1.8, 1.5, 1.2] },
+  loop: { n: [2, 3, 4], step: [0.24, 0.22, 0.2], turn: [35, 55, 75], hit: [0.12, 0.1, 0.085], lim: [2.0, 1.8, 1.6] },
+  star: { need: [4, 7, 10], lim: [2.0, 2.2, 2.4] },
+  target: { n: [3, 4, 5], life: [1.3, 1.05, 0.85], r: [64, 54, 44] },
 };
 function beginSpecial(o) {
   const A = pl.air, d = o.diff, ang = (A.rolls && A.rolls[o.q]) || 0, sp = { o, t0: nowS(), anch: {} };
   A.sp = sp;
   if (o.type === 'square') { finishSpecial(true); return; }
+  const [bx, by] = quadCentre(o.q), px = sp.px = curTapX !== null ? curTapX : bx, py = sp.py = curTapY !== null ? curTapY : by; sp.gid = curTapId; if (curTapId !== null) sp.anch[curTapId] = [px, py];
   if (o.type === 'arrow') { const c = SP_CFG.arrow; sp.ang = ang; sp.need = c.need[d] * Math.max(W, H); sp.tol = c.tol[d] * Math.PI / 180; sp.lim = c.lim[d]; sp.prog = 0; }
-  if (o.type === 'loop') { const c = SP_CFG.loop; sp.lim = c.lim[d]; sp.hit = c.hit[d] * MIN; sp.idx = 0; const pts = []; let x = W * 0.5, y = H * 0.5, a = ang; pts.push([x, y]); for (let i = 0; i < c.n[d]; i++) { if (i) a += (Math.random() < 0.5 ? -1 : 1) * c.turn[d] * (0.6 + 0.4 * Math.random()) * Math.PI / 180; let nx = x + Math.cos(a) * c.step[d] * MIN * 1.5, ny = y - Math.sin(a) * c.step[d] * MIN * 1.5; if (nx < W * 0.12 || nx > W * 0.88 || ny < H * 0.15 || ny > H * 0.85) { a += Math.PI; nx = x + Math.cos(a) * c.step[d] * MIN * 1.5; ny = y - Math.sin(a) * c.step[d] * MIN * 1.5; } x = clamp(nx, W * 0.1, W * 0.9); y = clamp(ny, H * 0.12, H * 0.88); pts.push([x, y]); } sp.pts = pts; }
+  if (o.type === 'loop') { // one smooth swipe from where you pressed: gentle arc (easy) to S-curve (hard)
+    const c = SP_CFG.loop; sp.lim = c.lim[d]; sp.hit = c.hit[d] * MIN; sp.idx = 1; const pts = [[px, py]]; let x = px, y = py, a = ang, sg = Math.random() < 0.5 ? 1 : -1;
+    for (let k = 0; k < c.n[d]; k++) { if (k) { a += sg * c.turn[d] * Math.PI / 180; if (d > 0) sg = -sg; } const st = c.step[d] * MIN; let nx = x + Math.cos(a) * st, ny = y - Math.sin(a) * st; if (nx < W * 0.08 || nx > W * 0.92) { a = Math.PI - a; nx = x + Math.cos(a) * st; } if (ny < H * 0.1 || ny > H * 0.9) { a = -a; ny = y - Math.sin(a) * st; } x = clamp(nx, W * 0.06, W * 0.94); y = clamp(ny, H * 0.08, H * 0.92); pts.push([x, y]); }
+    sp.pts = pts; }
   if (o.type === 'star') { const c = SP_CFG.star; sp.need = c.need[d]; sp.lim = c.lim[d]; sp.got = 0; }
   if (o.type === 'target') { const c = SP_CFG.target; sp.n = c.n[d]; sp.life = c.life[d]; sp.r = c.r[d] * UI; sp.got = 0; sp.lim = 99; spNextTarget(sp); }
   A.queue.push({ anim: 'windup', dur: 9, loop: true }); SFX.show(); flash(o.name.toUpperCase() + '!', DIFF[d].col);
@@ -1691,19 +1700,18 @@ function finishSpecial(ok) {
 }
 function spFeedPoint(x, y, id) {
   const sp = pl.air && pl.air.sp; if (!sp) return;
-  if (sp.o.type === 'loop') { const p = sp.pts[sp.idx]; if (Math.hypot(x - p[0], y - p[1]) < sp.hit) { sp.idx++; SFX.tick(sp.idx); if (sp.idx >= sp.pts.length) finishSpecial(true); } }
+  if (sp.o.type === 'loop') { for (let k = sp.pts.length - 1; k >= sp.idx; k--) { const p = sp.pts[k]; if (Math.hypot(x - p[0], y - p[1]) < sp.hit && (k === sp.idx || k === sp.idx + 1)) { sp.idx = k + 1; SFX.tick(sp.idx); if (sp.idx >= sp.pts.length) finishSpecial(true); break; } } }
   else if (sp.o.type === 'arrow') {
     if (!sp.anch[id]) sp.anch[id] = [x, y];
     const a = sp.anch[id], dx = x - a[0], dy = -(y - a[1]), along = dx * Math.cos(sp.ang) + dy * Math.sin(sp.ang), perp = Math.abs(-dx * Math.sin(sp.ang) + dy * Math.cos(sp.ang));
     sp.prog = Math.max(sp.prog, clamp(along / sp.need, 0, 1));
-    if (along > 20 * UI && Math.atan2(perp, along) > sp.tol + 0.25) sp.anch[id] = [x, y]; // wandered off the bar: restart from here
-    else if (along >= sp.need && Math.atan2(perp, along) <= sp.tol) finishSpecial(true);
+    if (along >= sp.need * 0.92 && Math.atan2(perp, along) <= sp.tol) finishSpecial(true);
   }
 }
 function spTap(x, y) {
   const sp = pl.air.sp; if (!sp) return;
   if (sp.o.type === 'star') { sp.got++; SFX.tick(Math.min(8, sp.got)); spark(pl.x, pl.y + 0.5, pl.z, 4, 1.5, 3); if (sp.got >= sp.need) finishSpecial(true); }
-  else if (sp.o.type === 'target') { if (Math.hypot(x - sp.tx, y - sp.ty) < sp.r * 1.3) { sp.got++; SFX.tick(sp.got); spark(pl.x, pl.y + 0.5, pl.z, 5, 1.5, 3); if (sp.got >= sp.n) finishSpecial(true); else spNextTarget(sp); } }
+  else if (sp.o.type === 'target') { if (Math.hypot(x - sp.tx, y - sp.ty) < sp.r * 1.45) { sp.got++; SFX.tick(sp.got); spark(pl.x, pl.y + 0.5, pl.z, 5, 1.5, 3); if (sp.got >= sp.n) finishSpecial(true); else spNextTarget(sp); } }
   else spFeedPoint(x, y, 'tap' + Math.random());
 }
 function spUpdate() {
@@ -1777,20 +1785,20 @@ function drawPrompts() {
     rrect(W * 0.3, 14 * u, W * 0.4, 10 * u, 5 * u); ctx.fillStyle = '#00000088'; ctx.fill(); rrect(W * 0.3, 14 * u, W * 0.4 * clamp(left, 0, 1), 10 * u, 5 * u); ctx.fillStyle = D.col; ctx.fill();
     txt(o.name.toUpperCase(), W / 2, 40 * u, 20 * u, D.col, 'center');
     if (o.type === 'arrow') {
-      const c = Math.cos(sp.ang), s = Math.sin(sp.ang), L = sp.need, x0 = W / 2 - c * L / 2, y0 = H / 2 + s * L / 2;
-      ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(-sp.ang);
-      rrect(-L / 2, -26 * u, L, 52 * u, 26 * u); ctx.fillStyle = '#00000066'; ctx.fill(); ctx.lineWidth = 4 * u; ctx.strokeStyle = D.col; ctx.stroke();
-      rrect(-L / 2, -26 * u, L * sp.prog, 52 * u, 26 * u); ctx.fillStyle = D.col + 'aa'; ctx.fill();
-      for (let i = 0; i < 4; i++) { const ox = -L / 2 + L * ((i / 4 + clock * 0.8) % 1); ctx.beginPath(); ctx.moveTo(ox - 10 * u, -14 * u); ctx.lineTo(ox + 6 * u, 0); ctx.lineTo(ox - 10 * u, 14 * u); ctx.lineWidth = 5 * u; ctx.strokeStyle = '#fff'; ctx.stroke(); }
-      ctx.restore(); txt('SWIPE THIS WAY', W / 2, H / 2 + 50 * u, 15 * u, '#fff', 'center');
+      const L = sp.need * 1.15; ctx.save(); ctx.translate(sp.px, sp.py); ctx.rotate(-sp.ang);
+      rrect(-30 * u, -30 * u, L + 60 * u, 60 * u, 30 * u); ctx.fillStyle = '#00000066'; ctx.fill(); ctx.lineWidth = 4 * u; ctx.strokeStyle = D.col; ctx.stroke();
+      rrect(-30 * u, -30 * u, 60 * u + L * sp.prog, 60 * u, 30 * u); ctx.fillStyle = D.col + 'aa'; ctx.fill();
+      for (let i = 0; i < 3; i++) { const ox = L * ((i / 3 + clock * 0.9) % 1); ctx.beginPath(); ctx.moveTo(ox - 10 * u, -16 * u); ctx.lineTo(ox + 8 * u, 0); ctx.lineTo(ox - 10 * u, 16 * u); ctx.lineWidth = 6 * u; ctx.strokeStyle = '#fff'; ctx.stroke(); }
+      ctx.beginPath(); ctx.moveTo(L + 4 * u, -26 * u); ctx.lineTo(L + 40 * u, 0); ctx.lineTo(L + 4 * u, 26 * u); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill();
+      ctx.restore(); txt('DRAG THIS WAY', sp.px, sp.py + (sp.py > H / 2 ? -48 : 52) * u, 15 * u, '#fff', 'center');
     } else if (o.type === 'loop') {
-      ctx.lineWidth = 8 * u; ctx.lineCap = 'round'; ctx.setLineDash([16, 14]); ctx.strokeStyle = '#ffffff88'; ctx.beginPath(); sp.pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); ctx.setLineDash([]);
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = sp.hit * 1.4; ctx.strokeStyle = '#ffffff30'; ctx.beginPath(); sp.pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); ctx.lineWidth = 6 * u; ctx.setLineDash([14, 12]); ctx.strokeStyle = '#ffffffaa'; ctx.stroke(); ctx.setLineDash([]);
       if (sp.idx > 0) { ctx.strokeStyle = D.col; ctx.beginPath(); for (let i = 0; i < sp.idx; i++) { const p = sp.pts[i]; i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); } ctx.stroke(); }
       sp.pts.forEach((p, i) => { const cur = i === sp.idx; ctx.beginPath(); ctx.arc(p[0], p[1], (cur ? sp.hit : sp.hit * 0.45), 0, TAU); ctx.fillStyle = i < sp.idx ? D.col : cur ? '#ffd23f' : '#ffffffaa'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = OUT; ctx.stroke(); });
-      txt(sp.idx ? 'KEEP TRACING' : 'START HERE', sp.pts[0][0], sp.pts[0][1] - sp.hit - 12 * u, 14 * u, '#ffd23f', 'center');
+      const e = sp.pts[sp.pts.length - 1]; txt('ONE SWIPE ALONG THE PATH', W / 2, H - 36 * u, 15 * u, '#fff', 'center'); txt('END', e[0], e[1] - sp.hit - 10 * u, 13 * u, '#ffd23f', 'center');
     } else if (o.type === 'star') {
       const r = 46 * u * (1 + 0.15 * Math.sin(clock * 30)); ctx.save(); ctx.shadowColor = D.col; ctx.shadowBlur = 24 * u; shapePath('star', W / 2, H / 2, r, 0); ctx.fillStyle = D.col; ctx.fill(); ctx.restore(); ctx.lineWidth = 5 * u; ctx.strokeStyle = OUT; ctx.stroke();
-      txt(sp.got + '/' + sp.need, W / 2, H / 2 + 2, 22 * u, OUT, 'center', 'Bangers', false); txt('MASH IT! TAP ANYWHERE', W / 2, H / 2 + 70 * u, 16 * u, '#fff', 'center');
+      txt(sp.got + '/' + sp.need, W / 2, H / 2 + 2, 22 * u, OUT, 'center', 'Bangers', false); txt('MASH ANYWHERE ON THE SCREEN!', W / 2, H / 2 + 70 * u, 16 * u, '#fff', 'center');
     } else if (o.type === 'target') {
       const k = clamp((nowS() - sp.tt) / sp.life, 0, 1); for (const f of [1, 0.66, 0.33]) { ctx.beginPath(); ctx.arc(sp.tx, sp.ty, sp.r * f, 0, TAU); ctx.fillStyle = f === 0.66 ? '#ffffff' : D.col; ctx.fill(); ctx.lineWidth = 3 * u; ctx.strokeStyle = OUT; ctx.stroke(); }
       ctx.beginPath(); ctx.arc(sp.tx, sp.ty, sp.r * 1.3, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - k)); ctx.lineWidth = 5 * u; ctx.strokeStyle = '#fff'; ctx.stroke();
@@ -2162,7 +2170,7 @@ const TUT = [
 ];
 const TUT_SUB = {
   airA: { t: 'TRICKS', b: 'You are in the air! Time is frozen for now. Tap any QUARTER of the screen to start a trick: Kickflip, Heelflip, Pop Shove-It or Nose Hook. Your board has to finish the trick before you land, or it is wasted.', task: 'Tap a quarter to pick your first trick', freeze: 'pick' },
-  airB: { t: 'SPECIALS', b: 'Tap the SAME quarter again to repeat your trick (double, triple). The other quarters now show SPECIALS. Size + colour = difficulty: big green = easy, amber = tricky, small red = hard. The SHAPE says what comes next: SQUARE = nothing, just tap it. BLOCK ARROW = swipe along the bar that appears, that way. SQUIGGLE = trace the dotted path from the start dot. STAR = mash anywhere until the count is full. TARGET = tap each target as it pops up. Harder specials only appear on bigger jumps, and some need more air to finish, so use the kicker and FOCUS.', task: 'Pick your next trick', freeze: 'pick' },
+  airB: { t: 'SPECIALS', b: 'Tap the SAME quarter again to repeat your trick (double, triple). The other quarters now show SPECIALS. Size + colour = difficulty: big green = easy, amber = tricky, small red = hard. The SHAPE says what comes next: SQUARE = just tap it. BLOCK ARROW = press it and drag that way. SQUIGGLE = press it and swipe along the path in one go. STAR = mash anywhere on the screen. TARGET = tap each big target as it pops up. Harder specials only appear on bigger jumps, and some need more air to finish, so use the kicker and FOCUS.', task: 'Pick your next trick', freeze: 'pick' },
   grind: { t: 'BALANCE', b: 'Yellow BALANCE targets pop up while you grind. Tap each one before its ring runs out. The longer you grind without touching the ground, the faster and smaller they get (watch RAIL FATIGUE). Miss one and you pop off.', task: 'Tap the first balance target', freeze: 'balance' },
   wall: { t: 'ON THE WALL', b: 'Flick UP to push along the wall. Press JUMP to leap off with extra height, or swipe sideways to pop off. Once you are falling, your board rights itself, so give yourself some air before you land.' },
   track: { t: 'GLUED ON', b: 'No matter which way is up, keep any speed going WITH the arrows and you stay stuck to the surface. Swipe sideways to drift across it: the yellow guard rails stop you falling off. JUMP to leave.' },

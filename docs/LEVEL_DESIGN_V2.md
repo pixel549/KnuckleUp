@@ -92,7 +92,8 @@ track, the wireform ramps are long looping grinds. The actual steel ball still r
   (grind seconds since you last touched the ground), so ~10 s is doable and rail-to-rail circling can't go on forever. Missing one = lose balance and pop off.
 - **Stunts**: tap a big quarter to start (Kickflip / Heelflip / Shove-It / Nose Hook). The quarter you last tapped repeats the starting trick.
   The other three quarters show specials at their centre: size + colour = difficulty (green / amber / red), shape = follow-up
-  (square none, block arrow swipe along a bar, squiggle trace, star mash, target tap pop-ups). Offers are fixed per (starting trick, jump tier, quarter);
+  (square none, block arrow = press it and drag that way, squiggle = press it and swipe along a short path in one go, star = mash anywhere, target = tap big pop-up targets).
+  v0.24 made every follow-up one motion from the button you pressed, with inward-pointing directions and bigger, slower targets. Offers are fixed per (starting trick, jump tier, quarter);
   arrow directions, squiggles and target positions re-roll every attempt. Jump tier: hop / full charge or ramp air / focus or big air.
   While stunting the HUD hides, a vignette fades in and the camera pulls back with speed.
 - **Tutorial** level (menu → TUTORIAL): ten stations. Each card's objective must be done 3 times before the next card appears.
