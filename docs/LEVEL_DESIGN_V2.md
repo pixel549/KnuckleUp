@@ -84,6 +84,17 @@ track, the wireform ramps are long looping grinds. The actual steel ball still r
 - Secrets: the upper mini-playfield (wireform end); the saucer kickout (hidden portal under the ramp).
 - Letters: T-I-L-T-!.
 
+### 2.6 Dentist's Office — "the floor belongs to the Teefies"
+*Philosophy:* a level about territory. The floor is hostile, the furniture is safe, and the goal is to take the high ground and then the throne.
+- **Teefies** (sentient teeth, ~2/10 of player top speed): look for each other; 3+ together form a pack that rushes and lunges at a player on the floor;
+  a lone Teefy flees. They can't climb (any step over 0.35), bump into walls and each other (daze), fall over after missed lunges and get back up.
+  A lunge that connects knocks you over; the hand shoos them off and they scatter for ~5 s before regrouping. Ride into one at speed to bowl it.
+- **Route up**: low shelf → steel table → instrument tray → counter → lightbox ramp → upper cabinet A → grind the lamp arm → upper cabinet B (only way there).
+  Stranded Teefies on the table, counter and both cabinets flee you and only jump off when cornered (or bowled).
+- **King Teefy**: when every Teefy is on the floor, the compartment beside cabinet B opens. Knock the King off and his toothbrush-head crown goes on
+  your hand; every Teefy then follows at a distance, bows when you stop, dives out of your path, and only trips you by accident.
+- Floss Loop (anti-grav), letters T-E-E-F-Y, secrets behind the dentist and on cabinet B's top shelf.
+
 ## 3. Controls, stunts and feel (v0.22 pass)
 - **Kick dead zone** (Settings, default 18°) and **swipe mode** (Mixed / Split). Optional **180 button** under JUMP.
 - **Camera**: distance Close / Mid / Far / High angle; side Back of hand / Palm side / Auto (swings to the outside of turns).

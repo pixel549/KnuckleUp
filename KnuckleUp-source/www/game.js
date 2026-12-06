@@ -633,7 +633,7 @@ function closeLevel(def) { finishLetters(def); endLevel(); }
   const glowRing = prop(new T3.TorusGeometry(52.2, 0.18, 6, 96), new T3.MeshBasicMaterial({ color: 0x54e6b2 }), 0, 0.15, 0, Math.PI / 2, 0, 0, 0);
   prop(new T3.SphereGeometry(70, 32, 16, 0, TAU, 0, Math.PI / 2), new T3.MeshBasicMaterial({ color: 0x120b22, side: T3.BackSide }), 0, 24, 0, 0, 0, 0, 0);
   // central saucer dais with a ring rail around its plateau
-  const dais = lMound(0, 0, 18, 3.2, 9, { name: 'Dais' }); const dprof = [new T3.Vector2(0, 3.2)]; for (let i = 0; i <= 14; i++) { const r = 9 + 9 * i / 14; dprof.push(new T3.Vector2(r, Math.max(0.02, dais.fn(r + OX, OZ)))); }
+  const dais = lMound(0, 0, 18, 3.2, 9, { name: 'Dais' }); const dprof = [new T3.Vector2(0.02, 3.2)]; for (let i = 0; i <= 14; i++) { const r = 9 + 9 * i / 14; dprof.push(new T3.Vector2(r, Math.max(0.02, dais.fn(r + OX, OZ)))); }
   const dm = mesh(new T3.LatheGeometry(dprof, 64), toon(0x6650a4), 0.06); dm.position.set(OX, 0, OZ); dm.material.side = T3.DoubleSide;
   const dr = []; for (let i = 0; i < 28; i++) { const a = i / 28 * TAU; dr.push([Math.cos(a) * 9.3, 3.26, Math.sin(a) * 9.3]); } lRailPath('Dais Ring', dr, { closed: true });
   const holo = prop(new T3.IcosahedronGeometry(3, 1), new T3.MeshBasicMaterial({ color: 0x54e6b2, wireframe: true }), 0, 9, 0, 0, 0, 0, 0);
@@ -919,6 +919,209 @@ function closeLevel(def) { finishLetters(def); endLevel(); }
       return [0, 5 - 5 * Math.sin(a), 228 - 5 * Math.cos(a), 0, Math.sin(a), Math.cos(a)]; } }, { w: 3.2, speed: 12, closed: true }); }
   lSecret('Hall Rafters', 6, 4.8, 169.5, 3); lSecret('Behind The Wall', 27.5, 1.2, 190, 3);
   def.L = [[0, 1.2, 30], [0, 4.4, 116], [-6, 1.4, 153], [19.5, 5, 190], [0, 13.4, 238]];
+  closeLevel(def);
+}
+/* ---------- 8. DENTIST'S OFFICE: the Teefies ----------
+   Floor = Teefy territory. Teefies are goofy sentient teeth: they look for each other, and once 3+ are together the
+   pack rushes the player (at ~2/10 of player top speed) and lunges. A lone Teefy flees. They can't climb (any step
+   over 0.35), so the steel tables' low shelves, the counter, the cabinets and the lamp are safe ground.
+   Route up: shelf → table → instrument tray → counter → lightbox ramp → upper cabinet A → grind the lamp arm →
+   upper cabinet B (only reachable that way). Chase every elevated Teefy down to the floor and the King's
+   compartment opens beside cabinet B. Knock the King off his throne to take his toothbrush crown: from then on the
+   Teefies follow you at a safe distance, worship you when you stop, and dive out of your way. */
+let crownMesh = null;
+{
+  const def = levelDef({ name: "Dentist's Office", hook: 'Sentient teeth guard the floor. Climb to the King Teefy.', b: [-60, 60, -45, 45], s: [0, -36, 0], color: 0xdff3ef, sky: 0x1d2b33, fog: 0x2c3e47, fogNear: 110, fogFar: 320, word: 'TEEFY',
+    goals: [['s1', 'High Score: 10,000'], ['handy', 'Collect T-E-E-F-Y'], ['teefy', 'Chase every Teefy down to the floor'], ['king', "Claim the King Teefy's crown"], ['secret', 'Find both secrets'], ['rail', 'Grind the lamp'], ['spin', 'Land a 540'], ['c6', 'Land a 6-trick combo']] }, 2200, 0);
+  const ox = OX, oz = OZ;
+  const tileT = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#a9d9cf'; g.fillRect(0, 0, w, h); g.strokeStyle = '#7fb8ad'; g.lineWidth = 3; g.strokeRect(1, 1, 62, 62); g.strokeRect(65, 1, 62, 62); g.strokeRect(1, 65, 62, 62); g.strokeRect(65, 65, 62, 62); }, 30, 22);
+  prop(new T3.PlaneGeometry(120, 90), toon(0xffffff, tileT), 0, 0.01, 0, -Math.PI / 2, 0, 0, 0);
+  shell(def, toon(0xa8d8cf), 30, 0xf2f7f6);
+  prop(new T3.PlaneGeometry(26, 7), new T3.MeshBasicMaterial({ map: labelTex('FLOSS DAILY!', '#ffffff', '#287f91', 512, 140) }), 0, 22, 44.8, 0, Math.PI, 0, 0);
+  prop(new T3.PlaneGeometry(22, 12), new T3.MeshBasicMaterial({ color: 0x9fd8ff }), -59.8, 18, -10, 0, Math.PI / 2, 0, 0);
+  const steel = toon(0xc9d6e3), steelD = toon(0x8a98a8), wood = toon(0xe8d5b5), cab = toon(0xf7f3ea);
+  // steel tables: low shelf ring (ollie-able, Teefy-proof) + table top
+  const table = (x0, x1, z0, z1) => { boxMesh(lB(x0 - 2, x1 + 2, z0 - 2, z1 + 2, 1.4, { name: 'Low Shelf' }), steelD, 0.06); boxMesh(lB(x0, x1, z0, z1, 3.6, { name: 'Steel Table' }), steel, 0.08); lRail('Table Edge', [x0, 3.65, z1], [x1, 3.65, z1], { noLegs: true, th: 0.1 }); };
+  table(-52, -36, -10, 6); table(36, 52, -20, -4);
+  boxMesh(lB(-50, -40, 8, 18, 5.0, { name: 'Instrument Tray' }), steel, 0.08);
+  for (let i = 0; i < 4; i++) prop(new T3.BoxGeometry(0.3, 0.3, 3), 0x9aa7b5, -48 + i * 2.5, 5.2, 13, 0, 0.2 * i, 0, 0.02);
+  boxMesh(lB(-60, -30, 20, 30, 6.5, { name: 'Counter' }), wood, 0.1);
+  rampAny(lRZ(30, 38, -42, -34, 1, linF(11, 8, 6.5), { name: 'Lightbox' }), toon(0xdff6ff), 0.08);
+  prop(new T3.PlaneGeometry(7.5, 8.9), new T3.MeshBasicMaterial({ color: 0xffffff }), -38, 8.82, 34, -Math.PI / 2 - 0.51, 0, 0, 0);
+  boxMesh(lB(-42, -20, 38, 45, 11, { name: 'Upper Cabinet A' }), cab, 0.1); boxMesh(lB(20, 42, 38, 45, 11, { name: 'Upper Cabinet B' }), cab, 0.1);
+  for (const x of [-37, -26, 26, 37]) prop(new T3.BoxGeometry(0.6, 0.4, 0.2), 0x8a98a8, x, 8, 37.85, 0, 0, 0, 0);
+  // the dentist's big swivelly lamp: its arm is the only way from cabinet A to cabinet B
+  const lampPts = [[-21, 11.5, 41], [-11, 14, 34], [0, 15.5, 28], [11, 14, 34], [21, 11.5, 41]];
+  lRailPath('Lamp Arm', lampPts, { th: 0.18 });
+  for (let i = 1; i < lampPts.length; i++) { const a = lampPts[i - 1], b = lampPts[i], m = mesh(new T3.CylinderGeometry(0.42, 0.42, 1, 10), steelD, 0.04); m.userData.ghostOK = true; const va = new T3.Vector3(a[0] + ox, a[1] - 0.6, a[2] + oz), vb = new T3.Vector3(b[0] + ox, b[1] - 0.6, b[2] + oz); m.position.lerpVectors(va, vb, 0.5); m.scale.y = va.distanceTo(vb); m.quaternion.setFromUnitVectors(new T3.Vector3(0, 1, 0), vb.clone().sub(va).normalize()); }
+  const lamp = group(0, 13.4, 27); lamp.userData.ghostOK = true; mesh(new T3.CylinderGeometry(0.3, 0.3, 1.6, 8), steelD, 0.03, lamp).position.y = 0.9;
+  const shade = mesh(new T3.SphereGeometry(2.4, 18, 10, 0, TAU, 0, Math.PI / 2), steel, 0.06, lamp); shade.rotation.x = Math.PI; shade.scale.set(1.4, 0.7, 1);
+  mesh(new T3.CircleGeometry(2.1, 20), new T3.MeshBasicMaterial({ color: 0xfff6c8 }), 0, lamp).rotation.x = Math.PI / 2;
+  prop(new T3.CylinderGeometry(0.6, 9, 13, 20, 1, true), new T3.MeshBasicMaterial({ color: 0xfff6c8, transparent: true, opacity: 0.07, side: T3.DoubleSide, depthWrite: false }), 0, 7, 25, 0, 0, 0, 0);
+  lMover((dt, t) => { lamp.rotation.y = Math.sin(t * 0.5) * 0.25; lamp.rotation.z = Math.sin(t * 0.37) * 0.06; });
+  // dentist chair + patient (patient is set dressing; the chair is a big block the Teefies route round)
+  boxMesh(lB(-5, 5, -2, 22, 6, { name: 'Dentist Chair' }), toon(0x3d7dff), 0.1);
+  { const p = group(0, 6, 0); p.userData.ghostOK = true; const shirt = toon(0xff8c42), skinP = toon(0xf1c27d), jeans = toon(0x3b5b92);
+    for (const sx of [-1.4, 1.4]) { mesh(new T3.BoxGeometry(2.2, 2, 9), jeans, 0.06, p).position.set(sx, 1, 2); mesh(new T3.BoxGeometry(2.2, 2.6, 1.6), toon(0x39415c), 0.05, p).position.set(sx, 1.6, -2.6); }
+    mesh(new T3.BoxGeometry(6, 2.6, 8), shirt, 0.08, p).position.set(0, 1.3, 10.5); mesh(new T3.BoxGeometry(5, 0.2, 3.5), toon(0x9fd8ff), 0.03, p).position.set(0, 2.7, 13);
+    const hd = mesh(new T3.SphereGeometry(2, 18, 14), skinP, 0.08, p); hd.position.set(0, 2.1, 16.5); hd.scale.set(1, 0.95, 1.15);
+    const mouth = mesh(new T3.SphereGeometry(0.8, 12, 10), new T3.MeshBasicMaterial({ color: 0x5a1020 }), 0, p); mouth.position.set(0, 3.9, 16.6); mouth.scale.set(1, 0.3, 1.3);
+    for (const ex of [-0.7, 0.7]) mesh(new T3.SphereGeometry(0.28, 8, 6), new T3.MeshBasicMaterial({ color: 0x1a0f24 }), 0, p).position.set(ex, 3.8, 18); }
+  // the dentist: a giant in a white coat, drilling away
+  boxMesh(lB(10, 18, 6, 14, 10, { name: 'Dentist' }), toon(0xffffff), 0.1);
+  { const d = group(14, 10, 10); d.userData.ghostOK = true; const coat = toon(0xffffff), skinD = toon(0xc68642), mask = toon(0x9fd8ff);
+    mesh(new T3.BoxGeometry(8.4, 9, 6.4), coat, 0.1, d).position.y = 4.5; const head = new T3.Group(); d.add(head); head.position.y = 11;
+    mesh(new T3.SphereGeometry(2.4, 18, 14), skinD, 0.08, head); mesh(new T3.BoxGeometry(3.6, 1.6, 0.6), mask, 0.04, head).position.set(0, -0.6, 2.2); const mir = mesh(new T3.CylinderGeometry(0.9, 0.9, 0.2, 16), toon(0xdfe8f1), 0.03, head); mir.position.set(0, 1.6, 2); mir.rotation.x = Math.PI / 2;
+    head.rotation.y = -Math.PI / 2 - 0.35;
+    const arm = new T3.Group(); d.add(arm); arm.position.set(-3.4, 7.6, 2); const fore = mesh(new T3.BoxGeometry(1.4, 1.4, 8), coat, 0.06, arm); fore.position.z = 3.6; const hnd = mesh(new T3.SphereGeometry(0.9, 10, 8), toon(0xb8e0ff), 0.04, arm); hnd.position.z = 7.8;
+    const drill = mesh(new T3.CylinderGeometry(0.25, 0.4, 4, 8), steelD, 0.03, arm); drill.position.set(0, -1.2, 8.4); drill.rotation.x = 0.6;
+    arm.rotation.y = -Math.PI / 2 + 0.5;
+    lMover((dt, t) => { arm.rotation.x = -0.25 + Math.sin(t * 1.3) * 0.08; drill.rotation.y = t * 40; head.rotation.x = Math.sin(t * 0.7) * 0.08 + 0.2; }); }
+  // Floss Loop: an anti-grav ribbon of dental floss
+  lTrack('Floss Loop', 120, t => {
+    if (t < 0.15) { const k = t / 0.15; return [6 + 12 * k, 0, -30, 0, 1, 0]; }
+    if (t < 0.85) { const a = (t - 0.15) / 0.7 * TAU; return [18 + 6 * Math.sin(a), 6 - 6 * Math.cos(a), -30 + 3 * (t - 0.15) / 0.7, -Math.sin(a), Math.cos(a), 0]; }
+    const k = (t - 0.85) / 0.15; return [18 + 16 * k, 0, -27, 0, 1, 0];
+  }, { w: 2.6, speed: 12 });
+  // the King's compartment beside cabinet B: a closed cabinet door until every Teefy is on the floor
+  const D = { opened: false, crowned: false, scatter: 0, trip: 0, doorY: 0 };
+  lDyn((x, z) => { const lx = x - ox, lz = z - oz; if (lx >= 42 && lx <= 50 && lz >= 38 && lz <= 45) return D.opened ? 11 : 24; return -Infinity; });
+  const door = prop(new T3.BoxGeometry(8, 13, 0.6), cab, 46, 17.5, 37.7, 0, 0, 0, 0.06); door.userData.ghostOK = true;
+  boxMesh(lB(42, 50, 38, 45, 11), toon(0xd6c6a8), 0.08); const nicheBox = prop(new T3.BoxGeometry(8, 13, 7), toon(0xe9e1d0), 46, 17.5, 41.5, 0, 0, 0, 0.04);
+  // ---- Teefies ----
+  const enamel = toon(0xfffbf0), gum = toon(0xff9db3), eyeW = new T3.MeshBasicMaterial({ color: 0xffffff }), eyeB = new T3.MeshBasicMaterial({ color: 0x1a0f24 }), mouthM = new T3.MeshBasicMaterial({ color: 0x5a1020 });
+  const TEEF = [];
+  // draw-call-light Teefy: lathe molar body + one painted face + two root legs + two arms
+  const molarGeo = (() => { const pts = [[0.02, 0.42], [0.42, 0.42], [0.56, 0.62], [0.6, 0.95], [0.55, 1.22], [0.42, 1.38], [0.3, 1.33], [0.15, 1.27], [0.02, 1.3]].map(([r, y]) => new T3.Vector2(r, y)); return new T3.LatheGeometry(pts, 16); })();
+  const faceTex = big => canvasTex(128, 96, (g2, w, h) => { const eye = (x, r) => { g2.fillStyle = '#fff'; g2.beginPath(); g2.arc(x, 38, r, 0, TAU); g2.fill(); g2.lineWidth = 4; g2.strokeStyle = '#1a0f24'; g2.stroke(); g2.fillStyle = '#1a0f24'; g2.beginPath(); g2.arc(x + r * 0.25, 40, r * 0.45, 0, TAU); g2.fill(); };
+    eye(40, big < 0 ? 22 : 15); eye(88, big > 0 ? 22 : 15); g2.fillStyle = '#5a1020'; g2.beginPath(); g2.ellipse(64, 74, 16, 9, 0, 0, Math.PI); g2.fill(); g2.fillStyle = '#ff9db3'; g2.fillRect(54, 74, 10, 5); });
+  const faceMats = [faceTex(-1), faceTex(1)].map(t => new T3.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.5 }));
+  const faceGeo = new T3.PlaneGeometry(0.9, 0.68), legGeo = new T3.ConeGeometry(0.2, 0.55, 7), armGeo = new T3.CylinderGeometry(0.06, 0.06, 0.5, 5);
+  const crownTex = canvasTex(64, 32, (g2, w, h) => { g2.fillStyle = '#ff3d7f'; g2.fillRect(0, 22, w, 10); for (let i = 0; i < 8; i++) { g2.fillStyle = i % 2 ? '#3df5ff' : '#ffffff'; g2.fillRect(2 + i * 7.6, 0, 5, 22); } });
+  function makeTeefy(x, y, z, king) {
+    const s = king ? 1.45 : 1, g = new T3.Group(); g.userData.lvl = BUILD_LVL; g.userData.ghostOK = true; scene.add(g);
+    const body = new T3.Group(); g.add(body);
+    mesh(molarGeo, enamel, 0.035, body);
+    const face = new T3.Mesh(faceGeo, faceMats[Math.random() < 0.5 ? 0 : 1]); face.position.set(0, 0.95, 0.575); body.add(face);
+    const legs = []; for (const lx of [-0.24, 0.24]) { const L = new T3.Mesh(legGeo, enamel); L.rotation.x = Math.PI; L.position.set(lx, 0.33, 0); body.add(L); legs.push(L); }
+    const arms = []; for (const ax of [-0.58, 0.58]) { const A = new T3.Group(); body.add(A); A.position.set(ax, 0.9, 0); const a = new T3.Mesh(armGeo, enamel); a.position.y = -0.22; A.add(a); arms.push(A); }
+    const eyes = [];
+    if (king) { const kc = new T3.Mesh(new T3.BoxGeometry(0.8, 0.36, 0.3), new T3.MeshBasicMaterial({ map: crownTex })); kc.position.y = 1.52; body.add(kc); g.userData.crown = kc; }
+    g.scale.setScalar(s);
+    const t = { home: [x, y, z], x: x + ox, y, z: z + oz, vx: 0, vz: 0, vy: 0, st: king ? 'throne' : 'wander', t: Math.random() * 3, face: Math.random() * TAU, lungeCd: 1 + Math.random() * 2, g, body, legs, arms, eyes, king, s, wob: Math.random() * 6 };
+    TEEF.push(t); return t;
+  }
+  const FLOOR_SPOTS = [[-20, -30], [-14, -26], [-24, -20], [20, -36], [26, -32], [30, -10], [-26, 8], [-18, 14], [24, 22]];
+  FLOOR_SPOTS.forEach(([x, z]) => makeTeefy(x, 0, z));
+  makeTeefy(-44, 3.6, -2); makeTeefy(-48, 6.5, 25); makeTeefy(-30, 11, 41.5); makeTeefy(32, 11, 41.5);
+  const KING = makeTeefy(46, 11, 41.5, true); KING.face = Math.PI;
+  def.teef = TEEF; def.D = D;
+  def.reset = () => {
+    D.opened = false; D.crowned = false; D.scatter = 0; D.trip = 0; door.position.y = 17.5; nicheBox.visible = true;
+    for (const t of TEEF) { t.x = t.home[0] + ox; t.y = t.home[1]; t.z = t.home[2] + oz; t.vx = t.vz = t.vy = 0; t.st = t.king ? 'throne' : 'wander'; t.t = Math.random() * 2; t.lungeCd = 1.5 + Math.random() * 2; if (t.g.userData.crown) t.g.userData.crown.visible = true; }
+    if (crownMesh) crownMesh.visible = false;
+  };
+  const VMAX = 3.2, G2 = 18;
+  function crownPlayer() {
+    if (!crownMesh) { crownMesh = new T3.Group(); handBody.add(crownMesh); crownMesh.position.set(-0.22, 0.12, -0.03); mesh(new T3.BoxGeometry(0.34, 0.06, 0.14), toon(0xff3d7f), 0.01, crownMesh); for (let i = 0; i < 6; i++) for (const zz of [-0.035, 0.035]) { const b = mesh(new T3.CylinderGeometry(0.014, 0.014, 0.12, 4), toon(i % 2 ? 0x3df5ff : 0xffffff), 0, crownMesh); b.position.set(-0.13 + i * 0.052, 0.09, zz); } crownMesh.traverse(o => { o.userData.always = true; }); }
+    crownMesh.visible = true;
+  }
+  const blockedFor = (t, nx, nz) => Hgt(nx, nz) > t.y + 0.35;
+  lMover((dt, time) => {
+    if (dt <= 0) return; dt = Math.min(dt, 0.05);
+    const P = pl, pv = P.st === 'air' ? Math.hypot(P.vx, P.vz) : Math.abs(P.v || 0), [pfx, pfz] = fdir(P.fa);
+    D.scatter = Math.max(0, D.scatter - dt); D.trip = Math.max(0, D.trip - dt);
+    if (pv < 0.5) D.still = (D.still || 0) + dt; else D.still = 0;
+    let up = 0;
+    for (const t of TEEF) {
+      t.t += dt; t.lungeCd -= dt; t.wob += dt;
+      // neighbours (same height band)
+      let nb = 0, cx = 0, cz = 0, cn = 0;
+      for (const o of TEEF) { if (o === t || o.st === 'throne') continue; const d = Math.hypot(o.x - t.x, o.z - t.z); if (Math.abs(o.y - t.y) < 1) { if (d < 7) nb++; if (d < 40) { cx += o.x; cz += o.z; cn++; } } }
+      const dx = P.x - t.x, dz = P.z - t.z, pd = Math.hypot(dx, dz) || 1, onFloor = t.y < 0.6, pLevel = Math.abs(P.y - t.y) < 1.4;
+      let want = null, spd = 0, allowEdge = false, faceTo = null;
+      if (t.st === 'throne') { faceTo = Math.atan2(dx, dz); if (D.opened && !D.crowned && P.y > 10.5 && pd < 1.9 && Math.abs(P.y - t.y) < 1.5) { // knocked off the throne
+          t.st = 'air'; t.vx = (dx > 0 ? -1 : 1) * 1.5; t.vz = -6; t.vy = 5; D.crowned = true; crownPlayer(); if (t.g.userData.crown) t.g.userData.crown.visible = false;
+          goal('king'); banner('LONG LIVE THE KING', 'The Teefies are yours now', '#ffd23f'); S.score += 10000; SFX.show(); shake = 0.3; addTrick('Regicide', 1500); celebrate('thumbs', 3);
+          for (const o of TEEF) if (o !== t && o.st !== 'air') { o.st = 'wander'; } }
+      }
+      else if (t.st === 'down') { if (t.t > (t.dur || 0.7)) { t.st = 'getup'; t.t = 0; } }
+      else if (t.st === 'getup') { if (t.t > 0.6) { t.st = 'wander'; t.t = 0; } }
+      else if (t.st === 'bump') { if (t.t > 0.45) { t.st = 'wander'; t.t = 0; } }
+      else if (t.st === 'lunge') { if (t.t > 0.38) { t.st = 'down'; t.t = 0; t.dur = 0.7; t.vx *= 0.2; t.vz *= 0.2; } }
+      else if (t.st !== 'air') {
+        t.st = 'wander';
+        if (D.crowned) { // loyal subjects
+          const back = 6 + (TEEF.indexOf(t) % 5) * 1.2, ang = P.fa + Math.PI + ((TEEF.indexOf(t) % 7) - 3) * 0.32, tx = P.x + Math.sin(ang) * back, tz = P.z + Math.cos(ang) * back;
+          const ahead = (t.x - P.x) * pfx + (t.z - P.z) * pfz, lat = (t.x - P.x) * pfz - (t.z - P.z) * pfx;
+          if (pv > 2 && ahead > 0 && ahead < 6 && Math.abs(lat) < 2.2 && Math.abs(P.y - t.y) < 1.5) { const s2 = lat >= 0 ? 1 : -1; t.vx = pfz * s2 * 7; t.vz = -pfx * s2 * 7; t.vy = 3.5; t.st = 'air'; t.dive = true; }
+          else if (D.still > 0.8 && pd < 14) { t.st = 'worship'; faceTo = Math.atan2(dx, dz); }
+          else { const ex = tx - t.x, ez = tz - t.z, ed = Math.hypot(ex, ez); if (ed > 1.5 && pd > 4.5) { want = [ex / ed, ez / ed]; spd = Math.min(VMAX * 2.2, ed * 1.2); } allowEdge = true; }
+        }
+        else if (D.scatter > 0 && onFloor) { want = [-dx / pd, -dz / pd]; spd = VMAX * 1.7; t.st = 'flee'; }
+        else if (!onFloor) { // stranded up high: terrified of the player, scared of the drop until cornered
+          if (pd < 12 && P.y > t.y - 2.5) { let best = null, bs = -1e9; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, ux = Math.sin(a), uz = Math.cos(a), h1 = Hgt(t.x + ux * 1.2, t.z + uz * 1.2), h2 = Hgt(t.x + ux * 2.5, t.z + uz * 2.5);
+              let sc = -(ux * dx + uz * dz) / pd; const ex2 = t.x + ux * 1.2 - ox, ez2 = t.z + uz * 1.2 - oz; if (h1 > t.y + 0.35 || ex2 < def.b[0] + 1.2 || ex2 > def.b[1] - 1.2 || ez2 < def.b[2] + 1.2 || ez2 > def.b[3] - 1.2) sc -= 5; const drop = h2 < t.y - 0.35; if (drop) sc += pd < 5 ? 1.2 : -3; if (sc > bs) { bs = sc; best = [ux, uz]; } }
+            want = best; spd = VMAX * 1.3; allowEdge = pd < 5; t.st = 'flee'; }
+        }
+        else if (nb >= 2) { // a pack: rush the player off the floor
+          if (P.y < 1.2 && pd < 45 && P.st !== 'bail') { want = [dx / pd, dz / pd]; spd = VMAX; t.st = 'chase';
+            if (pd < 3 && t.lungeCd <= 0 && pLevel) { t.st = 'lunge'; t.t = 0; t.vx = dx / pd * 9; t.vz = dz / pd * 9; t.vy = 2.6; t.lungeCd = 2.2 + Math.random(); SFX.whoosh(false); } }
+          else if (pd < 45) { if (pd > 4) { want = [dx / pd, dz / pd]; spd = VMAX * 0.7; } t.st = 'angry'; faceTo = Math.atan2(dx, dz); if (t.y <= Hgt(t.x, t.z) + 0.01 && Math.random() < dt * 1.5) t.vy = 3; }
+        }
+        else if (pd < 12 && pLevel) { want = [-dx / pd, -dz / pd]; spd = VMAX * 1.25; t.st = 'flee'; } // alone and scared
+        else if (cn) { const ex = cx / cn - t.x, ez = cz / cn - t.z, ed = Math.hypot(ex, ez) || 1; want = [ex / ed + Math.sin(t.wob * 0.7) * 0.4, ez / ed + Math.cos(t.wob * 0.6) * 0.4]; spd = VMAX * 0.8; t.st = 'seek'; }
+      }
+      // steering (lunges, airs and dives keep their own velocity)
+      if (t.st !== 'lunge' && t.st !== 'air') { const tx2 = want ? want[0] * spd : 0, tz2 = want ? want[1] * spd : 0, k = Math.min(1, dt * 5); t.vx += (tx2 - t.vx) * k; t.vz += (tz2 - t.vz) * k; if (t.st === 'down' || t.st === 'getup' || t.st === 'worship' || t.st === 'throne') { t.vx *= 0.85; t.vz *= 0.85; } }
+      // separation + bumping into each other
+      for (const o of TEEF) { if (o === t || Math.abs(o.y - t.y) > 1) continue; const ex = t.x - o.x, ez = t.z - o.z, d = Math.hypot(ex, ez); if (d < 1.1 && d > 0.001) { const rv = Math.hypot(t.vx - o.vx, t.vz - o.vz); t.x += ex / d * (1.1 - d) * 0.5; t.z += ez / d * (1.1 - d) * 0.5;
+        if (rv > 2.6 && t.st !== 'down' && t.st !== 'throne' && o.st !== 'throne') { for (const q of [t, o]) { if (q.st === 'down') continue; q.st = 'bump'; q.t = 0; q.vx *= -0.4; q.vz *= -0.4; } SFX.bonk(); } } }
+      // move with terrain: no climbing, edges only when allowed
+      if (t.st === 'throne') { t.y = 11; t.vx = t.vz = 0; } else {
+      const nx = t.x + t.vx * dt, nz = t.z + t.vz * dt, hn = Hgt(nx, nz), grounded = t.y <= Hgt(t.x, t.z) + 0.02;
+      if (blockedFor(t, nx, nz) || nx < ox + def.b[0] + 1 || nx > ox + def.b[1] - 1 || nz < oz + def.b[2] + 1 || nz > oz + def.b[3] - 1) {
+        if (Math.hypot(t.vx, t.vz) > 2.2 && t.st !== 'down' && t.st !== 'throne') { t.st = 'bump'; t.t = 0; SFX.bonk(); }
+        t.vx *= -0.5; t.vz *= -0.5;
+      } else if (grounded && hn < t.y - 0.35 && !allowEdge && t.st !== 'lunge' && t.st !== 'air') { t.vx = 0; t.vz = 0; t.teeter = 0.4; }
+      else { t.x = nx; t.z = nz; }
+      const h = Hgt(t.x, t.z);
+      if (t.y > h + 0.02 || t.vy > 0) { t.vy -= G2 * dt; t.y += t.vy * dt; if (t.st !== 'lunge') t.st = 'air'; }
+      if (t.y <= h) { const fell = t.vy < -7; t.y = h; if (t.vy < 0) t.vy = 0; if (t.st === 'air') { t.st = fell || t.dive ? 'down' : 'wander'; t.t = 0; t.dur = fell ? 1.1 : 0.6; t.dive = false; if (fell) SFX.bonk(); } }
+      }
+      if (t.y > 0.6 && t.st !== 'throne') up++;
+      // contact with the player
+      const hd = Math.hypot(P.x - t.x, P.z - t.z);
+      if (hd < 0.95 * t.s && Math.abs(P.y - t.y) < 1.3 && P.st !== 'bail' && t.st !== 'throne') {
+        if (D.crowned) { if (pv > 4 && D.trip <= 0 && P.invuln <= 0) { D.trip = 2.5; knock('Tripped on a Teefy', -dx / pd, -dz / pd); t.st = 'down'; t.t = 0; t.dur = 1; } }
+        else if (t.st === 'lunge' && P.invuln <= 0) { bail('Teefied!'); P.invuln = 3; P.hurtNext = true; P.shoo = true; D.scatter = 5.5; for (const o of TEEF) if (o.st !== 'throne') o.lungeCd = 3; SFX.bonk(); }
+        else if (pv > 3) { t.st = 'air'; t.dive = true; t.vx = -dx / pd * 6; t.vz = -dz / pd * 6; t.vy = 3.5; addTrick('Teefy Bowling', 100); SFX.bonk(); }
+        else { t.x -= dx / pd * (0.95 - hd); t.z -= dz / pd * (0.95 - hd); }
+      }
+      // facing + animation
+      const mv = Math.hypot(t.vx, t.vz); if (faceTo === null && mv > 0.3) faceTo = Math.atan2(t.vx, t.vz);
+      if (faceTo !== null) t.face += wrapA(faceTo - t.face) * Math.min(1, dt * 8);
+      const g = t.g, b = t.body, w = t.t * (t.st === 'flee' ? 22 : 14);
+      g.position.set(t.x, t.y, t.z); g.rotation.set(0, t.face, 0);
+      let pitch = 0, roll = Math.sin(w) * 0.18 * Math.min(1, mv / 2), sq = 1, arm = 0.3;
+      if (t.teeter > 0) { t.teeter -= dt; roll = Math.sin(t.wob * 30) * 0.35; arm = 2.6; }
+      if (t.st === 'lunge') { pitch = 0.9; sq = 1.15; arm = 1.6; }
+      else if (t.st === 'down') { pitch = Math.PI / 2 * Math.min(1, t.t * 6); roll = Math.sin(t.t * 25) * 0.1 * Math.max(0, 1 - t.t); arm = 2.2 + Math.sin(t.t * 30) * 0.4; }
+      else if (t.st === 'getup') { pitch = Math.PI / 2 * (1 - ease(t.t / 0.6)); arm = 1.2; }
+      else if (t.st === 'bump') { sq = 0.75 + 0.25 * Math.min(1, t.t * 6); roll = Math.sin(t.t * 40) * 0.25; arm = 2.8; }
+      else if (t.st === 'flee') { arm = 2.8 + Math.sin(t.wob * 25) * 0.4; }
+      else if (t.st === 'worship') { pitch = 0.75 * (0.5 + 0.5 * Math.sin(t.wob * 5)); arm = 2.4; }
+      else if (t.st === 'angry') { arm = 1.5 + Math.sin(t.wob * 18) * 0.8; }
+      else if (t.st === 'throne') { arm = D.opened ? 2.2 + Math.sin(t.wob * 6) * 0.6 : 0.4; roll = Math.sin(t.wob * 2) * 0.05; }
+      b.rotation.set(pitch, 0, roll); b.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
+      t.legs[0].position.y = 0.33 + Math.max(0, Math.sin(w)) * 0.12 * Math.min(1, mv); t.legs[1].position.y = 0.33 + Math.max(0, -Math.sin(w)) * 0.12 * Math.min(1, mv);
+      t.arms[0].rotation.z = -arm; t.arms[1].rotation.z = arm;
+    }
+    if (!D.opened && up === 0) { D.opened = true; nicheBox.visible = false; goal('teefy'); banner('ALL TEEFIES GROUNDED', 'A secret compartment opens by cabinet B...', '#ffd23f'); SFX.chime(6); }
+    if (D.opened && door.position.y < 30) door.position.y += dt * 6;
+  });
+  lSecret('Behind The Dentist', 14, 1.3, 20, 3); lSecret('Top Shelf', 36, 11.9, 43, 3);
+  def.L = [[-44, 4.3, -2], [-45, 5.7, 13], [0, 16, 28], [18, 11.6, -28.5], [30, 11.7, 41]];
   closeLevel(def);
 }
 
@@ -1233,8 +1436,9 @@ let S, pl, mode = 'title', clock = 0, slow = 0, shake = 0, hitstop = 0, tscale =
 let best = 0; try { best = +localStorage.getItem('ku3_best') || 0; } catch (e) {}
 function newRun() {
   if (typeof S !== 'undefined' && S && S.stats) statsSave();
+  if (crownMesh) crownMesh.visible = false; if (LEVELS[activeLevel].reset) LEVELS[activeLevel].reset();
   const LV = LEVELS[activeLevel];
-  S = { score: 0, time: gameMode === 'timed' ? RUN_TIME : 0, combo: null, popups: [], banners: [], letters: (LV.letters || []).map(l => ({ c: l[0], got: false })), found: {}, stats: null, tutor: LV.tutorial ? { step: 0, obj: null, cardObj: null, c: {}, types: new Set(), seen: {}, fails: 0, freeze: null } : null, goals: (activeLevel === 0 ? GOALS0 : LV.tutorial ? [['tut', 'Finish the tutorial']] : goalsV2(LV)).map(([id, text]) => ({ id, text, done: false })),
+  S = { score: 0, time: gameMode === 'timed' ? RUN_TIME : 0, combo: null, popups: [], banners: [], letters: (LV.letters || []).map(l => ({ c: l[0], got: false })), found: {}, stats: null, tutor: LV.tutorial ? { step: 0, obj: null, cardObj: null, c: {}, types: new Set(), seen: {}, fails: 0, freeze: null } : null, goals: (activeLevel === 0 ? GOALS0 : LV.tutorial ? [['tut', 'Finish the tutorial']] : LV.goals || goalsV2(LV)).map(([id, text]) => ({ id, text, done: false })),
     longest: 0, bestCombo: 0, bails: 0, timeUp: false, ended: false, endT: 0, railT: 0, soapCd: 0, shows: 0, jumps: 0, focuses: 0 };
   const spawn=LEVELS[activeLevel].start;
   pl = { st: 'ground', x: spawn.x, z: spawn.z, y: Hgt(spawn.x, spawn.z), fa: spawn.fa, v: 0, vl: 0, vx: 0, vy: 0, vz: 0, vyT: 0,
@@ -2062,7 +2266,7 @@ function stepBail(dt) {
   for (const [p, v] of [[b.bp, b.bv], [b.fp, b.fv]]) { v.y -= G * dt; p.addScaledVector(v, dt); if (p.y < 0) { p.y = 0; v.y = Math.abs(v.y) * 0.35; v.x *= 0.6; v.z *= 0.6; } }
   b.rot.x += b.br.x * dt; b.rot.y += b.br.y * dt; b.rot.z += b.br.z * dt; b.br.multiplyScalar(Math.exp(-dt * 1.5)); b.fr += dt * 8;
   pl.bailT -= dt;
-  if (pl.bailT <= 0) { pl.st = 'ground'; pl.v = 0; pl.vl = 0; pl.vyT = 0; pl.y = Hgt(pl.x, pl.z); pl.bail = null; pl.wallRide = null; pl.vert = 0; pl.vertN = null; if (pl.hurtNext) { pl.hurtNext = false; pl.hurt = 1.1; flash('OUCH', '#ff9d9d'); } }
+  if (pl.bailT <= 0) { pl.st = 'ground'; pl.v = 0; pl.vl = 0; pl.vyT = 0; pl.y = Hgt(pl.x, pl.z); pl.bail = null; pl.wallRide = null; pl.vert = 0; pl.vertN = null; if (pl.hurtNext) { pl.hurtNext = false; pl.hurt = 1.1; flash(pl.shoo ? 'SHOO! SHOO!' : 'OUCH', '#ff9d9d'); pl.shoo = false; } }
 }
 function pickups() {
   LETTERS.forEach((L, i) => {
