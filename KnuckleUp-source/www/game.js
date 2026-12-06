@@ -531,7 +531,7 @@ for(let i=0;i<LEVELS.length;i++){
  const m=new T3.Mesh(new T3.PlaneGeometry(w,d),new T3.MeshToonMaterial({color:LEVELS[i].color}));
  m.rotation.x=-Math.PI/2;m.position.set((b[0]+b[1])/2,-0.08,(b[2]+b[3])/2);m.userData.kuLevelFloor=i;scene.add(m);levelFloorMeshes.push(m);
  const edgeMat=new T3.MeshBasicMaterial({color:0x1a0f24});
- for(const [x,z,w,d] of [[(b[0]+b[1])/2,b[2],w,0.45],[(b[0]+b[1])/2,b[3],w,0.45],[b[0],(b[2]+b[3])/2,0.45,d],[b[1],(b[2]+b[3])/2,0.45,d]]){const e=new T3.Mesh(new T3.BoxGeometry(w,0.28,d),edgeMat);e.position.set(x,0.08,z);e.userData.kuLevelFloor=i;scene.add(e);levelFloorMeshes.push(e);}
+ for(const [ex,ez,ew,ed] of [[(b[0]+b[1])/2,b[2],w,0.45],[(b[0]+b[1])/2,b[3],w,0.45],[b[0],(b[2]+b[3])/2,0.45,d],[b[1],(b[2]+b[3])/2,0.45,d]]){const e=new T3.Mesh(new T3.BoxGeometry(ew,0.28,ed),edgeMat);e.position.set(ex,0.08,ez);e.userData.kuLevelFloor=i;scene.add(e);levelFloorMeshes.push(e);}
 }
 function applyLevelVisibility(){
  const env=activeLevel===0;
