@@ -43,23 +43,32 @@ const ROOM_X = 62, ROOM_Z = 46;
 /* ================= level heightfield ================= */
 // every shape returns a height or -Infinity; the world height is the max (floor = 0)
 const shapes = [];
-let activeLevel = 0;
+let activeLevel = 0, BUILD_LVL = 0, OX = 0, OZ = 0, activeShapes = shapes;
 const levelBounds = () => LEVELS[activeLevel].bounds;
 const inLevelBounds = (x,z,margin=0) => { const b=levelBounds(); return x>=b[0]-margin&&x<=b[1]+margin&&z>=b[2]-margin&&z<=b[3]+margin; };
-function box(x0, x1, z0, z1, h, opts) { const s = Object.assign({ kind: 'box', x0, x1, z0, z1, h }, opts || {}); s.fn = (x, z) => (x >= x0 && x <= x1 && z >= z0 && z <= z1) ? h : -Infinity; shapes.push(s); return s; }
+function addShape(s) { s.lvl = BUILD_LVL; shapes.push(s); return s; }
+function box(x0, x1, z0, z1, h, opts) { const s = Object.assign({ kind: 'box', x0, x1, z0, z1, h }, opts || {}); s.fn = (x, z) => (x >= x0 && x <= x1 && z >= z0 && z <= z1) ? h : -Infinity; return addShape(s); }
 // ramp along x: dir +1 rises toward +x, -1 rises toward -x. f(d) where d = distance from the low end
 function rampX(xa, xb, z0, z1, dir, f, opts) {
   const L = xb - xa, s = Object.assign({ kind: 'ramp', xa, xb, z0, z1, dir, f, L }, opts || {});
   s.fn = (x, z) => { if (x < xa || x > xb || z < z0 || z > z1) return -Infinity; const d = dir > 0 ? x - xa : xb - x; return f(d); };
-  shapes.push(s); return s;
+  if (s.vert) s.vertAt = (x, z) => dir > 0 ? [1, 0, xb - x, xb, z] : [-1, 0, x - xa, xa, z];
+  return addShape(s);
+}
+// ramp along z: dir +1 rises toward +z
+function rampZ(za, zb, x0, x1, dir, f, opts) {
+  const L = zb - za, s = Object.assign({ kind: 'rampz', za, zb, x0, x1, dir, f, L }, opts || {});
+  s.fn = (x, z) => { if (z < za || z > zb || x < x0 || x > x1) return -Infinity; const d = dir > 0 ? z - za : zb - z; return f(d); };
+  if (s.vert) s.vertAt = (x, z) => dir > 0 ? [0, 1, zb - z, x, zb] : [0, -1, z - za, x, za];
+  return addShape(s);
 }
 function hInfo(x, z) {
   if (!inLevelBounds(x,z)) return [0,null];
   let h = 0, sh = null;
-  for (let i = 0; i < shapes.length; i++) { const v = shapes[i].fn(x, z); if (v > h) { h = v; sh = shapes[i]; } }
+  for (let i = 0; i < activeShapes.length; i++) { const v = activeShapes[i].fn(x, z); if (v > h) { h = v; sh = activeShapes[i]; } }
   return [h, sh];
 }
-function Hgt(x, z) { if (!inLevelBounds(x,z)) return 0; let h = 0; for (let i = 0; i < shapes.length; i++) { const v = shapes[i].fn(x, z); if (v > h) h = v; } return h; }
+function Hgt(x, z) { if (!inLevelBounds(x,z)) return 0; let h = 0; for (let i = 0; i < activeShapes.length; i++) { const v = activeShapes[i].fn(x, z); if (v > h) h = v; } return h; }
 function grad(x, z) { const e = 0.04; return [(Hgt(x + e, z) - Hgt(x - e, z)) / (2 * e), (Hgt(x, z + e) - Hgt(x, z - e)) / (2 * e)]; }
 
 // --- layout (x: -60..60, z: -45..45) ---
@@ -89,60 +98,10 @@ const BATHMAT_UP=rampX(28,36,12,22,1,d=>3*d/8,{name:'Bath Mat Transfer'}), BATHM
 const SOAP_UP=rampX(-30,-22,5,13,1,d=>1.8*d/8,{name:'Soap Box Rise'}), SOAP_DECK=box(-22,-14,5,13,1.8,{name:'Soap Box'}), SOAP_DN=rampX(-14,-6,5,13,-1,d=>1.8*d/8,{name:'Soap Box Return'});
 const STOOL_UP=rampX(22,28,-23,-15,1,d=>2.5*d/6,{name:'Bath Stool Rise'}), STOOL_DECK=box(28,36,-23,-15,2.5,{name:'Bath Stool'}), STOOL_DN=rampX(36,42,-23,-15,-1,d=>2.5*d/6,{name:'Bath Stool Return'});
 
-/* ================= expansion districts =================
-   Connected, broad-entry routes with optional elevated skill lines.
-   Keep surfaces spatially separate: the current collision model is a max-height field. */
-const LAUNDRY_RISE = rampX(60, 78, 25, 43, 1, d => 3.2*d/18, {name:'Laundry Connector'});
-const LAUNDRY_RUN = box(78, 100, 25, 43, 3.2, {name:'Laundry Deck'});
-const LAUNDRY_LOFT_UP = rampX(92, 102, 46, 56, 1, d => 7*d/10, {name:'Ironing Board'});
-const LAUNDRY_LOFT = box(102, 120, 46, 56, 7, {name:'Laundry Loft'});
-const LAUNDRY_RETURN = rampX(120, 132, 46, 56, -1, d => 7*d/12, {name:'Laundry Return'});
-const KITCHEN_RISE = rampX(60, 82, -42, -24, 1, d => 3.5*d/22, {name:'Kitchen Connector'});
-const KITCHEN_RUN = box(82, 104, -42, -24, 3.5, {name:'Kitchen Run'});
-const KITCHEN_UP = rampX(105, 115, -70, -58, 1, d => 6.5*d/10, {name:'Counter Rise'});
-const KITCHEN_TOP = box(115, 136, -70, -58, 6.5, {name:'Kitchen Counter'});
-const KITCHEN_TRANSFER = rampX(104,116,-42,-24,1,d=>3.5+3*d/12,{name:'Kitchen Transfer'});
-const KITCHEN_HIGH = box(116,136,-42,-24,6.5,{name:'Kitchen High Line'});
-const KITCHEN_RETURN = rampX(136,148,-42,-24,-1,d=>6.5*d/12,{name:'Kitchen Return'});
-const GARAGE_RISE = rampX(-82, -60, -42, -24, -1, d => 3.6*d/22, {name:'Garage Connector'});
-const GARAGE_RUN = box(-104, -82, -42, -24, 3.6, {name:'Workbench'});
-const GARAGE_UP = rampX(-126, -116, -72, -58, 1, d => 7.2*d/10, {name:'Bonnet Launch'});
-const GARAGE_TOP = box(-150, -126, -72, -58, 7.2, {name:'Garage Shelf'});
-const GARAGE_TRANSFER = rampX(-116,-104,-42,-24,-1,d=>3.6+3.6*d/12,{name:'Garage Transfer'});
-const GARAGE_HIGH = box(-150,-116,-42,-24,7.2,{name:'Garage High Line'});
-const GARAGE_RETURN = rampX(-162,-150,-42,-24,1,d=>7.2*d/12,{name:'Garage Return'});
-const PLAZA_RISE = rampX(-60, -78, 55, 75, -1, d => 2.4*d/18, {name:'Neon Entry'});
-const PLAZA_RUN = box(-105, -78, 75, 96, 2.4, {name:'Neon Plaza'});
-const PLAZA_BRIDGE = box(-115,-105,75,96,2.4,{name:'Neon Bridge'});
-const PLAZA_UP = rampX(-125, -115, 75, 96, -1, d => 2.4+4.4*d/10, {name:'Neon Quarter'});
-const PLAZA_TOP = box(-151, -125, 75, 96, 6.8, {name:'Neon Roof'});
-const PLAZA_RETURN = rampX(-163,-151,75,96,1,d=>6.8*d/12,{name:'Neon Return'});
-
-/* ================= BIG WORLD: eleven more districts =================
-   Wide low entry + elevated transfer. All surfaces are separated in X/Z
-   because the collision model is a single max-height field. */
-const BIG_ZONES = [["Sewer Surf",-330,190,4704161,"sewer"],["Roof Rat Run",-200,190,16753755,"attic"],["Office After Hours",-70,190,9149695,"office"],["Toybox Assembly",60,190,16736158,"factory"],["Mall Madness",190,190,16765774,"mall"],["Aquarium Drift",320,190,4577264,"aquarium"],["The Stacks",-330,-190,12029183,"library"],["Arcade Afterburn",-200,-190,16731617,"arcade"],["Greenhouse Glide",-70,-190,8182648,"greenhouse"],["Construction Chaos",60,-190,16747333,"construction"],["Orbit Room",190,-190,8166911,"space"]].map(([name,cx,cz,color,kind])=>({name,cx,cz,color,kind}));
-for(const z of BIG_ZONES){
-  z.entry=rampX(z.cx-36,z.cx-16,z.cz-16,z.cz+16,1,d=>2.6*d/20,{name:z.name+' Entry'});
-  z.base=box(z.cx-16,z.cx+10,z.cz-16,z.cz+16,2.6,{name:z.name+' Main Line'});
-  z.upperRamp=rampX(z.cx+10,z.cx+22,z.cz-16,z.cz+16,1,d=>2.6+3.8*d/12,{name:z.name+' Transfer'});
-  z.upper=box(z.cx+22,z.cx+38,z.cz-16,z.cz+16,6.4,{name:z.name+' High Route'});
-  z.returnRamp=rampX(z.cx+38,z.cx+50,z.cz-16,z.cz+16,-1,d=>6.4*d/12,{name:z.name+' Return Ramp'});
-  z.sideRamp=rampX(z.cx-8,z.cx+8,z.cz+16,z.cz+28,1,d=>2.6+1.8*d/16,{name:z.name+' Side Transfer'});
-  z.sideDeck=box(z.cx+8,z.cx+24,z.cz+16,z.cz+28,4.4,{name:z.name+' Side Deck'});
-  z.sideDown=rampX(z.cx+24,z.cx+36,z.cz+16,z.cz+28,-1,d=>4.4*d/12,{name:z.name+' Side Return'});
-  z.lowRamp=rampX(z.cx-28,z.cx-16,z.cz-24,z.cz-14,1,d=>2.2*d/12,{name:z.name+' Low Kicker'});
-  z.lowDeck=box(z.cx-16,z.cx-4,z.cz-24,z.cz-14,2.2,{name:z.name+' Low Deck'});
-}
 
 
 const LEVELS = [
- {name:'Bathroom',bounds:[-62,62,-46,46],start:{x:-51,z:35,fa:Math.PI/2},color:0xefe6d8},
- {name:'Laundry Mountain',bounds:[56,140,18,64],start:{x:59,z:35,fa:Math.PI/2},color:0xff8c42},
- {name:'Kitchen Catastrophe',bounds:[56,152,-78,-18],start:{x:59,z:-33,fa:Math.PI/2},color:0x7a5cff},
- {name:'Garage Rampage',bounds:[-165,-54,-80,-18],start:{x:-59,z:-33,fa:-Math.PI/2},color:0x6b7481},
- {name:'Neon Rooftop',bounds:[-170,-54,48,105],start:{x:-59,z:65,fa:-Math.PI/2},color:0xff3d7f},
- ...BIG_ZONES.map(z=>({name:z.name,bounds:[z.cx-43,z.cx+53,z.cz-32,z.cz+32],start:{x:z.cx-39,z:z.cz,fa:Math.PI/2},color:z.color,zone:z}))
+ {name:'Bathroom',hook:'The tutorial room: learn kicks, airs and rails.',bounds:[-62,62,-46,46],start:{x:-51,z:35,fa:Math.PI/2},color:0xefe6d8,word:'HANDY'},
 ];
 const TOILET = box(30, 40, 33, 44, 4.5, { name: 'Toilet' });
 const CISTERN = box(31, 39, 40, 44, 9, { name: 'Cistern' });
@@ -159,30 +118,13 @@ const RAILS = [
   { name: 'Soap Box Rail', a: [-21, 2.5, 9], b: [-15, 2.5, 9] },
   { name: 'Bath Stool Rail', a: [29, 3.2, -19], b: [35, 3.2, -19] },
 
-  { name: 'Laundry Line', a: [80, 4.1, 34], b: [98, 4.1, 34] },
-  { name: 'Loft Rail', a: [104, 8.1, 51], b: [118, 8.1, 51] },
-  { name: 'Kitchen Handle', a: [85, 4.1, -33], b: [102, 4.1, -33] },
-  { name: 'Pan Rail', a: [117, 7.6, -64], b: [133, 7.6, -64] },
-  { name: 'Workbench Rail', a: [-101, 4.2, -33], b: [-84, 4.2, -33] },
-  { name: 'Shelf Rail', a: [-146, 8.1, -65], b: [-130, 8.1, -65] },
-  { name: 'Neon Rail', a: [-102, 3.0, 85], b: [-82, 3.0, 85] },
-  { name: 'Roof Rail', a: [-147, 7.7, 85], b: [-128, 7.7, 85] },
-  { name: 'Laundry Return Rail', a: [122, 6.7, 51], b: [130, 1.7, 51] },
-  { name: 'Kitchen Return Rail', a: [138, 6.2, -33], b: [146, 1.6, -33] },
-  { name: 'Garage Return Rail', a: [-160, 1.2, -33], b: [-152, 6.5, -33] },
-  { name: 'Neon Return Rail', a: [-162, 1.2, 85], b: [-154, 6.3, 85] },
-
-  ...BIG_ZONES.flatMap(z=>[
-    {name:z.name+' Signature Rail',a:[z.cx+24,7.2,z.cz+9],b:[z.cx+36,7.2,z.cz+9]},
-    {name:z.name+' Return Rail',a:[z.cx+40,6.0,z.cz-5],b:[z.cx+48,1.8,z.cz-5]},
-    {name:z.name+' Side Transfer Rail',a:[z.cx-6,4.5,z.cz+22],b:[z.cx+6,4.5,z.cz+22]},
-    {name:z.name+' Side Return Rail',a:[z.cx+24,4.5,z.cz+22],b:[z.cx+34,4.5,z.cz+22]},
-    {name:z.name+' Low Kicker Rail',a:[z.cx-25,2.5,z.cz-20],b:[z.cx-14,2.5,z.cz-20]}
-  ]),
 
 ];
-for (const r of RAILS) { r.d = [r.b[0] - r.a[0], r.b[1] - r.a[1], r.b[2] - r.a[2]]; r.len = Math.hypot(...r.d); r.u = r.d.map(v => v / r.len); }
+function finishRail(r) { if (r.lvl === undefined) r.lvl = BUILD_LVL; r.d = [r.b[0] - r.a[0], r.b[1] - r.a[1], r.b[2] - r.a[2]]; r.len = Math.hypot(...r.d); r.u = r.d.map(v => v / r.len); return r; }
+for (const r of RAILS) finishRail(r);
 const LETTERS0 = [['H', 6, 4.6, 35], ['A', 39.5, 6.3, -10], ['N', 20, 4.6, 0], ['D', -39.5, 6.3, -20], ['Y', -15, 4.8, -20]];
+LEVELS[0].letters = LETTERS0;
+let LETTERS = LETTERS0;
 const WALL_RIDE_SURFACES = [
 {name:'Tiled Wall',axis:'x',value:-60,lo:-44,hi:0,y0:4,y1:30,grip:0.82,color:'#7cff6b'},
 {name:'Tiled Wall',axis:'z',value:45,lo:-35,hi:25,y0:4,y1:30,grip:0.78,color:'#7cff6b'},
@@ -194,6 +136,7 @@ const GAPS = [
   { name: 'Box Jump', from: FUN_UP, toX: [24.5, 60], pts: 600 },
   { name: 'Over The Roll', from: HUMP, toX: [-10.5, 60], pts: 300 },
 ];
+const goalsV2 = L => [['s1', 'High Score: 10,000'], ['s2', 'Pro Score: 30,000'], ['handy', 'Collect ' + L.word.split('').join('-')], ['secret', 'Find both secrets'], ['track', 'Ride an anti-grav track to the end'], ['rail', 'Grind any rail'], ['spin', 'Land a 540'], ['c6', 'Land a 6-trick combo']];
 const GOALS0 = [['s1', 'High Score: 10,000'], ['s2', 'Pro Score: 30,000'], ['s3', 'Sick Score: 75,000'], ['handy', 'Collect H-A-N-D-Y'],
   ['show', 'Land a showcase stunt'], ['rail', 'Grind the Toothbrush'], ['spin', 'Land a 540'], ['c6', 'Land a 6-trick combo']];
 
@@ -292,6 +235,7 @@ function smoothNormalsGeo(geo) {
 function mesh(geo, mat, th, parent) {
   const m = new T3.Mesh(geo, mat);
   if (th) m.add(new T3.Mesh(smoothNormalsGeo(geo), outlineMat(th)));
+  if (!parent) m.userData.lvl = BUILD_LVL;
   (parent || scene).add(m); return m;
 }
 // canvas textures
@@ -383,108 +327,6 @@ rampMesh(STOOL_UP,toon(0x7a5cff),0.1,14);boxMesh(STOOL_DECK,toon(0x8fb9b4),0.12)
   const mirror=mesh(new T3.BoxGeometry(12,8,0.25),toon(0xbfe8ff),0.08);mirror.position.set(20,17,-44.7);
   const frame=mesh(new T3.BoxGeometry(13,9,0.45),toon(0x8a5cf6),0.05);frame.position.set(20,17,-44.9);
 }
-/* Laundry Mountain: washer landmark, towel-stack rhythm, and elevated ironing board. */
-
-/* The Big Weird Eleven: each area gets its own palette, silhouette, props and rail.
-   Landmarks are deliberately outside the easiest line so the route stays readable. */
-for(const z of BIG_ZONES){
-  const mat=toon(z.color);
-  rampMesh(z.entry,mat,0.1,20);boxMesh(z.base,mat,0.12);
-  rampMesh(z.upperRamp,mat,0.1,16);boxMesh(z.upper,mat,0.12);rampMesh(z.returnRamp,mat,0.1,18);
-  rampMesh(z.sideRamp,mat,0.1,18);boxMesh(z.sideDeck,mat,0.12);rampMesh(z.sideDown,mat,0.1,16);
-  rampMesh(z.lowRamp,mat,0.1,14);boxMesh(z.lowDeck,mat,0.12);
-  const prop=(geo,color,x,y,zz,rx=0,ry=0,rz=0)=>{const m=mesh(geo,toon(color),0.08);m.position.set(x,y,z.cz+30+(zz-z.cz)*0.15);m.rotation.set(rx,ry,rz);return m;};
-  const x=z.cx-4, zz=z.cz-3;
-  if(z.kind==='sewer'){
-    prop(new T3.TorusGeometry(7,1.2,10,24),0x4b756e,z.cx-26,5,z.cz-2,0,Math.PI/2);
-    prop(new T3.BoxGeometry(12,0.5,8),0x263d43,z.cx-22,0.5,z.cz+9);
-    for(let i=0;i<5;i++)prop(new T3.CylinderGeometry(0.22,0.22,5,8),0x9ab9ae,z.cx-27+i*2.5,3,z.cz+9);
-    prop(new T3.CylinderGeometry(2,2,15,12),0x3b6d68,z.cx-4,3,z.cz-12,Math.PI/2);
-  }else if(z.kind==='attic'){
-    for(let i=0;i<5;i++)prop(new T3.BoxGeometry(1.2,17,38),0x704b35,z.cx-28+i*14,14,z.cz-2,0,0,0.28);
-    prop(new T3.BoxGeometry(17,5,12),0x9b6d4b,z.cx-24,3,z.cz+10);
-    prop(new T3.BoxGeometry(9,4,8),0xd8b68a,z.cx-20,7,z.cz+10);
-    prop(new T3.CylinderGeometry(1.1,1.1,18,12),0x6c5140,z.cx+1,9,z.cz-10,0,0,Math.PI/2);
-  }else if(z.kind==='office'){
-    prop(new T3.BoxGeometry(18,1.2,10),0x4a536c,z.cx-25,5,z.cz-4);
-    for(const dx of [-7,7])prop(new T3.BoxGeometry(1,7,1),0x707d9b,z.cx-25+dx,2,z.cz-4);
-    prop(new T3.BoxGeometry(7,5,0.5),0x2c344e,z.cx-24,8,z.cz-7);
-    prop(new T3.CylinderGeometry(2,2,1,16),0x39415c,z.cx-6,1,z.cz+7);
-    prop(new T3.CylinderGeometry(0.45,0.45,5,10),0x39415c,z.cx-6,3.5,z.cz+7);
-    prop(new T3.BoxGeometry(9,1,9),0x56617b,z.cx-6,6,z.cz+7);
-  }else if(z.kind==='factory'){
-    prop(new T3.TorusGeometry(6,1.2,10,20),0xffd34e,z.cx-27,6,z.cz-4,Math.PI/2);
-    prop(new T3.TorusGeometry(3,0.8,8,16),0xfff0a0,z.cx-27,6,z.cz-4,Math.PI/2);
-    for(let i=0;i<4;i++)prop(new T3.BoxGeometry(5,5,5),[0x3f6cff,0xff4de1,0x54e6b2,0xffd34e][i],z.cx-17+i*7,2.5,z.cz+9);
-    prop(new T3.BoxGeometry(18,2,3),0x493d61,z.cx-6,9,z.cz-10);
-  }else if(z.kind==='mall'){
-    for(let i=0;i<4;i++)prop(new T3.BoxGeometry(7,12,7),[0xff7b8e,0x53cde5,0x9c83ff,0xffd34e][i],z.cx-28+i*12,6,z.cz-10);
-    prop(new T3.BoxGeometry(22,2,12),0xf8e8bc,z.cx-5,3,z.cz+10);
-    prop(new T3.BoxGeometry(8,5,4),0x7c8c9c,z.cx-2,5.5,z.cz+10);
-    prop(new T3.CylinderGeometry(0.4,0.4,12,10),0x8795a4,z.cx+4,6,z.cz+10,0,0,Math.PI/2);
-  }else if(z.kind==='aquarium'){
-    prop(new T3.BoxGeometry(18,14,2),0x2a8db5,z.cx-25,9,z.cz-10);
-    for(let i=0;i<4;i++){prop(new T3.SphereGeometry(1.6,12,8),[0xffc857,0xff6b9a,0x8dffde,0xffc857][i],z.cx-30+i*6,8+(i%2)*4,z.cz-7,0,0,0.4);
-      prop(new T3.OctahedronGeometry(0.7),0xb5f5ff,z.cx-28+i*5,13+(i%2)*3,z.cz-5);}
-    prop(new T3.TorusGeometry(5,0.7,8,18),0x45d7f0,z.cx-4,6,z.cz-12,Math.PI/2);
-  }else if(z.kind==='library'){
-    for(let i=0;i<3;i++){prop(new T3.BoxGeometry(5,16,8),0x654a83,z.cx-28+i*10,8,z.cz-8);
-      for(let j=0;j<5;j++)prop(new T3.BoxGeometry(4,1.4,7),[0xffb85c,0x77d5e8,0xe7a6ff][(i+j)%3],z.cx-28+i*10,2+j*2.7,z.cz-8);}
-    prop(new T3.BoxGeometry(20,1,8),0x9c7a57,z.cx-5,5,z.cz+10);
-  }else if(z.kind==='arcade'){
-    for(let i=0;i<4;i++){prop(new T3.BoxGeometry(6,13,5),0x29233f,z.cx-28+i*11,6.5,z.cz-8);
-      prop(new T3.BoxGeometry(4.8,5,0.4),[0xff4de1,0x45d7f0,0xffd34e,0x7cdb78][i],z.cx-28+i*11,9,z.cz-5.2);}
-    prop(new T3.TorusGeometry(4,0.7,8,20),0xff4de1,z.cx-4,7,z.cz+9,Math.PI/2);
-  }else if(z.kind==='greenhouse'){
-    prop(new T3.BoxGeometry(24,0.4,15),0x78a8a0,z.cx-9,1,z.cz+5);
-    for(let i=0;i<5;i++){prop(new T3.CylinderGeometry(0.35,0.6,8,8),0x4c9b57,z.cx-27+i*9,4,z.cz-8);
-      prop(new T3.SphereGeometry(3.2,12,8),[0x7cdb78,0x4dbb6c,0x9eea87][i%3],z.cx-27+i*9,8,z.cz-8,0,0,0.5);}
-    prop(new T3.TorusGeometry(5,0.45,8,18),0x9ce7c4,z.cx-3,6,z.cz-11,Math.PI/2);
-  }else if(z.kind==='construction'){
-    prop(new T3.BoxGeometry(26,1.2,12),0x6b7481,z.cx-8,4,z.cz-6);
-    prop(new T3.CylinderGeometry(0.5,0.5,22,10),0xff8b45,z.cx-25,11,z.cz-8);
-    prop(new T3.BoxGeometry(27,1.4,1.4),0xffc857,z.cx-13,22,z.cz-8);
-    prop(new T3.CylinderGeometry(0.3,0.3,13,8),0xe5e8ed,z.cx-2,15,z.cz-8);
-    prop(new T3.BoxGeometry(6,6,6),0x8a98a8,z.cx-2,7,z.cz-8);
-  }else if(z.kind==='space'){
-    prop(new T3.SphereGeometry(7,20,16),0x344a86,z.cx-25,12,z.cz-9);
-    prop(new T3.TorusGeometry(10,0.8,10,24),0x7c9dff,z.cx-25,12,z.cz-9,0.4,0,0.3);
-    for(let i=0;i<5;i++)prop(new T3.OctahedronGeometry(1.2),0xc7d5ff,z.cx-9+i*5,11+(i%2)*4,z.cz-7);
-    prop(new T3.BoxGeometry(15,1.5,9),0x525d8e,z.cx-4,4,z.cz+9);
-  }
-}
-
-rampMesh(LAUNDRY_RISE,toon(0xff8c42),0.1,24);boxMesh(LAUNDRY_RUN,toon(0xff8c42),0.12);
-rampMesh(LAUNDRY_LOFT_UP,toon(0x7a5cff),0.1,18);boxMesh(LAUNDRY_LOFT,toon(0xb8a6ff),0.12);rampMesh(LAUNDRY_RETURN,toon(0xb8a6ff),0.1,18);
-{const w=mesh(new T3.CylinderGeometry(4.8,4.8,5.5,20),toon(0xbfe8ff),0.1);w.rotation.z=Math.PI/2;w.position.set(86,2.8,28);
-const ring=mesh(new T3.TorusGeometry(2.8,0.38,10,20),toon(0x3df5ff),0.07);ring.rotation.y=Math.PI/2;ring.position.set(89,2.8,28);
-for(let i=0;i<3;i++){const t=mesh(new T3.BoxGeometry(6,1,5),toon([0xff3d7f,0x3df5ff,0xffd23f][i]),0.05);t.position.set(80+i*5,4+i*0.9,39);}
-const board=mesh(new T3.BoxGeometry(16,0.55,5),toon(0xff3d7f),0.08);board.position.set(110,7.3,51);}
-/* Kitchen Catastrophe: cabinet run, drawer ledge, pan target and fridge tower. */
-rampMesh(KITCHEN_RISE,toon(0xff8c42),0.1,24);boxMesh(KITCHEN_RUN,toon(0x8fb9b4),0.12);
-rampMesh(KITCHEN_UP,toon(0xff3d7f),0.1,18);boxMesh(KITCHEN_TOP,toon(0xffd23f),0.12);
-rampMesh(KITCHEN_TRANSFER,toon(0xff8c42),0.1,18);boxMesh(KITCHEN_HIGH,toon(0xffd23f),0.12);rampMesh(KITCHEN_RETURN,toon(0xffd23f),0.1,18);
-{const cab=mesh(new T3.BoxGeometry(20,7,13),toon(0x7a5cff),0.1);cab.position.set(93,3.5,-33);
-const drawer=mesh(new T3.BoxGeometry(17,1.8,0.5),toon(0xb8a6ff),0.05);drawer.position.set(93,4,-26.3);
-const pan=mesh(new T3.CylinderGeometry(5,5,0.6,20),toon(0x343747),0.08);pan.position.set(126,7,-64);
-const handle=mesh(new T3.CylinderGeometry(0.45,0.45,7,10),toon(0xc9d6e3),0.04);handle.rotation.z=Math.PI/2;handle.position.set(132,7,-64);
-const fridge=mesh(new T3.BoxGeometry(8,17,9),toon(0x3df5ff),0.1);fridge.position.set(143,8.5,-35);}
-/* Garage Rampage: bench, tool chest, car-sized kicker and high shelf. */
-rampMesh(GARAGE_RISE,toon(0xff8c42),0.1,24);boxMesh(GARAGE_RUN,toon(0xb98762),0.12);
-rampMesh(GARAGE_UP,toon(0xff3d7f),0.1,18);boxMesh(GARAGE_TOP,toon(0x7a5cff),0.12);
-rampMesh(GARAGE_TRANSFER,toon(0xff8c42),0.1,18);boxMesh(GARAGE_HIGH,toon(0x7a5cff),0.12);rampMesh(GARAGE_RETURN,toon(0x7a5cff),0.1,18);
-{const bench=mesh(new T3.BoxGeometry(22,5,12),toon(0xb98762),0.1);bench.position.set(-93,2.5,-33);
-const chest=mesh(new T3.BoxGeometry(10,5,8),toon(0xff3d7f),0.1);chest.position.set(-112,2.5,-38);
-for(let i=0;i<3;i++){const d=mesh(new T3.BoxGeometry(8,0.8,0.3),toon(0xffd23f),0.03);d.position.set(-112,1.2+i*1.5,-33.8);}
-const car=mesh(new T3.BoxGeometry(22,3,10),toon(0x3df5ff),0.1);car.position.set(-139,2,-47);
-const hood=mesh(new T3.BoxGeometry(13,0.7,9),toon(0xff8c42),0.08);hood.position.set(-137,4,-62);}
-/* Neon Rooftop: broad plaza, quarter-pipe landmark, roof deck and rail. */
-rampMesh(PLAZA_RISE,toon(0x3df5ff),0.1,20);boxMesh(PLAZA_RUN,toon(0x7a5cff),0.1);
-boxMesh(PLAZA_BRIDGE,toon(0x7a5cff),0.1);rampMesh(PLAZA_UP,toon(0xff3d7f),0.1,18);boxMesh(PLAZA_TOP,toon(0xffd23f),0.1);rampMesh(PLAZA_RETURN,toon(0xffd23f),0.1,18);
-{const q=mesh(new T3.CylinderGeometry(9,9,24,20,1,true,0,Math.PI),toon(0x3df5ff),0.1);q.rotation.z=Math.PI/2;q.position.set(-116,6,86);
-const sign=mesh(new T3.BoxGeometry(12,4.5,0.8),toon(0xff3d7f),0.08);sign.position.set(-137,12,97);
-const star=mesh(new T3.OctahedronGeometry(2.2),toon(0xffd23f),0.06);star.position.set(-139,16,97);}
-
 { const roll = mesh(new T3.CylinderGeometry(1.2, 1.2, 8.6, 20), toon(0xfffaf0), 0.08); roll.rotation.x = Math.PI / 2; roll.position.set(-15, 1.2, -20);
   const core = mesh(new T3.CylinderGeometry(0.5, 0.5, 8.7, 14), toon(0xd4a373)); core.rotation.x = Math.PI / 2; core.position.set(-15, 1.2, -20); }
 boxMesh(TOILET, toon(0xfbfdff), 0.14); boxMesh(CISTERN, toon(0xeef4fa), 0.14);
@@ -500,70 +342,594 @@ boxMesh(SOAP, toon(0xffc8dd), 0.05);
 { const edge=mesh(new T3.BoxGeometry(18,0.08,12),toon(0xff3d7f),0.03);edge.position.set(0,0.06,17);const rug=mesh(new T3.BoxGeometry(17,0.12,11),toon(0x7a5cff),0.05);rug.position.set(0,0.08,17); }
 { const bottle=(x,z,col)=>{const b=mesh(new T3.CylinderGeometry(0.7,0.9,2.4,10),toon(col),0.04);b.position.set(x,5.8,z);const cap=mesh(new T3.CylinderGeometry(0.35,0.35,0.5,10),toon(0xffffff));cap.position.set(x,7.25,z);}; bottle(-46,-16,0x3df5ff);bottle(-45,-24,0xff8c42);bottle(-54,-26,0xff3d7f); }
 // rails
-for (const r of RAILS) {
-  const g = new T3.CylinderGeometry(0.13, 0.13, r.len, 10); const m = mesh(g, toon(r.name === 'Toothbrush' ? 0x3df5ff : 0xdfe8f1), 0.05);
+const _railHi = toon(0xffd23f), _railLo = toon(0xdfe8f1), _railLeg = toon(0xc9d6e3), _railCap = toon(0xff3d7f);
+function railMesh(r) {
+  const th = r.th || 0.13, m = mesh(new T3.CylinderGeometry(th, th, r.len, 10), r.mat || (r.name === 'Toothbrush' ? toon(0x3df5ff) : r.lvl ? _railHi : _railLo), 0.05);
   m.position.set((r.a[0] + r.b[0]) / 2, (r.a[1] + r.b[1]) / 2, (r.a[2] + r.b[2]) / 2);
-  m.quaternion.setFromUnitVectors(new T3.Vector3(0, 1, 0), new T3.Vector3(...r.u));
-  if (r.name !== 'Tissue Rail') for (const e of [r.a, r.b]) { const leg = mesh(new T3.CylinderGeometry(0.1, 0.1, e[1], 8), toon(0xc9d6e3), 0.04); leg.position.set(e[0], e[1] / 2, e[2]); }
+  m.quaternion.setFromUnitVectors(new T3.Vector3(0, 1, 0), new T3.Vector3(...r.u)); r.mesh = m;
+  if (!r.noLegs && r.name !== 'Tissue Rail') for (const e of [r.a, r.b]) { const lo = r.legTo || 0, hgt = e[1] - lo; if (hgt < 0.15) continue; const leg = mesh(new T3.CylinderGeometry(0.1, 0.1, hgt, 8), _railLeg, 0.04); leg.position.set(e[0], lo + hgt / 2, e[2]); }
   if (r.name === 'Toothbrush') { const head = mesh(new T3.BoxGeometry(2, 0.6, 0.5), toon(0xffffff), 0.05); head.position.set(r.b[0] + 1, r.b[1] + 0.2, r.b[2]); }
+  return m;
 }
+for (const r of RAILS) railMesh(r);
 // letters
 function letterTex(ch) { return canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#ff3d7f'; g.beginPath(); g.arc(64, 64, 58, 0, TAU); g.fill(); g.lineWidth = 8; g.strokeStyle = '#1a0f24'; g.stroke(); g.strokeStyle = '#ffd23f'; g.lineWidth = 5; g.beginPath(); g.arc(64, 64, 46, 0, TAU); g.stroke(); g.font = '78px Bangers, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 8; g.strokeStyle = '#1a0f24'; g.strokeText(ch, 64, 70); g.fillStyle = '#fff'; g.fillText(ch, 64, 70); }); }
 let letterSprites = [];
 function buildLetters() {
   for (const s of letterSprites) scene.remove(s);
-  letterSprites = LETTERS0.map(([c, x, y, z]) => { const sp = new T3.Sprite(new T3.SpriteMaterial({ map: letterTex(c), depthTest: true })); sp.scale.set(1.8, 1.8, 1); sp.position.set(x, y, z); scene.add(sp); return sp; });
+  letterSprites = LETTERS.map(([c, x, y, z]) => { const sp = new T3.Sprite(new T3.SpriteMaterial({ map: letterTex(c), depthTest: true })); sp.scale.set(1.8, 1.8, 1); sp.position.set(x, y, z); sp.userData.always = true; scene.add(sp); return sp; });
 }
 
-/* ================= selectable compact levels ================= */
-function levelIndexAt(x,z) {
-  for(let i=5;i<LEVELS.length;i++){const b=LEVELS[i].bounds;if(x>=b[0]-2&&x<=b[1]+2&&z>=b[2]-2&&z<=b[3]+2)return i;}
-  if(x>=55&&x<=145&&z>=15&&z<=70)return 1;
-  if(x>=55&&x<=155&&z>=-85&&z<=-15)return 2;
-  if(x>=-172&&x<=-55&&z>=-85&&z<=-15)return 3;
-  if(x>=-177&&x<=-55&&z>=45&&z<=115)return 4;
-  if(x>=-66&&x<=66&&z>=-50&&z<=50)return 0;
+/* ================= v2 level kit =================
+   Shared verbs (see docs/LEVEL_DESIGN_V2.md): yellow = grind, cyan chevrons = one-way anti-grav track,
+   green chevrons = wall ride, orange arrows = boost, ring pad = launch, red = danger, sparkle = secret.
+   Build code works in level-local coordinates; OX/OZ shift everything into the level's own patch of the world. */
+const TRACKS = [], BOOSTS = [], LAUNCHERS = [], PORTALS = [], TURRETS = [], BUMPERS = [], SECRETS = [], HAZARDS = [], MOVERS = [];
+for (const w of WALL_RIDE_SURFACES) w.lvl = 0;
+const ACT = { tracks: [], walls: [], boosts: [], launchers: [], portals: [], turrets: [], bumpers: [], secrets: [], hazards: [], movers: [], rails: [] };
+function beginLevel(def, ox, oz) {
+  BUILD_LVL = LEVELS.length; OX = ox; OZ = oz; def.lvl = BUILD_LVL;
+  def.bounds = [def.b[0] + ox, def.b[1] + ox, def.b[2] + oz, def.b[3] + oz];
+  def.start = { x: def.s[0] + ox, z: def.s[1] + oz, fa: def.s[2] };
+  LEVELS.push(def); return def;
+}
+function endLevel() { BUILD_LVL = 0; OX = 0; OZ = 0; }
+// surface profiles (d = distance from the low end)
+const linF = (h, L, h0 = 0) => d => h0 + (h - h0) * d / L;
+const cosF = (h, L, h0 = 0) => d => h0 + (h - h0) * (0.5 - 0.5 * Math.cos(Math.PI * clamp(d / L, 0, 1)));
+const qpF = (L, D) => { const R = (L * L + D * D) / (2 * D); return d => R - Math.sqrt(Math.max(0, R * R - Math.min(d, L) * Math.min(d, L))); };
+// local-coordinate builders
+const lB = (x0, x1, z0, z1, h, o) => box(x0 + OX, x1 + OX, z0 + OZ, z1 + OZ, h, o);
+const lRX = (xa, xb, z0, z1, dir, f, o) => rampX(xa + OX, xb + OX, z0 + OZ, z1 + OZ, dir, f, o);
+const lRZ = (za, zb, x0, x1, dir, f, o) => rampZ(za + OZ, zb + OZ, x0 + OX, x1 + OX, dir, f, o);
+// quarter pipes: dir = which way the wall rises; xLip/zLip = where the coping is. vert = launch straight up at the lip.
+function lQPX(xLip, z0, z1, dir, L, D, o) { const f = qpF(L, D); o = Object.assign({ vert: D / L > 0.7 ? 1 : 0 }, o); return dir > 0 ? lRX(xLip - L, xLip, z0, z1, 1, f, o) : lRX(xLip, xLip + L, z0, z1, -1, f, o); }
+function lQPZ(zLip, x0, x1, dir, L, D, o) { const f = qpF(L, D); o = Object.assign({ vert: D / L > 0.7 ? 1 : 0 }, o); return dir > 0 ? lRZ(zLip - L, zLip, x0, x1, 1, f, o) : lRZ(zLip, zLip + L, x0, x1, -1, f, o); }
+function lBowl(cx, cz, rIn, rOut, D, x0, x1, z0, z1, o) {
+  cx += OX; cz += OZ; x0 += OX; x1 += OX; z0 += OZ; z1 += OZ; const f = qpF(rOut - rIn, D);
+  const s = Object.assign({ kind: 'bowl', cx, cz, rIn, rOut, D, x0, x1, z0, z1, vert: 1 }, o || {});
+  s.fn = (x, z) => { if (x < x0 || x > x1 || z < z0 || z > z1) return -Infinity; const r = Math.hypot(x - cx, z - cz); if (r < rIn) return -Infinity; return r >= rOut ? D : f(r - rIn); };
+  s.vertAt = (x, z) => { const dx = x - cx, dz = z - cz, r = Math.hypot(dx, dz) || 1; return [dx / r, dz / r, rOut - r, cx + dx / r * rOut, cz + dz / r * rOut]; };
+  return addShape(s);
+}
+function lMound(cx, cz, r, h, pr, o) {
+  cx += OX; cz += OZ; pr = pr || 0; const s = Object.assign({ kind: 'mound', cx, cz, r, h }, o || {});
+  s.fn = (x, z) => { const d = Math.hypot(x - cx, z - cz); if (d >= r) return -Infinity; if (d <= pr) return h; const k = Math.cos(Math.PI / 2 * (d - pr) / (r - pr)); return h * k * k; };
+  return addShape(s);
+}
+// smooth roller along a polyline (snake coils, dunes, cables)
+function lTube(pts, R, h, o) {
+  pts = pts.map(p => [p[0] + OX, p[1] + OZ]); let bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9;
+  for (const p of pts) { bx0 = Math.min(bx0, p[0] - R); bx1 = Math.max(bx1, p[0] + R); bz0 = Math.min(bz0, p[1] - R); bz1 = Math.max(bz1, p[1] + R); }
+  const s = Object.assign({ kind: 'tube', pts, R, h }, o || {});
+  s.fn = (x, z) => {
+    if (x < bx0 || x > bx1 || z < bz0 || z > bz1) return -Infinity; let best = R;
+    for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], ex = b[0] - a[0], ez = b[1] - a[1], l2 = ex * ex + ez * ez || 1, t = clamp(((x - a[0]) * ex + (z - a[1]) * ez) / l2, 0, 1), d = Math.hypot(x - a[0] - ex * t, z - a[1] - ez * t); if (d < best) best = d; }
+    if (best >= R) return -Infinity; const k = Math.cos(Math.PI / 2 * best / R); return h * k * k;
+  };
+  return addShape(s);
+}
+const lDyn = fn => addShape({ kind: 'dyn', fn });
+// meshes
+function rampMeshZ(s, mat, th, steps) {
+  const sh = new T3.Shape(); sh.moveTo(0, 0); const n = steps || 24;
+  for (let i = 0; i <= n; i++) { const d = s.L * i / n; sh.lineTo(d, Math.max(0.001, s.f(d))); }
+  sh.lineTo(s.L, 0); sh.lineTo(0, 0);
+  const m = mesh(new T3.ExtrudeGeometry(sh, { depth: s.x1 - s.x0, bevelEnabled: false, curveSegments: 2 }), mat, th);
+  if (s.dir > 0) { m.rotation.y = -Math.PI / 2; m.position.set(s.x1, 0, s.za); } else { m.rotation.y = Math.PI / 2; m.position.set(s.x0, 0, s.zb); }
+  return m;
+}
+const rampAny = (s, mat, th, steps) => s.kind === 'rampz' ? rampMeshZ(s, mat, th, steps) : rampMesh(s, mat, th, steps);
+// heightfield-sampled surface for curved shapes (bowls, mounds, coils)
+function surfMesh(s, x0, x1, z0, z1, res, mat) {
+  x0 += OX; x1 += OX; z0 += OZ; z1 += OZ; const nx = Math.max(2, Math.round((x1 - x0) / res)), nz = Math.max(2, Math.round((z1 - z0) / res));
+  const g = new T3.PlaneGeometry(x1 - x0, z1 - z0, nx, nz); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
+  const pos = g.attributes.position; for (let i = 0; i < pos.count; i++) { const v = s.fn(pos.getX(i), pos.getZ(i)); pos.setY(i, Number.isFinite(v) ? Math.max(0.015, v) : 0.015); }
+  g.computeVertexNormals(); return mesh(g, mat, 0);
+}
+function sideSkirts(x0, x1, z0, z1, h, mat) { // vertical walls around a raised square deck
+  x0 += OX; x1 += OX; z0 += OZ; z1 += OZ;
+  for (const [x, z, w, d] of [[(x0 + x1) / 2, z0, x1 - x0, 0.3], [(x0 + x1) / 2, z1, x1 - x0, 0.3], [x0, (z0 + z1) / 2, 0.3, z1 - z0], [x1, (z0 + z1) / 2, 0.3, z1 - z0]]) { const m = mesh(new T3.BoxGeometry(w, h, d), mat, 0.06); m.position.set(x, h / 2, z); }
+}
+// props at local coordinates
+function prop(geo, mat, x, y, z, rx, ry, rz, th, parent) { const m = mesh(geo, typeof mat === 'number' ? toon(mat) : mat, th === undefined ? 0.06 : th, parent); m.position.set(x + (parent ? 0 : OX), y, z + (parent ? 0 : OZ)); m.rotation.set(rx || 0, ry || 0, rz || 0); return m; }
+function group(x, y, z) { const g = new T3.Group(); g.position.set(x + OX, y, z + OZ); g.userData.lvl = BUILD_LVL; scene.add(g); return g; }
+// rails (local coords). railPath links segments so a grind flows from one into the next (curves, loops, kinks).
+function lRail(name, a, b, o) { const r = finishRail(Object.assign({ name, a: [a[0] + OX, a[1], a[2] + OZ], b: [b[0] + OX, b[1], b[2] + OZ], lvl: BUILD_LVL }, o || {})); RAILS.push(r); railMesh(r); return r; }
+function lRailPath(name, pts, o) {
+  o = o || {}; const segs = [];
+  for (let i = 1; i < pts.length; i++) segs.push(lRail(name, pts[i - 1], pts[i], Object.assign({ noLegs: true }, o)));
+  for (let i = 0; i < segs.length; i++) { segs[i].next = segs[i + 1] || (o.closed ? segs[0] : null); segs[i].prev = segs[i - 1] || (o.closed ? segs[segs.length - 1] : null); }
+  if (o.posts) for (let i = 0; i < pts.length; i += o.posts) { const p = pts[i], lo = o.legTo || 0, hh = p[1] - lo; if (hh > 0.2) prop(new T3.CylinderGeometry(0.1, 0.1, hh, 8), _railLeg, p[0], lo + hh / 2, p[2], 0, 0, 0, 0.04); }
+  for (const r of [segs[0].a, segs[segs.length - 1].b]) if (!o.closed) { const cap = mesh(new T3.SphereGeometry(0.2, 10, 8), _railCap, 0.03); cap.position.set(...r); }
+  return segs;
+}
+// one-way anti-gravity tracks: a ribbon with a centreline, an "up" (surface normal) and scrolling chevrons
+const trackTex = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#12a9c9'; g.fillRect(0, 0, w, h); g.fillStyle = '#3df5ff'; g.fillRect(6, 0, w - 12, h); g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(32, 8); g.lineTo(54, 34); g.lineTo(44, 34); g.lineTo(32, 20); g.lineTo(20, 34); g.lineTo(10, 34); g.closePath(); g.fill(); g.fillStyle = '#1a0f24'; g.fillRect(0, 0, 4, h); g.fillRect(w - 4, 0, 4, h); }, 1, 1);
+const trackMat = new T3.MeshBasicMaterial({ map: trackTex, side: T3.DoubleSide });
+function lTrack(name, n, fn, o) {
+  o = o || {}; const P = [], U = [], T = [], R = [], Ls = [0];
+  for (let i = 0; i <= n; i++) { const q = fn(i / n); P.push(new T3.Vector3(q[0] + OX, q[1], q[2] + OZ)); U.push(new T3.Vector3(q[3], q[4], q[5]).normalize()); }
+  for (let i = 0; i <= n; i++) {
+    const t = new T3.Vector3().subVectors(P[Math.min(i + 1, n)], P[Math.max(i - 1, 0)]).normalize(); T.push(t);
+    U[i].addScaledVector(t, -U[i].dot(t)).normalize(); R.push(new T3.Vector3().crossVectors(t, U[i]).normalize());
+    if (i) Ls.push(Ls[i - 1] + P[i].distanceTo(P[i - 1]));
+  }
+  const w = o.w || 2.6, k = { name, n, P, U, T, R, Ls, len: Ls[n], w, speed: o.speed || 11, lvl: BUILD_LVL, exitPop: o.exitPop === undefined ? 1.5 : o.exitPop };
+  const bb = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9]; for (const p of P) { bb[0] = Math.min(bb[0], p.x); bb[1] = Math.max(bb[1], p.x); bb[2] = Math.min(bb[2], p.y); bb[3] = Math.max(bb[3], p.y); bb[4] = Math.min(bb[4], p.z); bb[5] = Math.max(bb[5], p.z); }
+  k.bb = bb.map((v, i) => v + (i % 2 ? 2 : -2));
+  const pos = [], uv = [], idx = [];
+  for (let i = 0; i <= n; i++) { for (const sd of [-1, 1]) { const v = P[i].clone().addScaledVector(R[i], sd * w / 2).addScaledVector(U[i], 0.04); pos.push(v.x, v.y, v.z); uv.push(sd < 0 ? 0 : 1, Ls[i] / 2.4); } if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+  const geo = new T3.BufferGeometry(); geo.setAttribute('position', new T3.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new T3.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+  const m = new T3.Mesh(geo, trackMat); m.userData.lvl = BUILD_LVL; scene.add(m);
+  // underside struts so it reads as a built thing, not a floating decal
+  if (o.struts) for (let i = 0; i <= n; i += o.struts) { const p = P[i]; if (p.y > 1 && Math.abs(U[i].y) > 0.6) prop(new T3.CylinderGeometry(0.12, 0.12, p.y, 6), 0x2b6f86, p.x - OX, p.y / 2, p.z - OZ, 0, 0, 0, 0.03); }
+  TRACKS.push(k); return k;
+}
+function trackFrame(k, s, out) {
+  s = clamp(s, 0, k.len); let i = clamp(k.hint || 0, 0, k.n - 1);
+  while (i > 0 && k.Ls[i] > s) i--; while (i < k.n - 1 && k.Ls[i + 1] < s) i++; k.hint = i;
+  const f = clamp((s - k.Ls[i]) / Math.max(1e-6, k.Ls[i + 1] - k.Ls[i]), 0, 1);
+  out.p.lerpVectors(k.P[i], k.P[i + 1], f); out.t.lerpVectors(k.T[i], k.T[i + 1], f).normalize(); out.u.lerpVectors(k.U[i], k.U[i + 1], f);
+  out.u.addScaledVector(out.t, -out.u.dot(out.t)).normalize(); out.r.crossVectors(out.t, out.u).normalize(); return out;
+}
+const TF = { p: new T3.Vector3(), t: new T3.Vector3(), u: new T3.Vector3(), r: new T3.Vector3() };
+// boost strips, launch plates, portals, turrets, bumpers, secrets
+const boostTex = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#ff8c42'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(32, 6); g.lineTo(58, 36); g.lineTo(44, 36); g.lineTo(32, 22); g.lineTo(20, 36); g.lineTo(6, 36); g.closePath(); g.fill(); g.fillStyle = '#1a0f24'; g.fillRect(0, 0, 3, h); g.fillRect(w - 3, 0, 3, h); }, 1, 1);
+const boostMat = new T3.MeshBasicMaterial({ map: boostTex });
+function stripMesh(mat, cx, cz, wid, len, head, y) { // arrows point along heading
+  const g = new T3.PlaneGeometry(wid, len); g.rotateX(-Math.PI / 2); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i), uv.getY(i) * len / 2.4);
+  const m = new T3.Mesh(g, mat); m.rotation.y = head + Math.PI; m.position.set(cx + OX, y || 0.03, cz + OZ); m.userData.lvl = BUILD_LVL; scene.add(m); return m;
+}
+function lBoost(x0, x1, z0, z1, head, speed, y) {
+  const alongX = Math.abs(Math.sin(head)) > 0.7, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  stripMesh(boostMat, cx, cz, alongX ? z1 - z0 : x1 - x0, alongX ? x1 - x0 : z1 - z0, head, (y || 0) + 0.04);
+  BOOSTS.push({ lvl: BUILD_LVL, x0: x0 + OX, x1: x1 + OX, z0: z0 + OZ, z1: z1 + OZ, head, speed: speed || 16 });
+}
+function lLaunch(x, z, r, tx, ty, tz, tf, o) {
+  o = o || {}; const L = { lvl: BUILD_LVL, x: x + OX, z: z + OZ, r, tx: tx + OX, ty, tz: tz + OZ, tf, cd: 0, name: o.name || 'Launch Plate', mesh: null };
+  const y = o.y || 0, ring = prop(new T3.TorusGeometry(r * 0.85, 0.18, 8, 24), o.col || 0xffd23f, x, y + 0.12, z, Math.PI / 2, 0, 0, 0.03);
+  L.mesh = prop(new T3.CylinderGeometry(r * 0.75, r * 0.85, 0.22, 24), o.base || 0x3d7dff, x, y + 0.11, z, 0, 0, 0, 0.04);
+  const ar = prop(new T3.ConeGeometry(0.45, 1.1, 4), o.col || 0xffd23f, x, y + 0.35, z, 0, 0, 0, 0.02); const hd = Math.atan2(tx - x, tz - z); ar.rotation.set(Math.PI / 2, 0, 0); ar.rotation.order = 'YXZ'; ar.rotation.y = hd;
+  L.ring = ring; LAUNCHERS.push(L); return L;
+}
+const swirlTex = c => canvasTex(128, 128, (g, w, h) => { const gr = g.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, c); gr.addColorStop(1, '#1a0f24'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffffff88'; g.lineWidth = 4; for (let i = 0; i < 4; i++) { g.beginPath(); for (let a = 0; a < 5; a += 0.1) { const r = a * 11, an = a + i * Math.PI / 2; g.lineTo(64 + Math.cos(an) * r, 64 + Math.sin(an) * r); } g.stroke(); } });
+function portalEnd(e, col, hex) {
+  const r = 1.9, n = [Math.sin(e[3]), Math.cos(e[3])], ring = prop(new T3.TorusGeometry(r, 0.28, 10, 28), hex, e[0], e[1] + r + 0.05, e[2], 0, e[3], 0, 0.04);
+  const disc = new T3.Mesh(new T3.CircleGeometry(r * 0.95, 28), new T3.MeshBasicMaterial({ map: swirlTex(col), side: T3.DoubleSide, transparent: true, opacity: 0.9 }));
+  disc.position.set(e[0] + OX, e[1] + r + 0.05, e[2] + OZ); disc.rotation.y = e[3]; disc.userData.lvl = BUILD_LVL; scene.add(disc);
+  return { x: e[0] + OX, y: e[1], z: e[2] + OZ, h: e[3], n, r, disc, ring };
+}
+function lPortal(a, b, o) { const P = { lvl: BUILD_LVL, a: portalEnd(a, '#3d9dff', 0x3d9dff), b: portalEnd(b, '#ff8c42', 0xff8c42), cd: 0, name: (o && o.name) || 'Portal' }; PORTALS.push(P); return P; }
+function lTurret(x, y, z, yaw0, sweep, spd, range, half) {
+  const g = group(x, y, z), head = new T3.Group(); g.add(head); head.position.y = 2.4;
+  for (let i = 0; i < 3; i++) { const a = i * TAU / 3, leg = mesh(new T3.CylinderGeometry(0.12, 0.12, 2.8, 6), toon(0x39415c), 0.03, g); leg.position.set(Math.sin(a) * 0.9, 1.1, Math.cos(a) * 0.9); leg.rotation.set(Math.cos(a) * 0.35, 0, -Math.sin(a) * 0.35); }
+  mesh(new T3.BoxGeometry(1.5, 1.1, 1.8), toon(0xeef2f7), 0.05, head); const lens = mesh(new T3.SphereGeometry(0.32, 12, 10), new T3.MeshBasicMaterial({ color: 0xff2040 }), 0.03, head); lens.position.z = 0.92;
+  for (const sx of [-0.85, 0.85]) { const fin = mesh(new T3.BoxGeometry(0.18, 0.9, 1.3), toon(0x39415c), 0.03, head); fin.position.x = sx; }
+  const cg = new T3.ConeGeometry(range * Math.tan(half), range, 24, 1, true); cg.rotateX(-Math.PI / 2); cg.translate(0, 0, range / 2);
+  const cone = new T3.Mesh(cg, new T3.MeshBasicMaterial({ color: 0xff2040, transparent: true, opacity: 0.13, side: T3.DoubleSide, depthWrite: false })); head.add(cone); cone.position.z = 0.9;
+  const beam = new T3.Mesh(new T3.CylinderGeometry(0.05, 0.05, 1, 6), new T3.MeshBasicMaterial({ color: 0xff2040 })); beam.visible = false; beam.userData.lvl = BUILD_LVL; scene.add(beam);
+  const t = { lvl: BUILD_LVL, x: x + OX, y: y + 2.4, z: z + OZ, yaw0, sweep, spd, range, half, yaw: yaw0, head, cone, lens, beam, expo: 0 };
+  TURRETS.push(t); return t;
+}
+function lBumper(x, z, r, h, col, y) {
+  y = y || 0; const g = group(x, y, z), body = mesh(new T3.CylinderGeometry(r, r * 1.1, h, 24), toon(col), 0.06, g); body.position.y = h / 2;
+  const cap = mesh(new T3.CylinderGeometry(r * 1.15, r * 1.15, 0.4, 24), toon(0xffffff), 0.05, g); cap.position.y = h + 0.2;
+  const ring = mesh(new T3.TorusGeometry(r * 1.05, 0.2, 8, 24), new T3.MeshBasicMaterial({ color: 0xffd23f }), 0, g); ring.rotation.x = Math.PI / 2; ring.position.y = h * 0.55;
+  const B = { lvl: BUILD_LVL, x: x + OX, z: z + OZ, y, r, h, g, lit: 0 }; BUMPERS.push(B); return B;
+}
+const sparkleTex = canvasTex(64, 64, (g, w, h) => { const gr = g.createRadialGradient(32, 32, 1, 32, 32, 30); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.3, '#fff6a8aa'); gr.addColorStop(1, '#fff6a800'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.fillRect(30, 2, 4, 60); g.fillRect(2, 30, 60, 4); });
+function lSecret(name, x, y, z, r) {
+  const sp = new T3.Sprite(new T3.SpriteMaterial({ map: sparkleTex, transparent: true, depthWrite: false })); sp.position.set(x + OX, y, z + OZ); sp.scale.set(1.2, 1.2, 1); sp.userData.lvl = BUILD_LVL; scene.add(sp);
+  const s = { lvl: BUILD_LVL, name, x: x + OX, y, z: z + OZ, r: r || 3, sp }; SECRETS.push(s); return s;
+}
+// green chevron wall-ride panels (axis-aligned walls). value/lo/hi are local; normal side is decided on contact.
+const wallTex = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#1f6b3a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#7cff6b'; g.lineWidth = 7; for (const y of [10, 42]) { g.beginPath(); g.moveTo(6, y + 16); g.lineTo(32, y); g.lineTo(58, y + 16); g.stroke(); } }, 1, 1);
+function lWall(name, axis, value, lo, hi, y0, y1, grip, faces) {
+  const off = axis === 'x' ? OX : OZ, offL = axis === 'x' ? OZ : OX;
+  const s = { name, axis, value: value + off, lo: lo + offL, hi: hi + offL, y0, y1, grip: grip || 0.85, color: '#7cff6b', lvl: BUILD_LVL };
+  WALL_RIDE_SURFACES.push(s);
+  for (const f of (faces || [1, -1])) { // decal on each requested face
+    const len = hi - lo, ht = y1 - y0, g = new T3.PlaneGeometry(len, ht); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * len / 4, uv.getY(i) * ht / 4);
+    const m = new T3.Mesh(g, new T3.MeshBasicMaterial({ map: wallTex, transparent: true, opacity: 0.85 })); m.userData.lvl = BUILD_LVL; scene.add(m);
+    if (axis === 'x') { m.position.set(s.value + f * 0.06, (y0 + y1) / 2, (s.lo + s.hi) / 2); m.rotation.y = f > 0 ? Math.PI / 2 : -Math.PI / 2; }
+    else { m.position.set((s.lo + s.hi) / 2, (y0 + y1) / 2, s.value + f * 0.06); m.rotation.y = f > 0 ? 0 : Math.PI; }
+  }
+  return s;
+}
+const lMover = fn => { MOVERS.push({ lvl: BUILD_LVL, fn }); };
+const lHazard = h => { h.lvl = BUILD_LVL; HAZARDS.push(h); return h; };
+// a rail that moves with something (alien trays). setOffset(dx,dy,dz) each frame.
+function movingRail(r) { r.base = [r.a.slice(), r.b.slice()]; r.mpos = r.mesh.position.clone(); r.setOffset = (dx, dy, dz) => { for (let i = 0; i < 3; i++) { const o = [dx, dy, dz][i]; r.a[i] = r.base[0][i] + o; r.b[i] = r.base[1][i] + o; } r.mesh.position.set(r.mpos.x + dx, r.mpos.y + dy, r.mpos.z + dz); }; return r; }
+// perimeter shell: tall solid walls just inside the bounds (visual) + optional ceiling
+function shell(def, wallMat, h, ceilCol) {
+  const b = def.b, w = b[1] - b[0], d = b[3] - b[2], cx = (b[0] + b[1]) / 2, cz = (b[2] + b[3]) / 2;
+  for (const [x, z, ry, len] of [[cx, b[2], 0, w], [cx, b[3], Math.PI, w], [b[0], cz, Math.PI / 2, d], [b[1], cz, -Math.PI / 2, d]]) { const m = prop(new T3.PlaneGeometry(len, h), wallMat, x, h / 2, z, 0, ry, 0, 0); }
+  if (ceilCol !== undefined) prop(new T3.PlaneGeometry(w, d), new T3.MeshBasicMaterial({ color: ceilCol }), cx, h, cz, Math.PI / 2, 0, 0, 0);
+}
+
+/* ================= v2 levels =================
+   Each builder: beginLevel(def, ox, oz) → shapes / meshes / rails / tracks in local coords → endLevel(def).
+   Design notes for every map live in docs/LEVEL_DESIGN_V2.md. */
+const labelTex = (text, bg, fg, w, h, font) => canvasTex(w || 256, h || 64, (g, W_, H_) => { g.fillStyle = bg; g.fillRect(0, 0, W_, H_); g.strokeStyle = '#1a0f24'; g.lineWidth = 6; g.strokeRect(3, 3, W_ - 6, H_ - 6); g.font = (font || Math.round(H_ * 0.62) + 'px Bangers, sans-serif'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = fg; g.fillText(text, W_ / 2, H_ / 2 + 2); });
+const noiseTex = (base, dots, n, rx, ry, extra) => canvasTex(128, 128, (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { g.fillStyle = dots[i % dots.length]; g.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 3, 2 + Math.random() * 3); } if (extra) extra(g, w, h); }, rx, ry);
+function finishLetters(def) { def.letters = def.word.split('').map((c, i) => [c, def.L[i][0] + def.ox, def.L[i][1], def.L[i][2] + def.oz]); }
+function levelDef(def, ox, oz) { def.ox = ox; def.oz = oz; return beginLevel(def, ox, oz); }
+function closeLevel(def) { finishLetters(def); endLevel(); }
+
+/* ---------- 1. DECK PARK: a real skatepark, honestly built ---------- */
+{
+  const def = levelDef({ name: 'Deck Park', hook: 'Real park, deck scale: bowl, halfpipe, spine, stairs, loop.', b: [-72, 72, -56, 56], s: [-60, -4, Math.PI / 2], color: 0xa9adb3, sky: 0x86c5f4, fog: 0xbfe3ff, fogNear: 140, fogFar: 420, word: 'DECKS' }, 400, 0);
+  const conc = noiseTex('#c4c8cd', ['#b3b8be', '#d6d9dd', '#a9aeb5'], 500, 1, 1, (g, w, h) => { g.strokeStyle = '#8e949c'; g.lineWidth = 2; g.strokeRect(0, 0, w, h); });
+  const concM = toon(0xffffff, conc), concDark = toon(0x9da3ab, conc), poolM = toon(0x9fd8f0, conc), steel = toon(0x5d6b7a);
+  prop(new T3.PlaneGeometry(144, 112), toon(0xffffff, noiseTex('#b9bdc2', ['#aab0b6', '#c9ccd0'], 400, 18, 14, (g, w, h) => { g.strokeStyle = '#8e949c'; g.lineWidth = 2; g.strokeRect(0, 0, w, h); })), 0, 0.01, 0, -Math.PI / 2, 0, 0, 0);
+  // plaza: manual pad + low ledges (all ollie-able, coping on every edge)
+  const pad = lB(-6, 6, -3, 3, 0.3, { name: 'Manual Pad' }); boxMesh(pad, concDark, 0.05); lRail('Manual Pad Coping', [-6, 0.34, 3], [6, 0.34, 3], { noLegs: true, th: 0.09 });
+  for (const [x0, x1, z0, z1] of [[-16, -9, 7, 9], [10, 17, -11, -9]]) { const L = lB(x0, x1, z0, z1, 1.0, { name: 'Ledge' }); boxMesh(L, concDark, 0.06); lRail('Ledge Coping', [x0, 1.05, (z0 + z1) / 2], [x1, 1.05, (z0 + z1) / 2], { noLegs: true, th: 0.1 }); }
+  // bowl (north-west): pool with full coping loop; entry from a south ramp and an east bank
+  const bowl = lBowl(-46, 32, 6, 12, 5, -68, -24, 12, 52, { name: 'Bowl' }); surfMesh(bowl, -68, -24, 12, 52, 0.8, poolM); sideSkirts(-68, -24, 12, 52, 5, concDark);
+  const cop = []; for (let i = 0; i <= 32; i++) { const a = i / 32 * TAU; cop.push([-46 + Math.cos(a) * 12.15, 5.07, 32 + Math.sin(a) * 12.15]); } lRailPath('Bowl Coping', cop.slice(0, 32), { closed: true });
+  rampAny(lRZ(2, 12, -42, -30, 1, linF(5, 10), { name: 'Bowl Ramp' }), concM, 0.08); rampAny(lRX(-24, -14, 18, 46, -1, linF(5, 10), { name: 'Bowl Bank' }), concM, 0.08);
+  // halfpipe (north-east): two vert walls facing each other, coping both sides, access ramp to the west deck
+  for (const [lip, dir, d0, d1] of [[24, -1, 18, 24], [64, 1, 64, 70]]) { rampAny(lQPX(lip, 22, 50, dir, 6, 5, { name: 'Halfpipe' }), concM, 0.1, 24); boxMesh(lB(d0, d1, 22, 50, 5, { name: 'Halfpipe Deck' }), concDark, 0.1); lRail('Halfpipe Coping', [lip, 5.07, 22], [lip, 5.07, 50], { noLegs: true }); }
+  rampAny(lRZ(12, 22, 18, 24, 1, linF(5, 10), { name: 'Deck Ramp' }), concM, 0.08);
+  // pyramid funbox (south-east) with a top rail
+  boxMesh(lB(34, 46, -36, -24, 2.4, { name: 'Funbox' }), concDark, 0.1);
+  rampAny(lRX(28, 34, -36, -24, 1, linF(2.4, 6)), concM, 0.08); rampAny(lRX(46, 52, -36, -24, -1, linF(2.4, 6)), concM, 0.08);
+  rampAny(lRZ(-42, -36, 34, 46, 1, linF(2.4, 6)), concM, 0.08); rampAny(lRZ(-24, -18, 34, 46, -1, linF(2.4, 6)), concM, 0.08);
+  lRail('Funbox Rail', [36, 2.85, -30], [44, 2.85, -30], { legTo: 2.4 });
+  // spine: two mellow transitions back to back with coping on the peak
+  rampAny(lRX(56, 62, -50, -14, 1, cosF(3.2, 6)), concM, 0.1, 20); rampAny(lRX(62, 68, -50, -14, -1, cosF(3.2, 6)), concM, 0.1, 20); lRail('Spine Coping', [62, 3.27, -50], [62, 3.27, -14], { noLegs: true });
+  // street (south-west): planter platform, bank up, three-step stair set, long handrail
+  boxMesh(lB(-68, -44, -52, -32, 3.2, { name: 'Planter' }), concDark, 0.1); rampAny(lRX(-44, -34, -52, -38, -1, linF(3.2, 10)), concM, 0.08);
+  [[-32, -29, 2.4], [-29, -26, 1.6], [-26, -23, 0.8]].forEach(([z0, z1, h]) => boxMesh(lB(-64, -50, z0, z1, h, { name: 'Stairs' }), concM, 0.06));
+  lRail('Handrail', [-49, 4.2, -33], [-49, 1.0, -21], { legTo: 0 }); lRail('Planter Ledge', [-66, 3.65, -50], [-46, 3.65, -50], { legTo: 3.2 });
+  // big vert wall (south) + the deck behind it (secret: only the Flow Rail reaches it)
+  rampAny(lQPZ(-50, -18, 30, -1, 9, 8.5, { name: 'Vert Wall' }), concM, 0.12, 30); boxMesh(lB(-18, 30, -56, -50, 8.5, { name: 'Vert Deck' }), concDark, 0.1);
+  lRail('Vert Coping', [-18, 8.57, -50], [30, 8.57, -50], { noLegs: true });
+  lRailPath('Flow Rail', [[8, 1.0, -17], [8, 2.4, -24], [8, 4.4, -32], [8, 6.8, -40], [8, 9.3, -47], [8, 9.3, -53]], { posts: 1 });
+  // Sponsor Loop: a full vertical loop beside the plaza (anti-grav, one-way +x)
+  lTrack('Sponsor Loop', 120, t => {
+    if (t < 0.15) { const k = t / 0.15; return [18 + 12 * k, 0, 0, 0, 1, 0]; }
+    if (t < 0.85) { const a = (t - 0.15) / 0.7 * TAU; return [30 + 7 * Math.sin(a), 7 - 7 * Math.cos(a), 4 * (t - 0.15) / 0.7, -Math.sin(a), Math.cos(a), 0]; }
+    const k = (t - 0.85) / 0.15; return [30 + 16 * k, 0, 4, 0, 1, 0];
+  }, { w: 2.6, speed: 12 });
+  // Billboard Climb → secret rooftop
+  boxMesh(lB(-10, 10, 42, 54, 16, { name: 'Billboard' }), toon(0x39415c), 0.12);
+  prop(new T3.PlaneGeometry(19, 9), new T3.MeshBasicMaterial({ map: labelTex('DECK PARK', '#ff3d7f', '#ffd23f', 512, 240) }), 0, 11, 41.9, 0, Math.PI, 0, 0);
+  lTrack('Billboard Climb', 120, t => {
+    if (t < 0.35) { const k = t / 0.35; return [0, 0, 20 + 17 * k, 0, 1, 0]; }
+    if (t < 0.5) { const p = (t - 0.35) / 0.15 * Math.PI / 2; return [0, 5 - 5 * Math.cos(p), 37 + 5 * Math.sin(p) - 0.02, 0, Math.cos(p), -Math.sin(p)]; }
+    if (t < 0.8) { const k = (t - 0.5) / 0.3; return [0, 5 + 10 * k, 41.98, 0, 0, -1]; }
+    if (t < 0.88) { const p = (t - 0.8) / 0.08 * Math.PI / 2; return [0, 15 + Math.sin(p), 43 - Math.cos(p), 0, Math.sin(p), -Math.cos(p)]; }
+    const k = (t - 0.88) / 0.12; return [0, 16, 43 + 4 * k, 0, 1, 0];
+  }, { w: 2.6, speed: 12 });
+  lRail('Billboard Edge', [-9, 16.45, 52], [9, 16.45, 52], { legTo: 16 });
+  // chain-link fence wall rides
+  lWall('Fence', 'z', 55.4, -20, 16, 0.5, 9, 0.85, [-1]); lWall('Fence', 'x', 71.4, -12, 20, 0.5, 9, 0.85, [-1]);
+  const fence = canvasTex(64, 64, (g, w, h) => { g.strokeStyle = '#8b96a3'; g.lineWidth = 3; for (let i = -64; i < 128; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 64, 64); g.moveTo(i + 64, 0); g.lineTo(i, 64); g.stroke(); } }, 36, 3);
+  shell(def, new T3.MeshBasicMaterial({ map: fence, transparent: true, side: T3.DoubleSide }), 12);
+  for (let i = 0; i < 14; i++) { const x = -70 + i * 10.8; prop(new T3.CylinderGeometry(0.25, 0.25, 12, 6), steel, x, 6, 56, 0, 0, 0, 0.03); prop(new T3.CylinderGeometry(0.25, 0.25, 12, 6), steel, x, 6, -56, 0, 0, 0, 0.03); }
+  for (let i = 0; i < 9; i++) { const x = -68 + i * 17; for (const z of [64, -64]) { prop(new T3.CylinderGeometry(0.6, 0.8, 6, 8), 0x7a5133, x, 3, z, 0, 0, 0, 0.04); prop(new T3.SphereGeometry(5, 10, 8), [0x4dbb6c, 0x3a9c57, 0x7cdb78][i % 3], x, 9, z, 0, 0, 0, 0.06); } }
+  for (const [x, z] of [[-20, -16], [22, 16], [-20, 16]]) { prop(new T3.CylinderGeometry(0.2, 0.2, 14, 6), steel, x, 7, z, 0, 0, 0, 0.03); prop(new T3.BoxGeometry(2.4, 0.6, 1.2), 0xfff3b0, x, 14.2, z, 0, 0, 0, 0.03); }
+  lSecret('Billboard Roof', 0, 16.9, 49, 4); lSecret('Vert Deck', 6, 9.4, -53, 3.5);
+  def.L = [[-46, 7.6, 44.6], [25.2, 9.4, 36], [30, 13.4, 2], [62, 4.8, -32], [-49, 3.0, -27]];
+  closeLevel(def);
+}
+
+/* ---------- 2. MOTHERSHIP: you are the specimen ---------- */
+{
+  const def = levelDef({ name: 'Mothership', hook: 'Radial ring ship. Grind the aliens. Climb the hull.', b: [-66, 66, -66, 66], s: [0, -45, Math.PI / 2], color: 0x2a2440, sky: 0x07040f, fog: 0x1c1233, fogNear: 90, fogFar: 300, word: 'PROBE' }, 700, 0);
+  const ox = OX, oz = OZ;
+  const hull = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#3b3358'; g.fillRect(0, 0, w, h); g.strokeStyle = '#231d36'; g.lineWidth = 4; g.strokeRect(2, 2, 60, 60); g.strokeRect(66, 2, 60, 124); g.strokeRect(2, 66, 60, 60); g.fillStyle = '#54e6b2'; g.fillRect(10, 54, 30, 3); g.fillRect(74, 20, 3, 40); }, 24, 4);
+  const floorT = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#2f2849'; g.fillRect(0, 0, w, h); g.strokeStyle = '#4a3f72'; g.lineWidth = 3; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.beginPath(); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; g.lineTo(16 + i * 32 + Math.cos(a) * 13, 16 + j * 32 + Math.sin(a) * 13); } g.closePath(); g.stroke(); } }, 30, 30);
+  prop(new T3.PlaneGeometry(132, 132), toon(0xffffff, floorT), 0, 0.01, 0, -Math.PI / 2, 0, 0, 0);
+  // perimeter: banked ring you can ride forever, a deck, then the hull wall (24 tall)
+  var OX_M = OX, OZ_M = OZ;
+  const ringF = qpF(8, 6), ring = addShape({ kind: 'ring', fn: (x, z) => { const r = Math.hypot(x - OX_M, z - OZ_M); if (r < 52) return -Infinity; if (r < 60) return ringF(r - 52); if (r < 64) return 6; return 24; } });
+  const prof = []; for (let i = 0; i <= 16; i++) { const r = 52 + 8 * i / 16; prof.push(new T3.Vector2(r, ringF(r - 52))); } prof.push(new T3.Vector2(64, 6), new T3.Vector2(64, 24), new T3.Vector2(66.5, 24));
+  const lathe = mesh(new T3.LatheGeometry(prof, 96), toon(0xffffff, hull), 0); lathe.position.set(OX, 0, OZ); lathe.material.side = T3.DoubleSide;
+  const glowRing = prop(new T3.TorusGeometry(52.2, 0.18, 6, 96), new T3.MeshBasicMaterial({ color: 0x54e6b2 }), 0, 0.15, 0, Math.PI / 2, 0, 0, 0);
+  prop(new T3.SphereGeometry(70, 32, 16, 0, TAU, 0, Math.PI / 2), new T3.MeshBasicMaterial({ color: 0x120b22, side: T3.BackSide }), 0, 24, 0, 0, 0, 0, 0);
+  // central saucer dais with a ring rail around its plateau
+  const dais = lMound(0, 0, 18, 3.2, 9, { name: 'Dais' }); const dprof = [new T3.Vector2(0, 3.2)]; for (let i = 0; i <= 14; i++) { const r = 9 + 9 * i / 14; dprof.push(new T3.Vector2(r, Math.max(0.02, dais.fn(r + OX, OZ)))); }
+  const dm = mesh(new T3.LatheGeometry(dprof, 64), toon(0x6650a4), 0.06); dm.position.set(OX, 0, OZ);
+  const dr = []; for (let i = 0; i < 28; i++) { const a = i / 28 * TAU; dr.push([Math.cos(a) * 9.3, 3.26, Math.sin(a) * 9.3]); } lRailPath('Dais Ring', dr, { closed: true });
+  const holo = prop(new T3.IcosahedronGeometry(3, 1), new T3.MeshBasicMaterial({ color: 0x54e6b2, wireframe: true }), 0, 9, 0, 0, 0, 0, 0);
+  prop(new T3.CylinderGeometry(3.5, 0.6, 5.2, 24, 1, true), new T3.MeshBasicMaterial({ color: 0x54e6b2, transparent: true, opacity: 0.12, side: T3.DoubleSide, depthWrite: false }), 0, 6, 0, 0, 0, 0, 0);
+  lMover((dt, t) => { holo.rotation.y = t * 0.6; holo.rotation.x = t * 0.25; holo.position.y = 9 + Math.sin(t * 1.4) * 0.4; });
+  // four boost spokes into the dais
+  lBoost(22, 36, -2, 2, -Math.PI / 2, 18); lBoost(-36, -22, -2, 2, Math.PI / 2, 18); lBoost(-2, 2, 22, 36, Math.PI, 18); lBoost(-2, 2, -36, -22, 0, 18);
+  // lab stations: operating tables (with a ramp end + edge rail) and specimen tubes
+  const metal = toon(0x8a98a8), glass = new T3.MeshBasicMaterial({ color: 0x7ce7ff, transparent: true, opacity: 0.25, depthWrite: false });
+  const tube = (x, z, h, blob) => { lB(x - 2.5, x + 2.5, z - 2.5, z + 2.5, h, { name: 'Specimen Tube' }); prop(new T3.CylinderGeometry(2.6, 2.6, 0.8, 20), metal, x, 0.4, z); prop(new T3.CylinderGeometry(2.6, 2.6, 0.8, 20), metal, x, h - 0.4, z); prop(new T3.CylinderGeometry(2.4, 2.4, h - 1.6, 20, 1, true), glass, x, h / 2, z, 0, 0, 0, 0); prop(new T3.CylinderGeometry(2.2, 2.2, h - 2.4, 16), new T3.MeshBasicMaterial({ color: 0x3ddc84, transparent: true, opacity: 0.45 }), x, h / 2 - 0.3, z, 0, 0, 0, 0); const b = prop(new T3.SphereGeometry(1.1, 12, 10), blob, x, h / 2, z, 0, 0, 0, 0.04); lMover((dt, t) => { b.position.y = h / 2 + Math.sin(t * 0.9 + x) * 1.2; b.rotation.y = t; }); };
+  for (const [cx, cz, ry] of [[21, 21, 0], [-21, 21, 1], [-21, -21, 0], [21, -21, 1]]) {
+    const alongX = !ry, x0 = alongX ? cx - 5 : cx - 2.5, x1 = alongX ? cx + 5 : cx + 2.5, z0 = alongX ? cz - 2.5 : cz - 5, z1 = alongX ? cz + 2.5 : cz + 5;
+    boxMesh(lB(x0, x1, z0, z1, 1.8, { name: 'Operating Table' }), metal, 0.08);
+    if (alongX) { rampAny(lRX(x0 - 4, x0, z0, z1, 1, linF(1.8, 4)), toon(0x6c7a8a), 0.06); lRail('Table Edge', [x0, 1.85, z1], [x1, 1.85, z1], { noLegs: true }); }
+    else { rampAny(lRZ(z0 - 4, z0, x0, x1, 1, linF(1.8, 4)), toon(0x6c7a8a), 0.06); lRail('Table Edge', [x1, 1.85, z0], [x1, 1.85, z1], { noLegs: true }); }
+    prop(new T3.BoxGeometry(alongX ? 9.6 : 0.4, 0.15, alongX ? 0.4 : 9.6), 0x54e6b2, cx, 1.9, cz, 0, 0, 0, 0);
+    tube(cx + (alongX ? 0 : 6) * Math.sign(cx), cz + (alongX ? 6 : 0) * Math.sign(cz), 9, toon(0xff7bd5));
+  }
+  tube(49, 0, 12, toon(0xffd23f)); // the tall one: secret on top, reached off Grek's fin
+  // giant aliens: they side-step along chords facing the dais; tray + dorsal fin are moving rails, planted feet collide
+  const ALIENS = [{ name: 'Zorp', a: [-24, -40], b: [24, -40], f: [0, 1], per: 22 }, { name: 'Grek', a: [40, -24], b: [40, 24], f: [-1, 0], per: 26 }, { name: 'Vuul', a: [24, 40], b: [-24, 40], f: [0, -1], per: 20 }];
+  const suit = toon(0x8f86b8), suitD = toon(0x5d557f), skinA = toon(0x9be7a0), piping = toon(0xffb347), eye = new T3.MeshBasicMaterial({ color: 0x0a0612 });
+  for (const A of ALIENS) {
+    const sx = A.b[0] - A.a[0], sz = A.b[1] - A.a[1], sl = Math.hypot(sx, sz), s = [sx / sl, sz / sl], f = A.f, mid = [(A.a[0] + A.b[0]) / 2, (A.a[1] + A.b[1]) / 2];
+    const g = group(mid[0], 0, mid[1]); g.rotation.y = Math.atan2(f[0], f[1]);
+    const legs = [];
+    for (const side of [-1, 1]) { const hip = new T3.Group(); g.add(hip); hip.position.set(side * 1.7, 8.5, 0); mesh(new T3.BoxGeometry(1.4, 4.6, 1.6), suit, 0.08, hip).position.y = -2.3; const knee = new T3.Group(); hip.add(knee); knee.position.y = -4.6; mesh(new T3.BoxGeometry(1.1, 4.2, 1.3), suitD, 0.08, knee).position.y = -2.1; const foot = mesh(new T3.BoxGeometry(1.8, 0.9, 3), suitD, 0.08, knee); foot.position.set(0, -4.2, 0.5); const pipe = mesh(new T3.BoxGeometry(0.2, 3.6, 0.2), piping, 0, knee); pipe.position.set(0, -2, 0.75); legs.push({ hip, knee, side }); }
+    const torso = mesh(new T3.CylinderGeometry(2.6, 1.8, 6.5, 6), suit, 0.1, g); torso.position.y = 11.5;
+    mesh(new T3.BoxGeometry(6.6, 0.6, 2.2), piping, 0.04, g).position.y = 14.4;
+    const head = new T3.Group(); g.add(head); head.position.y = 16.6; const hm = mesh(new T3.SphereGeometry(2, 18, 14), skinA, 0.08, head); hm.scale.set(1, 1.35, 1);
+    for (const ex of [-0.8, 0.8]) { const e = mesh(new T3.SphereGeometry(0.7, 12, 10), eye, 0, head); e.position.set(ex, 0.3, 1.55); e.scale.set(1, 1.5, 0.5); e.rotation.z = ex * 0.4; }
+    const arms = []; for (const side of [-1, 1]) { const sh = new T3.Group(); g.add(sh); sh.position.set(side * 3, 13.8, 0); const up = mesh(new T3.BoxGeometry(0.9, 6, 0.9), suit, 0.06, sh); up.position.set(0, -3, 0.6); up.rotation.x = -0.25; const fo = mesh(new T3.BoxGeometry(0.75, 5.6, 0.75), skinA, 0.06, sh); fo.position.set(0, -7.6, 2.0); fo.rotation.x = -0.55; arms.push(sh); }
+    const tray = mesh(new T3.BoxGeometry(8.4, 0.35, 2.2), metal, 0.06, g); tray.position.set(0, 3.45, 2.7);
+    const fin = mesh(new T3.BoxGeometry(0.5, 9.6, 0.5), piping, 0.04, g); fin.position.set(0, 8.2, -3.6); fin.rotation.x = -Math.atan2(4.8, 8.5);
+    // rails start at the patrol midpoint and are offset as the alien moves
+    const trayR = movingRail(lRail(A.name + "'s Tray", [mid[0] + f[0] * 2.7 - s[0] * 4, 3.65, mid[1] + f[1] * 2.7 - s[1] * 4], [mid[0] + f[0] * 2.7 + s[0] * 4, 3.65, mid[1] + f[1] * 2.7 + s[1] * 4], { noLegs: true, th: 0.16 }));
+    const finR = movingRail(lRail(A.name + "'s Suit Fin", [mid[0] - f[0] * 1.2, 4.0, mid[1] - f[1] * 1.2], [mid[0] - f[0] * 6, 12.5, mid[1] - f[1] * 6], { noLegs: true, th: 0.16 }));
+    trayR.mesh.visible = finR.mesh.visible = true; trayR.mesh.material = finR.mesh.material = piping;
+    A.pos = [mid[0], mid[1]]; A.feet = [[0, 0, 1], [0, 0, 1]];
+    for (let k = 0; k < 2; k++) lDyn((x, z) => { const ft = A.feet[k]; if (!ft[2]) return -Infinity; const lx = x - ft[0], lz = z - ft[1], u = lx * s[0] + lz * s[1], v = lx * f[0] + lz * f[1]; return Math.abs(u) < 1.0 && Math.abs(v - 0.5) < 1.5 ? 1.1 : -Infinity; });
+    const phase = Math.random() * 6;
+    lMover((dt, t) => {
+      const k = 0.5 - 0.5 * Math.cos(TAU * (t + phase) / A.per), px = A.a[0] + sx * k, pz = A.a[1] + sz * k, vel = Math.sin(TAU * (t + phase) / A.per);
+      A.pos = [px, pz]; g.position.set(px + ox, 0, pz + oz);
+      const off = [px - mid[0], pz - mid[1]]; trayR.setOffset(off[0], 0, off[1]); finR.setOffset(off[0], 0, off[1]);
+      const w = t * 2.2 + phase, sw = Math.sin(w) * Math.min(1, Math.abs(vel) * 3);
+      legs.forEach((L, i) => { const ph = i ? sw : -sw; L.hip.rotation.z = ph * 0.22 * L.side; L.knee.rotation.z = -Math.max(0, ph) * 0.3 * L.side; const lift = Math.max(0, i ? Math.sin(w) : -Math.sin(w)); A.feet[i] = [px + ox + s[0] * L.side * 1.7, pz + oz + s[1] * L.side * 1.7, lift < 0.25 ? 1 : 0]; });
+      arms.forEach((a, i) => { a.rotation.x = Math.sin(w * 0.5 + i) * 0.05; }); head.rotation.y = Math.sin(t * 0.4 + phase) * 0.5; torso.position.y = 11.5 + Math.abs(Math.sin(w)) * 0.15;
+    });
+  }
+  // Tractor Helix: from the bank deck up the hull wall, over the top into the Cryo Vault (secret)
+  const th0 = -Math.PI / 4 - 0.9 * Math.PI;
+  lTrack('Tractor Helix', 240, t => {
+    if (t < 0.86) { const u = t / 0.86, e = 1 - (1 - u) * (1 - u), a = th0 + 0.9 * Math.PI * e, ci = Math.cos(a), si = Math.sin(a);
+      if (u < 0.1) { const k = u / 0.1, r = 61.5 + 2.46 * k * k, y = 6 + 2 * k * k; return [ci * r, y, si * r, -ci * k, 1 - k, -si * k]; }
+      const r = 63.96, y = 8 + 15 * (u - 0.1) / 0.9; return [ci * r, y, si * r, -ci, 0, -si]; }
+    const a = -Math.PI / 4, ci = Math.cos(a), si = Math.sin(a);
+    if (t < 0.93) { const p = (t - 0.86) / 0.07 * Math.PI / 2, r = 65 - Math.cos(p), y = 23 + Math.sin(p); return [ci * r, y, si * r, -ci * Math.cos(p), Math.sin(p), -si * Math.cos(p)]; }
+    const k = (t - 0.93) / 0.07, r = 65 + 2.6 * k; return [ci * r, 24, si * r, 0, 1, 0];
+  }, { w: 3.2, speed: 18 });
+  // the vault: a sunk room in the SE corner outside the hull; a launch plate fires you back in
+  ring.fn = ((base) => (x, z) => { const lx = x - OX_M, lz = z - OZ_M; if (lx > 48.5 && lz < -48.5) return 0.02; return base(x, z); })(ring.fn);
+  for (const [x, z] of [[52, -62], [62, -52], [62, -62]]) { prop(new T3.CylinderGeometry(1.6, 1.6, 7, 16, 1, true), glass, x, 3.5, z, 0, 0, 0, 0); prop(new T3.BoxGeometry(2, 4, 1), toon(0xbfe8ff), x, 2.4, z, 0, 0.4, 0, 0.04); }
+  prop(new T3.PlaneGeometry(17.5, 0.02), new T3.MeshBasicMaterial({ color: 0x7ce7ff }), 57, 0.04, -57, -Math.PI / 2, 0, 0, 0);
+  lLaunch(57, -57, 2, 30, 0, -30, 4.6, { name: 'Vault Ejector' });
+  lSecret('Cryo Vault', 55, 1.4, -55, 5); lSecret('Specimen Tube', 49, 12.9, 0, 3);
+  { const sp = []; for (let i = 0; i < 260; i++) { const a = Math.random() * TAU, e = 0.08 + Math.random() * 1.3; sp.push(ox + Math.cos(a) * 68 * Math.cos(e), 24 + 66 * Math.sin(e), oz + Math.sin(a) * 68 * Math.cos(e)); } const sg = new T3.BufferGeometry(); sg.setAttribute('position', new T3.Float32BufferAttribute(sp, 3)); const st = new T3.Points(sg, new T3.PointsMaterial({ color: 0xffffff, size: 0.5 })); st.userData.lvl = BUILD_LVL; scene.add(st); }
+  const hp = (a, y) => [Math.cos(a) * 63.4, y, Math.sin(a) * 63.4];
+  const ha = th0 + 0.9 * Math.PI * (1 - 0.25), oPos = hp(ha, 8 + 15 * (0.5 - 0.1) / 0.9);
+  def.L = [[0, 3.7, 9.3], [0, 4.1, -37.3], oPos, [55, 1.2, -60], [0, 7, 62]];
+  closeLevel(def);
+}
+
+/* ---------- 3. TEST CHAMBER 09: every surface is a sentence ---------- */
+{
+  const def = levelDef({ name: 'Test Chamber 09', hook: 'Hub + three test wings, portals, gel, and a laser turret.', b: [-70, 70, -50, 50], s: [-16, 0, Math.PI / 2], color: 0xe8ecf1, sky: 0x1b1e25, fog: 0x2a2f38, fogNear: 100, fogFar: 300, word: 'TESTS' }, 1000, 0);
+  const panel = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#eef1f5'; g.fillRect(0, 0, w, h); g.strokeStyle = '#b9c1cc'; g.lineWidth = 3; g.strokeRect(2, 2, 60, 60); g.strokeRect(66, 2, 60, 60); g.strokeRect(2, 66, 60, 60); g.strokeRect(66, 66, 60, 60); }, 1, 1);
+  const panelM = toon(0xffffff, panel), darkT = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#3a404b'; g.fillRect(0, 0, w, h); g.strokeStyle = '#272c34'; g.lineWidth = 3; g.strokeRect(2, 2, 60, 28); g.strokeRect(2, 34, 60, 28); }, 1, 1), darkM = toon(0xffffff, darkT);
+  const fl = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#eef1f5'; g.fillRect(0, 0, w, h); g.strokeStyle = '#c4cad3'; g.lineWidth = 3; g.strokeRect(1, 1, 126, 126); }, 35, 25);
+  prop(new T3.PlaneGeometry(140, 100), toon(0xffffff, fl), 0, 0.01, 0, -Math.PI / 2, 0, 0, 0);
+  const wallBox = (x0, x1, z0, z1, h) => { const s = lB(x0, x1, z0, z1, h, { name: 'Chamber Wall' }); const m = boxMesh(s, darkM, 0.06); return s; };
+  // dividers with doorways: west / east walls run full depth; north / south close the hub
+  wallBox(-25, -24, -50, -6, 14); wallBox(-25, -24, 6, 50, 14); wallBox(24, 25, -50, -6, 14); wallBox(24, 25, 6, 50, 14);
+  wallBox(-24, -6, 18, 19, 14); wallBox(6, 24, 18, 19, 14); wallBox(-24, -6, -19, -18, 14); wallBox(6, 24, -19, -18, 14);
+  shell(def, darkM, 24, 0x2a2f38);
+  const sign = (text, x, z, ry, col) => prop(new T3.PlaneGeometry(9, 2.2), new T3.MeshBasicMaterial({ map: labelTex(text, col || '#ffffff', '#1a0f24', 256, 64) }), x, 10.5, z, 0, ry, 0, 0);
+  sign('01 MOMENTUM', -23.8, 0, Math.PI / 2); sign('02 GAUNTLET', 0, 17.8, Math.PI); sign('03 GRAV', 23.8, 0, -Math.PI / 2); sign('OBSERVATION', 0, -17.8, 0);
+  // WEST: Momentum — gel strip, kicker, gap to a plateau; launch plate to an upper plateau
+  lBoost(-40, -28, -2.5, 2.5, -Math.PI / 2, 16); rampAny(lRX(-48, -44, -4, 4, -1, linF(3, 4), { name: 'Kicker' }), panelM, 0.08);
+  boxMesh(lB(-69, -52, -12, 12, 6, { name: 'Plateau' }), panelM, 0.1); lRail('Plateau Rail', [-66, 6.5, -9], [-55, 6.5, -9], { legTo: 6 });
+  boxMesh(lB(-68, -54, 20, 40, 10, { name: 'Upper Plateau' }), panelM, 0.1); lRail('Upper Rail', [-66, 10.5, 30], [-56, 10.5, 30], { legTo: 10 });
+  lLaunch(-58, 8, 1.8, -61, 10, 30, 1.4, { y: 6, name: 'Aerial Plate' });
+  lWall('Panel Wall', 'x', -25.1, 8, 48, 0.5, 13, 0.85, [-1]);
+  // portals stitch the wings into one loop: W → hub (heading north) → N → hub (heading east) → E → hub (heading west)
+  lPortal([-68.6, 6, 0, Math.PI / 2], [0, 0, -14, 0], { name: 'Portal A' });
+  lPortal([-21.5, 0, 46, Math.PI / 2], [-16, 0, -10, Math.PI / 2], { name: 'Portal B' });
+  lPortal([30, 0, 24, Math.PI / 2], [16, 0, 12, -Math.PI / 2], { name: 'Portal C' });
+  // NORTH: Gauntlet — turret on a plinth sweeping the room, cover blocks break line of sight
+  boxMesh(lB(11, 17, 43, 49, 2, { name: 'Turret Plinth' }), darkM, 0.06); lTurret(14, 2, 46, Math.PI, 0.85, 0.7, 34, 0.26);
+  for (const [x0, x1, z0, z1] of [[-12, -6, 30, 33], [6, 12, 36, 39], [-3, 3, 25, 27], [-20, -14, 38, 41]]) { boxMesh(lB(x0, x1, z0, z1, 2.6, { name: 'Cover' }), panelM, 0.06); }
+  lRail('Gauntlet Rail', [-10, 3.1, 31.5], [-7, 3.1, 31.5], { legTo: 2.6 });
+  // secret: a dim portal behind the cracked panel → the Den (a sealed room in the south-east)
+  const crack = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#3a404b'; g.fillRect(0, 0, w, h); g.strokeStyle = '#11141a'; g.lineWidth = 2; g.beginPath(); g.moveTo(32, 0); g.lineTo(26, 20); g.lineTo(38, 34); g.lineTo(30, 64); g.moveTo(26, 20); g.lineTo(8, 28); g.moveTo(38, 34); g.lineTo(58, 40); g.stroke(); });
+  prop(new T3.PlaneGeometry(6, 6), new T3.MeshBasicMaterial({ map: crack }), 23.9, 3, 30.5, 0, -Math.PI / 2, 0, 0);
+  const den = lPortal([22.6, 0, 35, -Math.PI / 2], [48, 0, -47, 0], { name: 'Cracked Panel' }); den.a.ring.material = toon(0x6b7481); den.a.disc.material.opacity = 0.35;
+  wallBox(29, 30, -50, -28, 14); wallBox(29, 70, -29, -28, 14);
+  prop(new T3.BoxGeometry(6, 3, 3), toon(0xb98762), 60, 1.5, -46, 0, 0.3, 0); prop(new T3.BoxGeometry(4, 2, 4), toon(0xd8b68a), 36, 1, -45, 0, -0.2, 0);
+  prop(new T3.PlaneGeometry(12, 6), new T3.MeshBasicMaterial({ map: labelTex('DONT TRUST THE TESTS', '#3a404b', '#ff8c42', 512, 128) }), 48, 6, -28.6, 0, Math.PI, 0, 0);
+  // EAST: Grav — floor lane → up the wall in a big arc → back down → portal home
+  boxMesh(lB(66, 70, -28, 50, 24, { name: 'Grav Wall' }), panelM, 0.1);
+  lTrack('Grav Arc', 200, t => {
+    if (t < 0.2) { const k = t / 0.2; return [28 + 32 * k, 0, 0, 0, 1, 0]; }
+    if (t < 0.3) { const p = (t - 0.2) / 0.1 * Math.PI / 2; return [60 + 6 * Math.sin(p) - 0.03, 6 - 6 * Math.cos(p), 0, -Math.sin(p), Math.cos(p), 0]; }
+    if (t < 0.7) { const a = (t - 0.3) / 0.4 * Math.PI; return [65.97, 6 + 12 * Math.sin(a), 12 - 12 * Math.cos(a), -1, 0, 0]; }
+    if (t < 0.8) { const p = (1 - (t - 0.7) / 0.1) * Math.PI / 2; return [60 + 6 * Math.sin(p) - 0.03, 6 - 6 * Math.cos(p), 24, -Math.sin(p), Math.cos(p), 0]; }
+    const k = (t - 0.8) / 0.2; return [60 - 28 * k, 0, 24, 0, 1, 0];
+  }, { w: 3, speed: 13 });
+  for (const [x, z] of [[40, -12], [50, -18], [44, 36], [54, 40]]) { boxMesh(lB(x - 1.6, x + 1.6, z - 1.6, z + 1.6, 3.2, { name: 'Test Cube' }), toon(0xbfc7d2), 0.06); prop(new T3.BoxGeometry(3.3, 0.4, 0.4), 0xff8c42, x, 1.6, z + 1.6, 0, 0, 0, 0); }
+  lRail('Grav Lane Rail', [34, 1.2, 12], [58, 1.2, 12]);
+  // SOUTH: Observation — the box you can only top with the hub launch plate; panel quarter-pipes either side
+  boxMesh(lB(-10, 10, -44, -32, 12, { name: 'Observation Box' }), darkM, 0.1);
+  prop(new T3.PlaneGeometry(18, 3), new T3.MeshBasicMaterial({ color: 0x7ce7ff, transparent: true, opacity: 0.6 }), 0, 8, -31.9, 0, 0, 0, 0);
+  rampAny(lQPZ(-46, -24, -12, -1, 5, 4.2, { name: 'Panel QP' }), panelM, 0.08); rampAny(lQPZ(-46, 12, 24, -1, 5, 4.2, { name: 'Panel QP' }), panelM, 0.08);
+  boxMesh(lB(-24, -12, -50, -46, 4.2), panelM, 0.06); boxMesh(lB(12, 24, -50, -46, 4.2), panelM, 0.06);
+  lLaunch(4, -8, 2, 0, 12, -38, 2.2, { name: 'Hub Plate' });
+  lRail('Obs Roof Rail', [-8, 12.5, -42], [8, 12.5, -42], { legTo: 12 });
+  lSecret('The Den', 48, 1.3, -40, 5); lSecret('Observation Deck', 0, 12.9, -37, 4);
+  def.L = [[-57, 6.6, 0], [65.4, 18, 12], [-9, 1.1, 35], [-60, 11, 30], [56, 1.2, -40]];
+  closeLevel(def);
+}
+
+/* ---------- 4. SNAKE TANK: terrarium terrain ---------- */
+{
+  const def = levelDef({ name: 'Snake Tank', hook: 'Pump the dunes, ride the coils, wall-ride the glass.', b: [-64, 64, -44, 44], s: [-52, -30, Math.PI / 2], color: 0xd9b77a, sky: 0x2b1d2a, fog: 0x3a2a33, fogNear: 110, fogFar: 300, word: 'SCALE' }, 1300, 0);
+  const ox = OX, oz = OZ;
+  const sand = noiseTex('#dcbc80', ['#c9a76a', '#ead19b', '#b8945a', '#f0dcae'], 900, 14, 10), sandM = toon(0xffffff, sand);
+  prop(new T3.PlaneGeometry(128, 88), sandM, 0, 0.01, 0, -Math.PI / 2, 0, 0, 0);
+  const rockT = noiseTex('#7d6a5a', ['#6a5849', '#927d6b', '#5a4a3d'], 700, 2, 2), rockM = toon(0xffffff, rockT);
+  // dunes for pumping
+  for (const [x, z, r, h] of [[-30, -22, 12, 2.2], [-8, -30, 10, 1.8], [10, -26, 8, 1.8], [50, -36, 7, 1.6], [-14, -6, 7, 1.4]]) { const m = lMound(x, z, r, h, 0, { name: 'Dune' }); surfMesh(m, x - r, x + r, z - r, z + r, 0.9, sandM); }
+  // water dish: a round bowl with a sand berm around it
+  const dish = (() => { const cx = -40 + OX, cz = 18 + OZ, rIn = 3.5, rOut = 8, D = 3.2, f = qpF(rOut - rIn, D); const s = { kind: 'dish', name: 'Water Dish', vert: 1 }; s.fn = (x, z) => { const r = Math.hypot(x - cx, z - cz); if (r < rIn) return -Infinity; if (r < rOut) return f(r - rIn); if (r < rOut + 0.6) return D; if (r < rOut + 6.6) { const k = Math.cos(Math.PI / 2 * (r - rOut - 0.6) / 6); return D * k * k; } return -Infinity; }; s.vertAt = (x, z) => { const dx = x - cx, dz = z - cz, r = Math.hypot(dx, dz) || 1; return [dx / r, dz / r, r <= rOut + 0.05 ? rOut - r : -1, cx + dx / r * rOut, cz + dz / r * rOut]; }; return addShape(s); })();
+  const dprof = []; for (let i = 0; i <= 40; i++) { const r = 3.5 + 11.1 * i / 40; dprof.push(new T3.Vector2(r, Math.max(0.02, dish.fn(-40 + OX + r, 18 + OZ)))); }
+  const dm = mesh(new T3.LatheGeometry(dprof, 48), toon(0x9fb6c4), 0.05); dm.position.set(-40 + OX, 0, 18 + OZ);
+  prop(new T3.CircleGeometry(4.2, 32), new T3.MeshBasicMaterial({ color: 0x5ec8ff, transparent: true, opacity: 0.7 }), -40, 0.12, 18, -Math.PI / 2, 0, 0, 0);
+  const dc = []; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; dc.push([-40 + Math.cos(a) * 8.15, 3.27, 18 + Math.sin(a) * 8.15]); } lRailPath('Dish Rim', dc, { closed: true, mat: toon(0xdfe8f1) });
+  // hide cave: hidden entrance (west, behind leaves), closed at the east end
+  for (const [x0, x1, z0, z1] of [[6, 26, 12, 16.5], [6, 26, 23.5, 28], [26, 30, 12, 28]]) { boxMesh(lB(x0, x1, z0, z1, 7, { name: 'Hide Cave' }), rockM, 0.1); }
+  const roof = mesh(new T3.CylinderGeometry(6.2, 6.2, 20, 16, 1, true, 0, Math.PI), new T3.MeshToonMaterial({ color: 0x7d6a5a, map: rockT, gradientMap: grad3, side: T3.DoubleSide }), 0); roof.rotation.set(0, 0, Math.PI / 2); roof.position.set(16 + OX, 2.2, 20 + OZ);
+  for (let i = 0; i < 7; i++) { const lf = prop(new T3.SphereGeometry(2.4, 10, 6), [0x3a9c57, 0x4dbb6c, 0x2f7f47][i % 3], 4 + Math.random() * 1.5, 1.5 + i * 0.9, 15.5 + i * 1.3, 0.3, 0.2 * i, 1.1, 0.04); lf.scale.set(1.6, 0.3, 0.8); }
+  // rock backdrop (north) with the heat-lamp ledge (secret, end of the branch grind and the vine track)
+  boxMesh(lB(-64, 64, 40, 44, 24, { name: 'Rock Backdrop' }), rockM, 0.1);
+  for (let i = 0; i < 18; i++) prop(new T3.DodecahedronGeometry(2 + Math.random() * 2.5, 0), rockM, -60 + i * 7, 3 + Math.random() * 18, 41, Math.random(), Math.random(), 0, 0.06);
+  boxMesh(lB(18, 40, 34, 40, 10, { name: 'Heat Lamp Ledge' }), rockM, 0.1);
+  const lamp = prop(new T3.SphereGeometry(3.2, 16, 10, 0, TAU, 0, Math.PI / 2), 0x39415c, 29, 28, 37, Math.PI, 0, 0, 0.06); prop(new T3.SphereGeometry(1.4, 12, 10), new T3.MeshBasicMaterial({ color: 0xffb347 }), 29, 27, 37, 0, 0, 0, 0);
+  prop(new T3.CylinderGeometry(1.6, 9, 17, 20, 1, true), new T3.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.08, side: T3.DoubleSide, depthWrite: false }), 29, 18.5, 37, 0, 0, 0, 0);
+  // driftwood branch: a long uphill grind chain from the dunes to the ledge
+  const bark = toon(0xd8c3a0);
+  lRailPath('Driftwood Branch', [[-28, 0.9, -2], [-16, 2.4, 4], [-4, 4.5, 9], [8, 7.6, 12], [20, 9.4, 22], [28, 10.6, 31], [31, 10.6, 37]], { th: 0.42, mat: bark, posts: 0 });
+  for (const [x, y, z, rz] of [[-10, 3.8, 6.5, 0.8], [2, 6.2, 10.5, -0.7], [24, 10.2, 27, 0.6]]) prop(new T3.CylinderGeometry(0.15, 0.25, 3, 6), bark, x, y + 1, z, 0, 0, rz, 0.03);
+  prop(new T3.CylinderGeometry(0.6, 0.6, 0.9, 8), bark, -28, 0.45, -2, 0, 0, 0, 0.04);
+  // the snake: a coil of rollers; its head is the hazard
+  const coil = []; for (let i = 0; i <= 64; i++) { const a = i / 64 * 4 * Math.PI, r = 4 + 10 * i / 64; coil.push([34 + Math.cos(a) * r, -10 + Math.sin(a) * r]); }
+  coil.push([48 + 0, -14 + 2], [46, -20]);
+  const cs = lTube(coil, 2.6, 1.6, { name: 'Snake Coil' }); surfMesh(cs, 17, 51, -27, 7, 0.7, toon(0xcaa86c, sand));
+  const curve = new T3.CatmullRomCurve3(coil.map(p => new T3.Vector3(p[0] + OX, 0.95, p[1] + OZ)));
+  const scaleT = canvasTex(128, 64, (g, w, h) => { g.fillStyle = '#c9a15a'; g.fillRect(0, 0, w, h); g.fillStyle = '#6b4a2b'; for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(10 + i * 22, 32 + (i % 2 ? 10 : -10), 9, 13, 0.4, 0, TAU); g.fill(); } g.fillStyle = '#f0dcae'; g.fillRect(0, 60, w, 4); }, 40, 1);
+  mesh(new T3.TubeGeometry(curve, 260, 0.95, 10, false), toon(0xffffff, scaleT), 0.06);
+  const sh = new T3.Group(); sh.userData.lvl = BUILD_LVL; scene.add(sh); sh.position.set(46 + OX, 1.6, -20 + OZ);
+  const hd = mesh(new T3.SphereGeometry(1.6, 16, 12), toon(0xc9a15a, scaleT), 0.06, sh); hd.scale.set(1.3, 0.8, 1.6);
+  for (const ex of [-0.9, 0.9]) { const e = mesh(new T3.SphereGeometry(0.35, 10, 8), new T3.MeshBasicMaterial({ color: 0x1a0f24 }), 0, sh); e.position.set(ex, 0.4, 1.5); }
+  const tongue = mesh(new T3.BoxGeometry(0.12, 0.05, 1.6), new T3.MeshBasicMaterial({ color: 0xff3d5a }), 0, sh); tongue.position.set(0, -0.1, 2.6);
+  const snake = { strike: 0 };
+  lMover((dt, t) => { snake.strike = Math.max(0, snake.strike - dt); const k = snake.strike > 0 ? Math.sin(Math.PI * (1 - snake.strike / 0.5)) : 0; sh.rotation.y = Math.PI * 1.1 + Math.sin(t * 0.25) * 0.5; sh.position.y = 1.6 + Math.sin(t * 0.7) * 0.15 + k * 1.2; const fw = k * 2.5; sh.position.x = 46 + ox + Math.sin(sh.rotation.y) * fw; sh.position.z = -20 + oz + Math.cos(sh.rotation.y) * fw; tongue.visible = (t % 3) < 0.35; tongue.scale.z = 0.5 + Math.abs(Math.sin(t * 30)) * 0.6; });
+  lHazard({ why: 'The snake struck!', r: 2.2, pos: () => [sh.position.x, sh.position.y, sh.position.z], onHit: () => { snake.strike = 0.5; } });
+  // Vine track: floor → up the backdrop → sinuous climb → off the wall onto the ledge
+  lTrack('Vine', 200, t => {
+    if (t < 0.12) { const k = t / 0.12; return [-54, 0, 26 + 8 * k, 0, 1, 0]; }
+    if (t < 0.22) { const p = (t - 0.12) / 0.1 * Math.PI / 2; return [-54, 6 - 6 * Math.cos(p), 34 + 6 * Math.sin(p) - 0.03, 0, Math.cos(p), -Math.sin(p)]; }
+    if (t < 0.32) { const a = (t - 0.22) / 0.1 * Math.PI / 2; return [-48 - 6 * Math.cos(a), 6 + 6 * Math.sin(a), 39.97, 0, 0, -1]; }
+    const x = -48 + 60 * (t - 0.32) / 0.68; return [x, 12 + 4 * (x + 48) / 60 + 3 * Math.sin(TAU * (x + 48) / 60), 39.97, 0, 0, -1];
+  }, { w: 2.6, speed: 12 });
+  for (let i = 0; i < 26; i++) { const x = -50 + i * 2.4; const lf = prop(new T3.SphereGeometry(0.9, 8, 6), 0x4dbb6c, x, 12 + 4 * (x + 48) / 60 + 3 * Math.sin(TAU * (x + 48) / 60) + (i % 2 ? 1.8 : -1.8), 40.2, 0, 0, i, 0.03); lf.scale.set(1.4, 0.6, 0.3); }
+  // glass: wall-ride panes on three sides; a painted room beyond
+  lWall('Glass', 'z', -43.4, -60, 60, 0.4, 20, 0.62, [1]); lWall('Glass', 'x', -63.4, -40, 38, 0.4, 20, 0.62, [1]); lWall('Glass', 'x', 63.4, -40, 38, 0.4, 20, 0.62, [-1]);
+  const room = canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#4a3346'; g.fillRect(0, 0, w, h); g.fillStyle = '#2b1d2a'; g.fillRect(0, 90, w, 38); g.fillStyle = '#6e4b5e'; g.fillRect(20, 60, 90, 34); g.fillRect(14, 50, 102, 14); g.fillStyle = '#ffcf7a'; g.fillRect(170, 20, 30, 40); g.fillStyle = '#ffd23f88'; g.beginPath(); g.arc(185, 40, 34, 0, TAU); g.fill(); }, 1, 1);
+  for (const [x, z, ry, w] of [[0, -60, 0, 200], [-80, 0, Math.PI / 2, 140], [80, 0, -Math.PI / 2, 140]]) prop(new T3.PlaneGeometry(w, 60), new T3.MeshBasicMaterial({ map: room }), x, 22, z, 0, ry, 0, 0);
+  const glassM = new T3.MeshBasicMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0.12, side: T3.DoubleSide, depthWrite: false });
+  for (const [x, z, ry, w] of [[0, -44, 0, 128], [-64, 0, Math.PI / 2, 88], [64, 0, -Math.PI / 2, 88]]) prop(new T3.PlaneGeometry(w, 24), glassM, x, 12, z, 0, ry, 0, 0);
+  for (const [x, z, w, d] of [[0, -44, 129, 0.8], [-64, 0, 0.8, 89], [64, 0, 0.8, 89]]) prop(new T3.BoxGeometry(w, 1, d), 0x1a0f24, x, 24, z, 0, 0, 0, 0);
+  const plant = (x, z) => { for (let i = 0; i < 6; i++) { const l = prop(new T3.SphereGeometry(2.2, 10, 6), [0x3a9c57, 0x7cdb78][i % 2], x + Math.cos(i) * 2, 2 + i * 1.6, z + Math.sin(i) * 2, 0.4, i, 0.9, 0.04); l.scale.set(1.8, 0.25, 0.7); } prop(new T3.CylinderGeometry(0.3, 0.4, 11, 6), 0x2f7f47, x, 5.5, z, 0, 0, 0, 0.03); };
+  plant(-58, -38); plant(58, 30); plant(-30, 34);
+  lSecret('Hide Cave', 18, 1.2, 20, 3.5); lSecret('Heat Lamp Ledge', 29, 10.9, 37, 4);
+  const cp = coil[40]; def.L = [[-30, 3.4, -22], [cp[0], 2.4, cp[1]], [-40, 6.4, 26.4], [-4, 4.9, 9], [33, 11, 36]];
+  closeLevel(def);
+}
+
+/* ---------- 5. PINBALL WIZARD: ride the table (surprise) ---------- */
+{
+  const def = levelDef({ name: 'Pinball Wizard', hook: "You're the ball now. Flippers, bumpers, orbit, wireforms.", b: [-40, 40, -70, 70], s: [34, -64, 0], color: 0x1b2a6b, sky: 0x0a0716, fog: 0x1a1236, fogNear: 100, fogFar: 300, word: 'TILT!' }, 1600, 0);
+  const ox = OX, oz = OZ;
+  const pf = canvasTex(256, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#2a1a6b'); gr.addColorStop(1, '#122a7a'); g.fillStyle = gr; g.fillRect(0, 0, w, h); for (let i = 0; i < 80; i++) { g.fillStyle = ['#ffd23f', '#ff3d7f', '#3df5ff', '#ffffff'][i % 4]; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 0, TAU); g.fill(); } g.strokeStyle = '#ff3d7f'; g.lineWidth = 4; for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(128, 380 - i * 40); g.lineTo(108, 400 - i * 40); g.lineTo(148, 400 - i * 40); g.closePath(); g.stroke(); } g.font = '40px Bangers, sans-serif'; g.textAlign = 'center'; g.fillStyle = '#ffd23f'; g.fillText('KNUCKLE', 128, 250); g.fillText('WIZARD', 128, 290); }, 1, 1);
+  prop(new T3.PlaneGeometry(80, 140), toon(0xffffff, pf), 0, 0.01, 0, -Math.PI / 2, 0, 0, 0);
+  const wood = noiseTex('#8b5a2b', ['#7a4b22', '#9c6a35'], 300, 4, 1), woodM = toon(0xffffff, wood), chrome = toon(0xdfe8f1), rubber = toon(0xff3d7f);
+  for (const [x, z, w, d] of [[0, -70.5, 82, 1], [0, 70.5, 82, 1], [-40.5, 0, 1, 142], [40.5, 0, 1, 142]]) prop(new T3.BoxGeometry(w, 7, d), woodM, x, 3.5, z, 0, 0, 0, 0.1);
+  lWall('Side Rail', 'x', 39.5, -40, 20, 0.4, 7, 0.8, [-1]); lWall('Side Rail', 'x', -39.5, -50, 20, 0.4, 7, 0.8, [1]);
+  // plunger lane: start here; the plunger is a boost strip that fires you into the orbit
+  const laneWall = lB(28.5, 30, -68, 24, 3, { name: 'Lane Wall' }); boxMesh(laneWall, chrome, 0.06);
+  lBoost(30.5, 37.5, -60, -42, 0, 24); prop(new T3.CylinderGeometry(1.2, 1.2, 1.6, 12), 0xc9d6e3, 34, 1.2, -69.6, Math.PI / 2, 0, 0, 0.05);
+  // the orbit: a banked one-way track round the top arch and down the left side
+  const OC = [2, 36], OR = 32, bank = 0.85;
+  lTrack('Orbit', 220, t => {
+    if (t < 0.08) { const k = t / 0.08; return [34, 0, 24 + 12 * k, 0, 1, 0]; }
+    if (t < 0.18) { const k = (t - 0.08) / 0.1, a = Math.PI * k * 0.1, x = OC[0] + OR * Math.cos(a), z = OC[1] + OR * Math.sin(a), b = bank * k; return [x, 2.2 * k, z, -Math.cos(a) * Math.sin(b), Math.cos(b), -Math.sin(a) * Math.sin(b)]; }
+    if (t < 0.72) { const k = (t - 0.18) / 0.54, a = Math.PI * (0.1 + 0.9 * k), x = OC[0] + OR * Math.cos(a), z = OC[1] + OR * Math.sin(a); return [x, 2.2, z, -Math.cos(a) * Math.sin(bank), Math.cos(bank), -Math.sin(a) * Math.sin(bank)]; }
+    const k = (t - 0.72) / 0.28, b = bank * Math.max(0, 1 - k * 2.5); return [OC[0] - OR, 2.2 * Math.max(0, 1 - k * 1.6), OC[1] - 30 * k, Math.sin(b), Math.cos(b), 0];
+  }, { w: 3.2, speed: 20, struts: 12 });
+  // flippers: launch pads that kick you back up the table (they swing when they fire)
+  const flip = (x, z, dir, tx, tz) => { const L = lLaunch(x, z, 2.6, tx, 0, tz, 2.4, { name: dir < 0 ? 'Left Flipper' : 'Right Flipper', col: 0xffffff, base: 0xff3d7f }); const p = group(x + dir * 4, 0, z - 1); const fm = mesh(new T3.BoxGeometry(9, 1.4, 1.8), rubber, 0.06, p); fm.position.x = -dir * 4.2; p.rotation.y = -dir * 0.45; L.onFire = () => { L.swing = 0.25; }; lMover(dt => { L.swing = Math.max(0, (L.swing || 0) - dt); p.rotation.y = -dir * (0.45 - (L.swing > 0 ? Math.sin(Math.PI * L.swing / 0.25) * 0.9 : 0)); }); return L; };
+  flip(-9, -50, -1, 16, 6); flip(9, -50, 1, -18, 8);
+  for (const [a, b] of [[[-26, 1.3, -26], [-13, 1.1, -45]], [[26, 1.3, -26], [13, 1.1, -45]]]) lRail('Inlane Wire', a, b, { mat: chrome, th: 0.11 });
+  // slingshots + pop bumpers
+  for (const [x, dir] of [[-17, 1], [17, -1]]) { lBumper(x, -38, 2.4, 2, 0xff3d7f); const tri = prop(new T3.CylinderGeometry(3.2, 3.2, 1.8, 3), 0xffffff, x, 0.9, -38, 0, dir * 0.5, 0, 0.05); }
+  lBumper(-8, 22, 2.4, 3.2, 0x3df5ff); lBumper(8, 22, 2.4, 3.2, 0xffd23f); lBumper(0, 32, 2.4, 3.2, 0x7cff6b);
+  // drop-target bank (left) and rollover posts (top)
+  for (let i = 0; i < 5; i++) { boxMesh(lB(-25, -22.5, -6 + i * 4, -3.5 + i * 4, 1.6, { name: 'Drop Target' }), toon([0xff3d7f, 0xffd23f, 0x3df5ff, 0x7cff6b, 0xff8c42][i]), 0.05); }
+  for (const x of [-6, 0, 6]) boxMesh(lB(x - 0.6, x + 0.6, 50, 58, 1.6, { name: 'Rollover Post' }), chrome, 0.04);
+  // wireform: a chrome ramp rail climbing to the upper mini-playfield (secret)
+  lRailPath('Wireform', [[12, 1.2, 6], [14, 3, 16], [14, 6, 26], [10, 9, 36], [2, 11, 42], [-8, 10.6, 48]], { mat: chrome, posts: 1, th: 0.14 });
+  boxMesh(lB(-20, -6, 42, 54, 10, { name: 'Upper Playfield' }), toon(0x2a1a6b, pf), 0.1); lBumper(-13, 48, 1.4, 1.6, 0xff8c42, 10);
+  lRail('Upper Wire', [-19, 10.5, 43], [-7, 10.5, 43], { legTo: 10, mat: chrome });
+  // secret: the saucer under the wireform start is a portal to the backbox den (left outlane)
+  const sau = lPortal([21, 0, 2, -Math.PI / 2], [-35, 0, -67, 0], { name: 'Saucer' }); sau.a.ring.material = chrome;
+  boxMesh(lB(-30, -29, -70, -55, 6), woodM, 0.06); boxMesh(lB(-40, -29, -56, -55, 6), woodM, 0.06);
+  prop(new T3.PlaneGeometry(9, 3), new T3.MeshBasicMaterial({ map: labelTex('EXTRA BALL', '#ff3d7f', '#ffd23f', 256, 80) }), -35, 4, -69.4, 0, 0, 0, 0);
+  // the actual ball: don't get flattened
+  const ball = prop(new T3.SphereGeometry(2.3, 24, 18), new T3.MeshPhongMaterial({ color: 0xc9d6e3, shininess: 120, specular: 0xffffff }), 0, 2.3, -20, 0, 0, 0, 0.04);
+  lMover((dt, t) => { const a = t * 0.42; ball.position.set(ox + Math.sin(a) * 18, 2.3, oz - 18 + Math.sin(a * 2) * 12); ball.rotation.x += dt * 3; ball.rotation.z += dt * 2; });
+  lHazard({ why: 'Flattened by the ball!', r: 2.5, pos: () => [ball.position.x, ball.position.y, ball.position.z] });
+  // spinner flag at the top of the plunger lane
+  const spin = prop(new T3.BoxGeometry(5, 2.4, 0.15), 0xffd23f, 34, 4, 22, 0, 0, 0, 0.03); lMover((dt, t) => { spin.rotation.x = t * 6; });
+  lSecret('Upper Playfield', -12, 10.9, 50, 4); lSecret('Backbox Den', -33, 1.3, -61, 3.5);
+  def.L = [[34, 1.2, -20], [-14, 10.9, 46], [-7.9, 2.9, 66.2], [0, 1.4, 27], [-37, 1.2, -61]];
+  closeLevel(def);
+}
+
+/* ================= level selection ================= */
+function levelIndexAt(x, z) {
+  for (let i = 0; i < LEVELS.length; i++) { const b = LEVELS[i].bounds; if (x >= b[0] - 2 && x <= b[1] + 2 && z >= b[2] - 2 && z <= b[3] + 2) return i; }
   return -1;
 }
-const levelFloorMeshes=[];
-for(let i=0;i<LEVELS.length;i++){
- const b=LEVELS[i].bounds,w=b[1]-b[0],d=b[3]-b[2];
- const m=new T3.Mesh(new T3.PlaneGeometry(w,d),new T3.MeshToonMaterial({color:LEVELS[i].color}));
- m.rotation.x=-Math.PI/2;m.position.set((b[0]+b[1])/2,-0.08,(b[2]+b[3])/2);m.userData.kuLevelFloor=i;scene.add(m);levelFloorMeshes.push(m);
- const edgeMat=new T3.MeshBasicMaterial({color:0x1a0f24});
- for(const [ex,ez,ew,ed] of [[(b[0]+b[1])/2,b[2],w,0.45],[(b[0]+b[1])/2,b[3],w,0.45],[b[0],(b[2]+b[3])/2,0.45,d],[b[1],(b[2]+b[3])/2,0.45,d]]){const e=new T3.Mesh(new T3.BoxGeometry(ew,0.28,ed),edgeMat);e.position.set(ex,0.08,ez);e.userData.kuLevelFloor=i;scene.add(e);levelFloorMeshes.push(e);}
+const levelFloorMeshes = [];
+for (let i = 0; i < LEVELS.length; i++) {
+  const b = LEVELS[i].bounds, w = b[1] - b[0], d = b[3] - b[2];
+  const m = new T3.Mesh(new T3.PlaneGeometry(w, d), new T3.MeshToonMaterial({ color: LEVELS[i].color, gradientMap: grad3 }));
+  m.rotation.x = -Math.PI / 2; m.position.set((b[0] + b[1]) / 2, -0.08, (b[2] + b[3]) / 2); m.userData.kuLevelFloor = i; scene.add(m); levelFloorMeshes.push(m);
+  const edgeMat = new T3.MeshBasicMaterial({ color: 0x1a0f24 });
+  for (const [ex, ez, ew, ed] of [[(b[0] + b[1]) / 2, b[2], w, 0.45], [(b[0] + b[1]) / 2, b[3], w, 0.45], [b[0], (b[2] + b[3]) / 2, 0.45, d], [b[1], (b[2] + b[3]) / 2, 0.45, d]]) { const e = new T3.Mesh(new T3.BoxGeometry(ew, 0.28, ed), edgeMat); e.position.set(ex, 0.08, ez); e.userData.kuLevelFloor = i; scene.add(e); levelFloorMeshes.push(e); }
 }
-function applyLevelVisibility(){
- const env=activeLevel===0;
- for(const o of scene.children){
-  if(o.userData&&o.userData.kuLevelFloor!==undefined){o.visible=o.userData.kuLevelFloor===activeLevel;continue;}
-  if(ROOM_ENV_OBJECTS.has(o)){if(o.isMesh||o.isSprite)o.visible=env;continue;}
-  if(o===rig||o.isLight)continue;
-  if(o.isMesh||o.isSprite){const p=new T3.Vector3();o.getWorldPosition(p);o.visible=levelIndexAt(p.x,p.z)===activeLevel;}
- }
- for(const r of RAILS)r.active=levelIndexAt((r.a[0]+r.b[0])/2,(r.a[2]+r.b[2])/2)===activeLevel;
-}
-function selectLevel(index){activeLevel=clamp(Math.floor(index),0,LEVELS.length-1);applyLevelVisibility();newRun();snapRig=true;updateCam(0,true);}
-function runLevelPlayabilityCheck(){
- const prior=activeLevel,report=[];
- for(let i=0;i<LEVELS.length;i++){
-  activeLevel=i;applyLevelVisibility();const L=LEVELS[i],b=L.bounds,spawn=L.start;const issues=[];
-  if(spawn.x<b[0]||spawn.x>b[1]||spawn.z<b[2]||spawn.z>b[3])issues.push('spawn outside bounds');
-  if(!Number.isFinite(Hgt(spawn.x,spawn.z)))issues.push('spawn height invalid');
-  const activeRails=RAILS.filter(r=>r.active).length;if(activeRails<2)issues.push('fewer than 2 active rails');
-  const sample=(name,start,end,step,z)=>{let prev=null;for(let x=start;step>0?x<=end:x>=end;x+=step){const h=Hgt(x,z);if(prev!==null&&Math.abs(h-prev)>1.6)issues.push(name+' route height discontinuity at x='+x);prev=h;}};
-  if(i===1){sample('entry',59,104,1,35);sample('upper',92,132,1,51);}
-  if(i===2)sample('main',59,148,1,-33);
-  if(i===3)sample('main',-59,-162,-1,-33);
-  if(i===4)sample('main',-59,-163,-1,85);
-  if(L.zone){const z=L.zone;let prev=null,max=0;for(let x=z.cx-39;x<=z.cx+50;x+=1){const h=Hgt(x,z.cz);max=Math.max(max,h);if(prev!==null&&Math.abs(h-prev)>1.6)issues.push('main route height discontinuity at x='+x);prev=h;}
-   if(max<6.2)issues.push('main route never reaches upper deck');
-   sample('side',z.cx-8,z.cx+36,1,z.cz+22);
-   sample('low',z.cx-28,z.cx-4,1,z.cz-19);
+function applyLevelVisibility() {
+  const L = LEVELS[activeLevel], on = o => o.lvl === activeLevel;
+  activeShapes = shapes.filter(on);
+  ACT.tracks = TRACKS.filter(on); ACT.walls = WALL_RIDE_SURFACES.filter(on); ACT.boosts = BOOSTS.filter(on); ACT.launchers = LAUNCHERS.filter(on); ACT.portals = PORTALS.filter(on);
+  ACT.turrets = TURRETS.filter(on); ACT.bumpers = BUMPERS.filter(on); ACT.secrets = SECRETS.filter(on); ACT.hazards = HAZARDS.filter(on); ACT.movers = MOVERS.filter(on);
+  for (const r of RAILS) r.active = r.lvl === activeLevel; ACT.rails = RAILS.filter(r => r.active);
+  const _p = new T3.Vector3();
+  for (const o of scene.children) {
+    if (o.userData.kuLevelFloor !== undefined) { o.visible = o.userData.kuLevelFloor === activeLevel; continue; }
+    if (o.userData.always || o === rig || o.isLight || o === shadow || o === pts) continue;
+    if (o.userData.lvl !== undefined) { o.visible = o.userData.lvl === activeLevel; continue; }
+    if (o.isMesh || o.isSprite || o.isGroup) { o.getWorldPosition(_p); o.visible = levelIndexAt(_p.x, _p.z) === activeLevel; }
   }
-  report.push({level:L.name,rails:activeRails,ok:issues.length===0,issues});
- }
- selectLevel(prior);return report;
+  for (const t of TURRETS) t.beam.visible = false;
+  renderer.setClearColor(L.sky !== undefined ? L.sky : 0x2b1d4a);
+  scene.fog.color.set(L.fog !== undefined ? L.fog : 0x3b2a5e); scene.fog.near = L.fogNear || 110; scene.fog.far = L.fogFar || 340;
+  LETTERS = L.letters || [];
+}
+function selectLevel(index) { activeLevel = clamp(Math.floor(index), 0, LEVELS.length - 1); applyLevelVisibility(); newRun(); snapRig = true; updateCam(0, true); }
+function runLevelPlayabilityCheck() {
+  const prior = activeLevel, report = [];
+  for (let i = 0; i < LEVELS.length; i++) {
+    activeLevel = i; applyLevelVisibility(); const L = LEVELS[i], b = L.bounds, sp = L.start, issues = [];
+    if (sp.x < b[0] || sp.x > b[1] || sp.z < b[2] || sp.z > b[3]) issues.push('spawn outside bounds');
+    const h0 = Hgt(sp.x, sp.z); if (!Number.isFinite(h0)) issues.push('spawn height invalid');
+    if (Math.max(Hgt(sp.x + 1, sp.z), Hgt(sp.x - 1, sp.z), Hgt(sp.x, sp.z + 1), Hgt(sp.x, sp.z - 1)) - h0 > 0.32) issues.push('spawn boxed in');
+    if (ACT.rails.length < 2) issues.push('fewer than 2 rails');
+    if (i > 0) {
+      if (ACT.tracks.length < 1) issues.push('no anti-grav track');
+      if (ACT.secrets.length < 2) issues.push('fewer than 2 secrets');
+      if (LETTERS.length !== 5) issues.push('letters != 5');
+      LETTERS.forEach(([c, x, y, z]) => { if (x < b[0] || x > b[1] || z < b[2] || z > b[3]) issues.push('letter ' + c + ' out of bounds'); else if (y < Hgt(x, z) + 0.2) issues.push('letter ' + c + ' buried'); });
+      for (const k of ACT.tracks) { const p0 = k.P[0], p1 = k.P[k.n]; if (k.bb[0] < b[0] - 2 || k.bb[1] > b[1] + 2 || k.bb[4] < b[2] - 2 || k.bb[5] > b[3] + 2) issues.push(k.name + ' leaves bounds'); if (Math.abs(p0.y - Hgt(p0.x, p0.z)) > 0.5 && Math.abs(k.U[0].y) > 0.9) issues.push(k.name + ' start not flush (' + p0.y.toFixed(1) + ' vs ' + Hgt(p0.x, p0.z).toFixed(1) + ')'); }
+      for (const s of ACT.secrets) if (s.y < Hgt(s.x, s.z) - 0.1) issues.push('secret ' + s.name + ' buried');
+    }
+    report.push({ level: L.name, rails: ACT.rails.length, tracks: ACT.tracks.length, ok: issues.length === 0, issues });
+  }
+  selectLevel(prior); return report;
 }
 
 /* ================= the skater: two fingers on a fingerboard ================= */
@@ -801,7 +1167,7 @@ function applyPose(P, dt) {
 }
 // blob shadow
 const shadow = new T3.Mesh(new T3.CircleGeometry(0.42, 20), new T3.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false }));
-shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
+shadow.rotation.x = -Math.PI / 2; shadow.userData.always = true; scene.add(shadow);
 // bandaids
 const bandaidMat = toon(0xf2c79b);
 function addBandaid() {
@@ -811,7 +1177,7 @@ function addBandaid() {
 // sparks / dust (points)
 const PN = 160, ppos = new Float32Array(PN * 3), pvel = new Float32Array(PN * 3), plife = new Float32Array(PN);
 const pgeo = new T3.BufferGeometry(); pgeo.setAttribute('position', new T3.BufferAttribute(ppos, 3));
-const pts = new T3.Points(pgeo, new T3.PointsMaterial({ color: 0xffe066, size: 0.12 })); scene.add(pts);
+const pts = new T3.Points(pgeo, new T3.PointsMaterial({ color: 0xffe066, size: 0.12 })); pts.userData.always = true; pts.frustumCulled = false; scene.add(pts);
 let pi = 0;
 function spark(x, y, z, n, spread, up) { for (let k = 0; k < n; k++) { const i = (pi++) % PN; ppos[i * 3] = x; ppos[i * 3 + 1] = y; ppos[i * 3 + 2] = z; pvel[i * 3] = rand(-spread, spread); pvel[i * 3 + 1] = rand(0.5, up); pvel[i * 3 + 2] = rand(-spread, spread); plife[i] = rand(0.2, 0.5); } }
 function stepParts(dt) {
@@ -823,12 +1189,13 @@ function stepParts(dt) {
 let S, pl, mode = 'title', clock = 0, slow = 0, shake = 0, hitstop = 0, tscale = 1, focusEnd = -99;
 let best = 0; try { best = +localStorage.getItem('ku3_best') || 0; } catch (e) {}
 function newRun() {
-  S = { score: 0, time: gameMode === 'timed' ? RUN_TIME : 0, combo: null, popups: [], banners: [], letters: activeLevel===0?LETTERS0.map(l => ({ c: l[0], got: false })):[], goals: GOALS0.filter(([id])=>activeLevel===0||id!=='handy').map(([id,text])=>({id,text:id==='rail'&&activeLevel!==0?'Grind any rail':text,done:false})),
+  const LV = LEVELS[activeLevel];
+  S = { score: 0, time: gameMode === 'timed' ? RUN_TIME : 0, combo: null, popups: [], banners: [], letters: (LV.letters || []).map(l => ({ c: l[0], got: false })), found: {}, goals: (activeLevel === 0 ? GOALS0 : goalsV2(LV)).map(([id, text]) => ({ id, text, done: false })),
     longest: 0, bestCombo: 0, bails: 0, timeUp: false, ended: false, endT: 0, railT: 0, soapCd: 0, shows: 0, jumps: 0, focuses: 0 };
   const spawn=LEVELS[activeLevel].start;
   pl = { st: 'ground', x: spawn.x, z: spawn.z, y: Hgt(spawn.x, spawn.z), fa: spawn.fa, v: 0, vl: 0, vx: 0, vy: 0, vz: 0, vyT: 0,
     crouch: 0, charge: 0, pushT: -1, carve: null, airT: 0, vert: 0, vertN: null, spin: 0, spinQ: 0, spinTot: 0,
-    air: null, rail: null, rt: 0, rv: 0, grindE: null, wallRide: null, bailT: 0, bail: null, launchShape: null, up: new T3.Vector3(0, 1, 0), lastBeat: -9, kickCd: 0, flow: 0, lastKick: -9, focus: null, showFocus: null, hand: null, turn180: null };
+    air: null, rail: null, rt: 0, rv: 0, grindE: null, wallRide: null, bailT: 0, bail: null, launchShape: null, up: new T3.Vector3(0, 1, 0), lastBeat: -9, kickCd: 0, flow: 0, lastKick: -9, focus: null, showFocus: null, hand: null, turn180: null, tk: null, invuln: 0, hurt: 0, hurtNext: false, vertN: null, vertLip: null };
   buildLetters(); applyLevelVisibility(); clock = 0; tscale = 1; focusEnd = -99;
   camS.x = pl.x - 5; camS.z = pl.z; camS.a = pl.fa; camS.y = pl.y + 2;
 }
@@ -921,7 +1288,7 @@ function flash(text, col) { S.popups = S.popups.filter(p => !p.flash); S.popups.
 const input = { btn: null, gestures: new Map(), kb: {} };
 const SETTINGS_KEY = 'ku_settings_v1';
 function readSettings() {
-  const defaults = { gyroEnabled: false, gyroSensitivity: 1, gyroInvert: false };
+  const defaults = { gyroEnabled: false, gyroSensitivity: 1, gyroInvert: false, kickDead: 18, swipeMode: 'mixed' };
   try { return Object.assign(defaults, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); }
   catch (e) { return defaults; }
 }
@@ -929,6 +1296,9 @@ const settings = readSettings();
 settings.gyroSensitivity = clamp(Math.round(Number(settings.gyroSensitivity) || 0), 0, 2);
 settings.gyroInvert = !!settings.gyroInvert;
 settings.gyroEnabled = !!settings.gyroEnabled;
+const DEAD_ZONES = [0, 8, 18, 28, 40];
+if (!DEAD_ZONES.includes(settings.kickDead)) settings.kickDead = 18;
+if (settings.swipeMode !== 'split') settings.swipeMode = 'mixed';
 function saveSettings() {
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
 }
@@ -1103,10 +1473,17 @@ function groundSwipe(g) {
   const dur = Math.max(0.03, performance.now() / 1000 - g.t0), flick = clamp((len / dur) / (H * 2.2), 0.6, 1.35);
   const strength = clamp(len / (H * 0.4), 0.45, 1) * flick;
   // Right thumb owns the forward kick: flick up on the right half of the screen.
-  if (Math.abs(tot) < 1.35 && dy < 0 && g.x0 > W * 0.5) doKick(th0, wrapA(th1 - th0), strength);
+  // Dead zone: thumbs arc naturally, so a flick within settings.kickDead degrees of vertical kicks dead straight.
+  const dz = settings.kickDead * Math.PI / 180, dzA = a => Math.abs(a) <= dz ? 0 : a - Math.sign(a) * dz, curl = wrapA(th1 - th0);
+  if (settings.swipeMode === 'split') { // kick OR steer, never both from one swipe
+    if (dy < 0 && Math.abs(dy) >= Math.abs(dx) && g.x0 > W * 0.5) doKick(0, 0, strength);
+    else if (Math.abs(dx) > Math.abs(dy)) pl.carve = { rate: -sgn(dx) * 0.95 * strength, t: 0.34 };
+  } else if (Math.abs(tot) < 1.35 && dy < 0 && g.x0 > W * 0.5) doKick(dzA(th0), Math.abs(curl) < dz * 1.5 ? 0 : curl, strength);
   else if (Math.abs(dx) > Math.abs(dy)) pl.carve = { rate: -sgn(dx) * 0.95 * strength, t: 0.34 }; // sideways swipe = lean/carve, no kick
 }
 function doKick(th0, curl, strength) {
+  if (pl.kickCd <= 0 && pl.st === 'track') { pl.tk.v = Math.min(pl.tk.v + KICK * (0.7 + 0.6 * strength), pl.tk.k.speed * 1.8); pl.kickCd = 0.07; pl.pushT = 0; SFX.kick(2); return; }
+  if (pl.kickCd <= 0 && pl.st === 'air' && pl.wallRide) { const wr = pl.wallRide, b = KICK * (0.8 + 0.6 * strength); if (wr.axis === 'x') pl.vz += sgn(pl.vz || 1) * b; else pl.vx += sgn(pl.vx || 1) * b; pl.vy = Math.max(pl.vy, 0.6); pl.kickCd = 0.07; SFX.kick(3); flash('WALL PUSH', '#7cff6b'); return; }
   if (pl.st !== 'ground' || pl.kickCd > 0) return;
   // rapid kicks build flow: each one adds more, and the speed cap climbs with it
   pl.flow = (clock - pl.lastKick < FLOW_GAP) ? Math.min(pl.flow + 1, FLOW_MAX) : 0; pl.lastKick = clock;
@@ -1152,12 +1529,14 @@ function endFocus() {
 function btnRelease() {
   const held = clock - (pl.btnT0 || clock), ch = clamp(held / CHARGE_T, 0, 1), perfect = perfectRelease();
   if (pl.st === 'ground') jump(ch, perfect);
+  else if (pl.st === 'track') { const k = pl.tk.k, f = trackFrame(k, pl.tk.s, TF), v = pl.tk.v, p = popV(ch) * 0.85; pl.tk = null; pl.trackE = null; pl.trackCd = 0.4; if (Math.abs(f.t.y) < 0.95) pl.fa = Math.atan2(f.t.x, f.t.z); pl.st = 'ground'; takeoff(f.t.x * v + f.u.x * p, f.t.y * v + f.u.y * p, f.t.z * v + f.u.z * p, null); SFX.pop(); if (perfect) startFocus(p); }
   else if (pl.st === 'grind') { const r = pl.rail; endGrind(); pl.st = 'ground'; const p = popV(ch) * 0.8; takeoff(r.u[0] * pl.rv, p, r.u[2] * pl.rv, null); SFX.pop(); if (perfect) startFocus(p); }
 }
 
 /* ================= air tricks ================= */
 function quadOf(x, y) { return (y < H / 2 ? 'T' : 'B') + (x < W / 2 ? 'L' : 'R'); }
 function promptPos(p) { return [p.x * W, p.y * H]; }
+const dotR = p => Math.max(p.r * MIN, 40 * UI);
 function airTap(x, y) {
   const A = pl.air; if (!A || pl.st !== 'air') return false;
   if (A.chase) { // hammer the racing dot (forgiving hitbox)
@@ -1170,7 +1549,7 @@ function airTap(x, y) {
     if (p.kind === 'trace') { choose(p); traceFeed(x, y); return true; }
   }
   // dots before quads
-  for (const p of A.prompts) if (p.kind === 'dot') { const [px, py] = promptPos(p); if (Math.hypot(x - px, y - py) < p.r * MIN * 1.25) { choose(p); return true; } }
+  for (const p of A.prompts) if (p.kind === 'dot') { const [px, py] = promptPos(p); if (Math.hypot(x - px, y - py) < dotR(p) * 1.25) { choose(p); return true; } }
   const q = quadOf(x, y);
   for (const p of A.prompts) if (p.kind === 'quad' && p.q === q) { choose(p); return true; }
   return false;
@@ -1192,7 +1571,7 @@ function choose(p) {
 function awardNode(id) {
   const n = TREE[id], A = pl.air;
   // the points are banked when the animation finishes; land before that and the trick is wasted
-  A.queue.push({ anim: n.anim, dur: n.dur, award: { id, name: n.name, pts: n.pts, show: !!n.show } }); A.prompts = (n.next || []).slice(); A.chain++;
+  A.queue.push({ anim: n.anim, dur: n.dur, award: { id, name: n.name, pts: n.pts, show: !!n.show } }); A.prompts = (n.next || []).slice(); A.chain++; A.promptT = performance.now() / 1000;
   flash(n.name.toUpperCase(), n.show ? '#ffd23f' : '#3df5ff');
   SFX.whoosh(!!n.show); SFX.tick(A.chain);
   if (n.show) { SFX.show(); shake = 0.3; startShowFocus(); }
@@ -1251,7 +1630,7 @@ function jump(charge, perfect) {
 }
 function takeoff(vx, vy, vz, shape) {
   pl.st = 'air'; pl.vx = vx; pl.vy = vy; pl.vz = vz; pl.airT = 0; pl.y += 0.02; pl.spinQ = 0; pl.spinTot = 0; pl.launchShape = shape; pl.launchX = pl.x;
-  pl.air = { prompts: TREE.root.next.slice(), queue: [], cur: null, chase: null, trace: null, chain: 0 };
+  pl.air = { prompts: TREE.root.next.slice(), queue: [], cur: null, chase: null, trace: null, chain: 0, promptT: performance.now() / 1000 };
   pl.crouch = 0; pl.carve = null;
   if (S.combo) S.combo.groundT = 0;
 }
@@ -1262,7 +1641,9 @@ function step(dt) {
   const holding = !!input.btn;
   if (holding && !pl.btnHeld) pl.btnT0 = clock; pl.btnHeld = holding;
   pl.crouch = lerp(pl.crouch, holding && pl.st !== 'air' ? 1 : 0, 1 - Math.exp(-dt * 12));
-  switch (pl.st) { case 'ground': stepGround(dt); break; case 'air': stepAir(dt); break; case 'grind': stepGrind(dt); break; case 'bail': stepBail(dt); break; }
+  if (pl.hurt > 0) pl.hurt -= dt;
+  switch (pl.st) { case 'ground': stepGround(dt); break; case 'air': stepAir(dt); break; case 'grind': stepGrind(dt); break; case 'track': stepTrack(dt); break; case 'bail': stepBail(dt); break; }
+  levelStep(dt);
   if (S.combo && pl.st === 'ground') { S.combo.groundT += dt; if (S.combo.groundT > COMBO_GRACE) bankCombo(); }
   if (pl.st !== 'bail') pickups();
 }
@@ -1292,19 +1673,19 @@ function stepGround(dt) {
   const hs = pl.v * cosA * dt, rx = fz, rz = -fx; // right vector
   const nx = pl.x + fx * hs + rx * pl.vl * dt, nz2 = pl.z + fz * hs + rz * pl.vl * dt;
   // vert lip: launch straight up
-  if (sh0 && sh0.vert) {
-    const d = sh0.dir > 0 ? pl.x - sh0.xa : sh0.xb - pl.x, outward = sgn(fx * sh0.dir * pl.v);
-    if (d > QPD - 0.12 && outward > 0 && Math.abs(fx) > 0.25) {
-      const sp = Math.abs(pl.v);
-      pl.x = sh0.dir > 0 ? sh0.xb - 0.08 : sh0.xa + 0.08;
-      pl.vert = sh0.dir; takeoff(0, sp * 0.97 * Math.abs(fx), pl.v * fz * 0.6, sh0); return;
+  if (sh0 && sh0.vertAt) {
+    const V = sh0.vertAt(pl.x, pl.z), out = (fx * V[0] + fz * V[1]) * sgn(pl.v);
+    if (V[2] < 0.12 && V[2] > -0.05 && out > 0.25) {
+      const sp = Math.abs(pl.v), tx = -V[1], tz = V[0], tv = pl.v * (fx * tx + fz * tz);
+      pl.x = V[3] - V[0] * 0.08; pl.z = V[4] - V[1] * 0.08;
+      pl.vert = 1; pl.vertN = [V[0], V[1]]; pl.vertLip = [V[3], V[4]]; takeoff(tx * tv * 0.6, sp * 0.97 * out, tz * tv * 0.6, sh0); return;
     }
   }
   const [h1] = hInfo(nx, nz2);
   const edgeSamples=[[nx+fx*0.42,nz2+fz*0.42],[nx-fx*0.42,nz2-fz*0.42],[nx+rx*0.34,nz2+rz*0.34],[nx-rx*0.34,nz2-rz*0.34]];
   // Ignore footprint samples on the same continuous ramp/curve as the board centre.
   // Otherwise the rising edge of a half-pipe is misclassified as a fixture wall.
-  const edgeObstacle=edgeSamples.some(([ex,ez])=>{const [eh,es]=hInfo(ex,ez);return !!es&&es!==sh0&&eh-(pl.y+s*hs)>0.42;});
+  const edgeObstacle=!(sh0&&sh0.vertAt)&&edgeSamples.some(([ex,ez])=>{const [eh,es]=hInfo(ex,ez);return !!es&&es!==sh0&&eh-(pl.y+s*hs)>0.42;});
   const lb=levelBounds();
   if (h1 - (pl.y + s * hs) > 0.32 || edgeObstacle || nx < lb[0]+0.55 || nx > lb[1]-0.55 || nz2 < lb[2]+0.55 || nz2 > lb[3]-0.55) {
     if (Math.abs(pl.v) > 2) { SFX.bonk(); flash('BONK', '#fff'); shake = 0.15; }
@@ -1312,7 +1693,7 @@ function stepGround(dt) {
   }
   const vyNew = (h1 - pl.y) / dt;
   // leave the ground when it falls away faster than gravity can pull you down
-  if (h1 < pl.y + s * hs - 0.06 || (pl.vyT - vyNew) / dt > G * 1.05 && pl.vyT > 0.5) {
+  if (h1 < pl.y + s * hs - 0.06 || (pl.vyT - vyNew) / dt > G * 1.05 && pl.vyT > 2.0) {
     const bx = pl.x - fx * 0.15 * sgn(pl.v), bz = pl.z - fz * 0.15 * sgn(pl.v), sh = hInfo(bx, bz)[1];
     // slope measured behind the lip (the centred sample straddles the drop)
     const sb = (pl.y - Hgt(bx, bz)) / 0.15 * sgn(pl.v), cb = 1 / Math.sqrt(1 + sb * sb);
@@ -1334,10 +1715,10 @@ function stepAir(dt) {
   if (nx < lb[0]+0.4 || nx > lb[1]-0.4) { pl.vx = -pl.vx * 0.4; nx = px; SFX.bonk(); }
   if (nz2 < lb[2]+0.4 || nz2 > lb[3]-0.4) { pl.vz = -pl.vz * 0.4; nz2 = pz; SFX.bonk(); }
   // Soft rail magnet: forgiving catch volume and velocity alignment.
-  if(pl.vy<0)for(const r of RAILS){if(!r.active)continue;const t=clamp(((nx-r.a[0])*r.u[0]+(nz2-r.a[2])*r.u[2])/(r.u[0]*r.u[0]+r.u[2]*r.u[2]),0,r.len),cx=r.a[0]+r.u[0]*t,cy=r.a[1]+r.u[1]*t,cz=r.a[2]+r.u[2]*t,dist=Math.hypot(nx-cx,nz2-cz);if(dist<1.35&&py>=cy-0.9&&ny<=cy+0.45&&t>0.05&&t<r.len-0.05){const approach=pl.vx*r.u[0]+pl.vz*r.u[2],snap=Math.min(1,Math.max(0.25,(1.35-dist)/0.7));pl.vx=lerp(pl.vx,r.u[0]*approach,snap);pl.vz=lerp(pl.vz,r.u[2]*approach,snap);startGrind(r,t);return;}}
+  if(pl.vy<0)for(const r of ACT.rails){const t=clamp(((nx-r.a[0])*r.u[0]+(nz2-r.a[2])*r.u[2])/(r.u[0]*r.u[0]+r.u[2]*r.u[2]),0,r.len),cx=r.a[0]+r.u[0]*t,cy=r.a[1]+r.u[1]*t,cz=r.a[2]+r.u[2]*t,dist=Math.hypot(nx-cx,nz2-cz);if(dist<1.35&&py>=cy-0.9&&ny<=cy+0.45&&t>0.05&&t<r.len-0.05){const approach=pl.vx*r.u[0]+pl.vz*r.u[2],snap=Math.min(1,Math.max(0.25,(1.35-dist)/0.7));pl.vx=lerp(pl.vx,r.u[0]*approach,snap);pl.vz=lerp(pl.vz,r.u[2]*approach,snap);startGrind(r,t);return;}}
   // Surface-specific wall rides. Tile grips; shower glass is faster but less stable.
-  if(pl.wallRide){const wr=pl.wallRide,s=wr.surface,tan=wr.axis==='x'?pl.vz:pl.vx,gr=s.grip;pl.vy=Math.max(-2.4,pl.vy-G*(0.18+0.42*(1-gr))*dt);const v=tan*Math.exp(-dt*(0.45+2.1*(1-gr)));if(wr.axis==='x'){nx=s.value+wr.normal*0.32;nz2=pz+v*dt;pl.vx=0;pl.vz=v;}else{nz2=s.value+wr.normal*0.32;nx=px+v*dt;pl.vz=0;pl.vx=v;}wr.t+=dt;if(py<s.y0-0.5||ny>s.y1+1.5||Math.abs(v)<1)pl.wallRide=null;else{pl.vy=Math.min(pl.vy,0.8);if(clock-(wr.flashAt||-1)>0.65){wr.flashAt=clock;flash('WALL RIDE · '+s.name.toUpperCase(),s.color);}}}
-  else{let chosen=null,best=1.25;for(const s of WALL_RIDE_SURFACES){const c=s.axis==='x'?nx:nz2,d=Math.abs(c-s.value),along=s.axis==='x'?nz2:nx,vel=s.axis==='x'?pl.vx:pl.vz;if(d<best&&along>=s.lo&&along<=s.hi&&py>=s.y0&&ny<=s.y1&&(s.value-c)*vel>0&&Math.abs(vel)>1.6){chosen={surface:s,axis:s.axis,normal:Math.sign(c-s.value)||-Math.sign(vel),t:0};best=d;}}if(chosen){pl.wallRide=chosen;if(chosen.axis==='x'){nx=chosen.surface.value+chosen.normal*0.32;pl.vx=0;}else{nz2=chosen.surface.value+chosen.normal*0.32;pl.vz=0;}pl.vy=Math.min(pl.vy,0.8);flash('WALL RIDE · '+chosen.surface.name.toUpperCase(),chosen.surface.color);}}
+  if(pl.wallRide){const wr=pl.wallRide,s=wr.surface,tan=wr.axis==='x'?pl.vz:pl.vx,gr=s.grip;pl.vy=Math.max(-1.6,pl.vy-G*(0.05+0.2*(1-gr))*dt);const v=tan*Math.exp(-dt*(0.1+0.7*(1-gr)));if(pl.wallE)pl.wallE.t+=dt;if(wr.axis==='x'){nx=s.value+wr.normal*0.32;nz2=pz+v*dt;pl.vx=0;pl.vz=v;}else{nz2=s.value+wr.normal*0.32;nx=px+v*dt;pl.vz=0;pl.vx=v;}wr.t+=dt;if(py<s.y0-0.5||ny>s.y1+1.5||Math.abs(v)<1.2){pl.wallRide=null;pl.wallE=null;}else{pl.vy=Math.min(pl.vy,1.2);if(clock-(wr.flashAt||-1)>0.65){wr.flashAt=clock;flash('WALL RIDE · '+s.name.toUpperCase(),s.color);}}}
+  else{let chosen=null,best=1.25;for(const s of ACT.walls){const c=s.axis==='x'?nx:nz2,d=Math.abs(c-s.value),along=s.axis==='x'?nz2:nx,vel=s.axis==='x'?pl.vx:pl.vz;if(d<best&&along>=s.lo&&along<=s.hi&&py>=s.y0&&ny<=s.y1&&(s.value-c)*vel>0&&Math.abs(vel)>1.6){chosen={surface:s,axis:s.axis,normal:Math.sign(c-s.value)||-Math.sign(vel),t:0};best=d;}}if(chosen){pl.wallRide=chosen;if(chosen.axis==='x'){nx=chosen.surface.value+chosen.normal*0.32;pl.vx=0;}else{nz2=chosen.surface.value+chosen.normal*0.32;pl.vz=0;}pl.vy=Math.min(pl.vy,1.2);const tv=chosen.axis==='x'?pl.vz:pl.vx;if(Math.abs(tv)<4){if(chosen.axis==='x')pl.vz=(Math.abs(tv)>0.3?Math.sign(tv):(Math.sin(pl.fa)>=0?1:-1))*4;else pl.vx=(Math.abs(tv)>0.3?Math.sign(tv):(Math.cos(pl.fa)>=0?1:-1))*4;}pl.wallE=addTrick('Wall Ride',120,{rate:180});flash('WALL RIDE · '+chosen.surface.name.toUpperCase(),chosen.surface.color);}}
   const [h1] = hInfo(nx, nz2);
   const boardEdgeH=Math.max(Hgt(nx+0.42,nz2),Hgt(nx-0.42,nz2),Hgt(nx,nz2+0.34),Hgt(nx,nz2-0.34));
   if (Math.max(h1,boardEdgeH) > ny + 0.45 && Math.max(h1,boardEdgeH) > py + 0.2) { // deck footprint hit a fixture side
@@ -1347,7 +1728,7 @@ function stepAir(dt) {
     SFX.bonk(); shake = 0.15; flash('BONK', '#fff');
   }
   pl.x = nx; pl.z = nz2; pl.y = ny;
-  if (pl.vert) pl.x = clamp(pl.x, QP_L.xa + 0.05, QP_R.xb - 0.08);
+  if (pl.vert && pl.vertN) { const n = pl.vertN, sd = (pl.x - pl.vertLip[0]) * n[0] + (pl.z - pl.vertLip[1]) * n[1]; if (sd > -0.08) { pl.x -= n[0] * (sd + 0.08); pl.z -= n[1] * (sd + 0.08); } const vn = pl.vx * n[0] + pl.vz * n[1]; if (vn > 0) { pl.vx -= n[0] * vn; pl.vz -= n[1] * vn; } }
   const hh = Hgt(pl.x, pl.z);
   if (pl.y <= hh) land(hh);
 }
@@ -1356,7 +1737,7 @@ function land(h) {
   const V = new T3.Vector3(pl.vx, pl.vy, pl.vz), vn = V.dot(n), Vt = V.clone().addScaledVector(n, -vn);
   let th = new T3.Vector3(Vt.x, 0, Vt.z); if (th.lengthSq() < 0.01) th.set(-g[0], 0, -g[1]); if (th.lengthSq() < 1e-6) th.set(...fdir(pl.fa).flatMap((v, i) => i ? [0, v] : [v])); th.normalize();
   const [fx, fz] = fdir(pl.fa), dot = fx * th.x + fz * th.z;
-  pl.y = h; pl.vert = 0;
+  pl.y = h; pl.vert = 0; pl.vertN = null; pl.wallRide = null; pl.wallE = null;
   endFocus();
   const A = pl.air, spd = Vt.length(), psi = Math.acos(clamp(Math.abs(dot), 0, 1)); // 0 = lined up with travel, 90deg = fully sideways
   if (spd > 1.5 && psi > STACK_ANGLE) return bail('Landed sideways');
@@ -1391,8 +1772,11 @@ function startGrind(r, t) {
 function endGrind() { pl.grindE = null; }
 function stepGrind(dt) {
   const r = pl.rail; if (pl.grindE) pl.grindE.t += dt;
+  if (r.next || r.prev || r.base) pl.fa = pl.grindName === '50-50' ? Math.atan2(r.u[0] * sgn(pl.rv), r.u[2] * sgn(pl.rv)) : Math.atan2(-r.u[2], r.u[0]);
   if (r.name === 'Toothbrush' || (activeLevel!==0&&r.active)) { S.railT += dt; if (S.railT > 1) goal('rail'); }
   pl.rv -= sgn(pl.rv) * RAIL_DRAG * dt; pl.rt += pl.rv * dt;
+  if (pl.rt > r.len && r.next && r.next.active) { pl.rt -= r.len; pl.rail = r.next; return; }
+  if (pl.rt < 0 && r.prev && r.prev.active) { pl.rail = r.prev; pl.rt += r.prev.len; return; }
   pl.x = r.a[0] + r.u[0] * pl.rt; pl.y = r.a[1] + r.u[1] * pl.rt; pl.z = r.a[2] + r.u[2] * pl.rt;
   if (Math.random() < 0.8) spark(pl.x, pl.y, pl.z, 1, 1, 1.5);
   if (pl.rt < 0 || pl.rt > r.len || Math.abs(pl.rv) < 1) {
@@ -1402,6 +1786,7 @@ function stepGrind(dt) {
   }
 }
 function bail(why) {
+  pl.tk = null; pl.trackE = null; pl.wallE = null;
   loseCombo(why); S.bails++; addBandaid();
   endFocus(); endShowFocus(); pl.st = 'bail'; pl.bailT = 1.5; pl.air = null; pl.spinQ = 0;
   pl.bail = { bp: new T3.Vector3(0, 0.1, 0), bv: new T3.Vector3(rand(-2, 2), 3, rand(1, 3)), br: new T3.Vector3(rand(-9, 9), rand(-6, 6), rand(-9, 9)), rot: new T3.Euler(),
@@ -1413,13 +1798,112 @@ function stepBail(dt) {
   for (const [p, v] of [[b.bp, b.bv], [b.fp, b.fv]]) { v.y -= G * dt; p.addScaledVector(v, dt); if (p.y < 0) { p.y = 0; v.y = Math.abs(v.y) * 0.35; v.x *= 0.6; v.z *= 0.6; } }
   b.rot.x += b.br.x * dt; b.rot.y += b.br.y * dt; b.rot.z += b.br.z * dt; b.br.multiplyScalar(Math.exp(-dt * 1.5)); b.fr += dt * 8;
   pl.bailT -= dt;
-  if (pl.bailT <= 0) { pl.st = 'ground'; pl.v = 0; pl.vl = 0; pl.vyT = 0; pl.y = Hgt(pl.x, pl.z); pl.bail = null; }
+  if (pl.bailT <= 0) { pl.st = 'ground'; pl.v = 0; pl.vl = 0; pl.vyT = 0; pl.y = Hgt(pl.x, pl.z); pl.bail = null; pl.wallRide = null; pl.vert = 0; pl.vertN = null; if (pl.hurtNext) { pl.hurtNext = false; pl.hurt = 1.1; flash('OUCH', '#ff9d9d'); } }
 }
 function pickups() {
-  LETTERS0.forEach((L, i) => {
+  LETTERS.forEach((L, i) => {
     if (!S.letters[i] || S.letters[i].got) return;
     if (Math.hypot(pl.x - L[1], pl.y + 0.4 - L[2], pl.z - L[3]) < 1.5) { S.letters[i].got = true; letterSprites[i].visible = false; SFX.collect(); flash(L[0] + '!', '#ffd23f'); spark(L[1], L[2], L[3], 20, 3, 4); if (S.letters.every(l => l.got)) goal('handy'); }
   });
+}
+
+
+/* ================= v2 level systems: tracks, boosts, launchers, portals, bumpers, turrets, hazards, secrets ================= */
+function enterTrack(k, s, lat, v) {
+  endFocus(); pl.st = 'track'; pl.tk = { k, s, lat, v: Math.max(v, 5) }; pl.air = null; pl.wallRide = null; pl.vert = 0; pl.spinQ = 0; pl.carve = null;
+  pl.trackE = addTrick('Grav Ride', 150, { rate: 160 }); flash(k.name.toUpperCase(), '#3df5ff'); SFX.whoosh(true);
+}
+function tryTrack(vx, vy, vz, air) {
+  if (pl.trackCd > 0) return false;
+  const p = _tp.set(pl.x, pl.y, pl.z);
+  for (const k of ACT.tracks) {
+    const bb = k.bb; if (p.x < bb[0] || p.x > bb[1] || p.y < bb[2] || p.y > bb[3] || p.z < bb[4] || p.z > bb[5]) continue;
+    for (let i = 0; i < k.n; i++) {
+      const P = k.P[i], seg = k.Ls[i + 1] - k.Ls[i], dx = p.x - P.x, dy = p.y - P.y, dz = p.z - P.z;
+      const a = dx * k.T[i].x + dy * k.T[i].y + dz * k.T[i].z; if (a < -0.05 || a > seg + 0.05) continue;
+      const h = dx * k.U[i].x + dy * k.U[i].y + dz * k.U[i].z, lat = dx * k.R[i].x + dy * k.R[i].y + dz * k.R[i].z;
+      if (Math.abs(lat) > k.w / 2 || h < -0.45 || h > (air ? 0.7 : 0.35)) continue;
+      const along = vx * k.T[i].x + vy * k.T[i].y + vz * k.T[i].z, into = vx * k.U[i].x + vy * k.U[i].y + vz * k.U[i].z;
+      if (along < 1.5 || (air && into > 1.0) || k.Ls[i] + a > k.len - 1.2) continue;
+      enterTrack(k, k.Ls[i] + a, lat, along); return true;
+    }
+  }
+  return false;
+}
+function leaveTrack(vx, vy, vz) {
+  const tk = pl.tk; pl.tk = null; pl.trackE = null; pl.trackCd = 0.6; const f = TF;
+  if (Math.abs(f.t.y) < 0.95) pl.fa = Math.atan2(f.t.x, f.t.z);
+  const h = Hgt(pl.x, pl.z);
+  if (Math.abs(f.u.y) > 0.8 && h >= pl.y - 0.35 && Math.abs(vy) < 3) { pl.st = 'ground'; pl.y = h; pl.v = Math.hypot(vx, vz); pl.vl = 0; pl.vyT = 0; return; }
+  pl.st = 'ground'; takeoff(vx, vy, vz, null);
+}
+function stepTrack(dt) {
+  const tk = pl.tk, k = tk.k;
+  // one-way and gravity-free: speed never decays below the track's cruise speed; above it, it eases back slowly
+  if (tk.v < k.speed) tk.v += (k.speed - tk.v) * (1 - Math.exp(-dt * 0.9)); else tk.v -= (tk.v - k.speed) * 0.12 * dt;
+  let lv = 0; if (pl.carve) { lv = -pl.carve.rate * 2.4; pl.carve.t -= dt; if (pl.carve.t <= 0) pl.carve = null; }
+  if (gyro.enabled && gyro.ready) { let d = (gyro.tilt - gyro.neutral) * (settings.gyroInvert ? -1 : 1); if (Math.abs(d) > 2.2) lv -= clamp((d - Math.sign(d) * 2.2) / 22, -1, 1) * SENSITIVITY[settings.gyroSensitivity] * 3; }
+  tk.lat += lv * dt; tk.s += tk.v * dt; if (pl.trackE) pl.trackE.t += dt;
+  const f = trackFrame(k, tk.s, TF);
+  pl.x = f.p.x + f.r.x * tk.lat; pl.y = f.p.y + f.r.y * tk.lat; pl.z = f.p.z + f.r.z * tk.lat; pl.v = tk.v;
+  if (Math.abs(f.t.y) < 0.95) pl.fa = Math.atan2(f.t.x, f.t.z);
+  if (Math.random() < 0.4) spark(pl.x, pl.y, pl.z, 1, 0.8, 1);
+  if (tk.s >= k.len) { goal('track'); flash('TRACK CLEARED', '#3df5ff'); leaveTrack(f.t.x * tk.v + f.u.x * k.exitPop, f.t.y * tk.v + f.u.y * k.exitPop, f.t.z * tk.v + f.u.z * k.exitPop); return; }
+  if (Math.abs(tk.lat) > k.w / 2 + 0.2) { flash('OFF THE TRACK', '#ff9d9d'); leaveTrack(f.t.x * tk.v + f.r.x * lv * 0.5, f.t.y * tk.v, f.t.z * tk.v + f.r.z * lv * 0.5); }
+}
+const _tp = new T3.Vector3();
+function playerVel() { if (pl.st === 'air') return [pl.vx, pl.vy, pl.vz]; const [fx, fz] = fdir(pl.fa); return [fx * pl.v, pl.vyT || 0, fz * pl.v]; }
+function rotHeading(vx, vz, d) { const a = Math.atan2(vx, vz) + d, h = Math.hypot(vx, vz); return [Math.sin(a) * h, Math.cos(a) * h]; }
+function usePortal(P, E, O) {
+  const d = O.h - E.h + Math.PI; P.cd = 0.6;
+  const ground = pl.st === 'ground', dy = pl.y - E.y;
+  pl.x = O.x + O.n[0] * 1.3; pl.z = O.z + O.n[1] * 1.3; pl.fa += d; camS.a += d;
+  if (ground) { const h = Hgt(pl.x, pl.z); if (Math.abs(h - O.y) < 0.5) pl.y = h; else { pl.y = O.y + 0.2; const [fx, fz] = fdir(pl.fa); takeoff(fx * pl.v, 0, fz * pl.v, null); } }
+  else { const [vx, vz] = rotHeading(pl.vx, pl.vz, d); pl.vx = vx; pl.vz = vz; pl.y = O.y + Math.max(0.2, dy); }
+  flash(P.name.toUpperCase(), '#ff8c42'); SFX.whoosh(true); spark(pl.x, pl.y + 1, pl.z, 18, 2, 2); if (S.combo || pl.st === 'air') addTrick('Portal Hop', 200);
+  updateCam(0, true);
+}
+function levelStep(dt) {
+  if (pl.invuln > 0) pl.invuln -= dt; if (pl.trackCd > 0) pl.trackCd -= dt;
+  if (pl.st === 'bail') return;
+  const st = pl.st;
+  if (st === 'ground') {
+    let onB = null; for (const b of ACT.boosts) if (pl.x >= b.x0 && pl.x <= b.x1 && pl.z >= b.z0 && pl.z <= b.z1 && pl.y < Hgt(pl.x, pl.z) + 0.3) { onB = b; break; }
+    if (onB) { if (pl.v < 0) { pl.v = -pl.v; pl.fa += Math.PI; } pl.fa += wrapA(onB.head - pl.fa) * Math.min(1, dt * 12); pl.v = Math.max(pl.v, onB.speed); pl.carve = null; if (!pl.onBoost) { flash('BOOST', '#ff8c42'); SFX.whoosh(false); } }
+    pl.onBoost = !!onB;
+    for (const L of ACT.launchers) { L.cd -= dt; if (L.cd <= 0 && Math.hypot(pl.x - L.x, pl.z - L.z) < L.r) { L.cd = 0.8; const tf = L.tf, vx = (L.tx - pl.x) / tf, vz = (L.tz - pl.z) / tf, vy = (L.ty - pl.y + 0.5 * G * tf * tf) / tf; pl.fa = Math.atan2(vx, vz); takeoff(vx, vy, vz, null); flash(L.name.toUpperCase(), '#ffd23f'); SFX.pop(); SFX.whoosh(true); shake = 0.2; if (L.onFire) L.onFire(); addTrick(L.name, 120); return; } }
+  }
+  if (st === 'ground' || st === 'air') {
+    const [vx, vy, vz] = playerVel();
+    for (const P of ACT.portals) { P.cd -= dt; if (P.cd > 0) continue; for (const [E, O] of [[P.a, P.b], [P.b, P.a]]) { const dx = pl.x - E.x, dz = pl.z - E.z, dn = dx * E.n[0] + dz * E.n[1], lat = dx * E.n[1] - dz * E.n[0], dy = pl.y + 0.4 - (E.y + E.r); if (dn > -0.3 && dn < 0.8 && Math.abs(lat) < E.r * 0.85 && Math.abs(dy) < E.r && vx * E.n[0] + vz * E.n[1] < -0.5) { usePortal(P, E, O); return; } } }
+    for (const B of ACT.bumpers) { const dx = pl.x - B.x, dz = pl.z - B.z, d = Math.hypot(dx, dz); if (d < B.r + 0.5 && pl.y < B.y + B.h + 0.3 && pl.y > B.y - 0.5) { const nx = dx / (d || 1), nz = dz / (d || 1); pl.x = B.x + nx * (B.r + 0.55); pl.z = B.z + nz * (B.r + 0.55); if (st === 'ground') { pl.fa = Math.atan2(nx, nz); pl.v = Math.max(Math.abs(pl.v), 13); } else { const sp = Math.max(Math.hypot(pl.vx, pl.vz), 13); pl.vx = nx * sp; pl.vz = nz * sp; } B.lit = 0.3; addTrick('Bumper', 150); flash('BUMPER!', '#ffd23f'); SFX.bonk(); SFX.tick(4); shake = 0.15; S.score += 50; } }
+    if (tryTrack(vx, vy, vz, st === 'air')) return;
+  }
+  for (const h of ACT.hazards) { if (pl.invuln > 0) break; const p = h.pos(); if (Math.hypot(pl.x - p[0], pl.y + 0.4 - p[1], pl.z - p[2]) < h.r + 0.4) { if (pl.st === 'track') { pl.tk = null; pl.trackE = null; } if (pl.st === 'grind') endGrind(); bail(h.why); pl.invuln = 2.5; pl.hurtNext = true; if (h.onHit) h.onHit(); return; } }
+  for (const t of ACT.turrets) {
+    const dx = pl.x - t.x, dz = pl.z - t.z, dist = Math.hypot(dx, dz); let seen = false;
+    if (dist < t.range && pl.invuln <= 0) {
+      const ang = Math.abs(wrapA(Math.atan2(dx, dz) - t.yaw)), ey = t.y, py = pl.y + 0.5;
+      if (ang < t.half + 0.04) { seen = true; for (let i = 1; i < 12; i++) { const f = i / 12; if (Hgt(t.x + dx * f, t.z + dz * f) > ey + (py - ey) * f) { seen = false; break; } } }
+    }
+    t.expo = seen ? t.expo + dt : Math.max(0, t.expo - dt * 2); t.seen = seen;
+    if (t.expo > 0.35) { t.expo = 0; if (pl.st === 'track') { pl.tk = null; pl.trackE = null; } if (pl.st === 'grind') endGrind(); flash('ZAPPED!', '#ff2040'); bail('Turret zap'); pl.invuln = 2.5; pl.hurtNext = true; return; }
+  }
+  for (const s of ACT.secrets) if (!S.found[s.name] && Math.hypot(pl.x - s.x, pl.y + 0.4 - s.y, pl.z - s.z) < s.r) { S.found[s.name] = 1; s.sp.visible = false; banner('SECRET FOUND', s.name.toUpperCase(), '#ffd23f'); SFX.chime(6); S.score += 5000; spark(s.x, s.y, s.z, 30, 3, 4); if (ACT.secrets.every(q => S.found[q.name])) goal('secret'); }
+}
+function updateWorld(dt) {
+  trackTex.offset.y = (trackTex.offset.y - dt * 1.4) % 1; boostTex.offset.y = (boostTex.offset.y - dt * 2.2) % 1;
+  for (const m of ACT.movers) m.fn(dt, clock);
+  for (const P of ACT.portals) { P.a.disc.rotation.z += dt * 2; P.b.disc.rotation.z -= dt * 2; }
+  for (const t of ACT.turrets) {
+    t.yaw = t.yaw0 + Math.sin(clock * t.spd) * t.sweep; t.head.rotation.y = t.yaw;
+    t.cone.material.opacity = t.seen ? 0.22 + 0.1 * Math.sin(clock * 40) : 0.12; t.lens.scale.setScalar(t.seen ? 1.4 : 1);
+    t.beam.visible = !!t.seen && mode === 'play';
+    if (t.beam.visible) { const a = _tp.set(t.x, t.y, t.z), b = new T3.Vector3(pl.x, pl.y + 0.5, pl.z), len = a.distanceTo(b); t.beam.position.lerpVectors(a, b, 0.5); t.beam.scale.set(1, len, 1); t.beam.quaternion.setFromUnitVectors(_up, b.sub(a).normalize()); }
+  }
+  for (const B of ACT.bumpers) { B.lit = Math.max(0, B.lit - dt); const s = 1 + B.lit * 0.8; B.g.scale.set(s, 1, s); }
+  for (const s of ACT.secrets) if (s.sp.visible) { const k = 0.9 + 0.35 * Math.sin(clock * 5 + s.x); s.sp.scale.set(k, k, 1); s.sp.material.rotation = clock; }
+  for (const L of ACT.launchers) L.ring.rotation.z = clock * 2;
 }
 
 /* ================= camera + rig sync ================= */
@@ -1427,15 +1911,29 @@ const camS = { x: 0, y: 3, z: 0, a: 0, fov: 66 };
 function travelAngle() {
   if (pl.st === 'air') { const h = Math.hypot(pl.vx, pl.vz); return h > 1.5 ? Math.atan2(pl.vx, pl.vz) : null; }
   if (pl.st === 'grind') return Math.atan2(pl.rail.u[0] * pl.rv, pl.rail.u[2] * pl.rv);
+  if (pl.st === 'track') return Math.abs(TF.t.y) < 0.95 ? Math.atan2(TF.t.x, TF.t.z) : null;
   if (pl.st === 'ground') return Math.abs(pl.v) > 0.8 ? pl.fa + (pl.v < 0 ? Math.PI : 0) : pl.fa;
   return null;
 }
+const _cu = new T3.Vector3(0, 1, 0), _cl = new T3.Vector3(), _cp = new T3.Vector3();
 function updateCam(dt, snap) {
+  if (pl.st === 'track' && pl.tk) { // ride the ribbon: camera rolls with the surface, JSRF-style
+    const f = trackFrame(pl.tk.k, pl.tk.s, TF), dist = 1.6 + clamp(pl.tk.v / 14, 0, 0.7);
+    _cp.copy(f.p).addScaledVector(f.r, pl.tk.lat * 0.6).addScaledVector(f.t, -dist).addScaledVector(f.u, 1.0).addScaledVector(f.r, 0.35);
+    const k = snap ? 1 : 1 - Math.exp(-dt * 10); camS.x = lerp(camS.x, _cp.x, k); camS.y = lerp(camS.y, _cp.y, k); camS.z = lerp(camS.z, _cp.z, k);
+    if (Math.abs(f.t.y) < 0.95) camS.a = Math.atan2(f.t.x, f.t.z);
+    _cu.lerp(f.u, snap ? 1 : 1 - Math.exp(-dt * 6)).normalize(); camera.up.copy(_cu);
+    camS.fov = lerp(camS.fov, 64 + clamp(pl.tk.v, 0, 20) * 0.5, 1 - Math.exp(-dt * 3)); camera.fov = camS.fov; camera.updateProjectionMatrix();
+    const sh = shake * 0.25; camera.position.set(camS.x + rand(-sh, sh), camS.y + rand(-sh, sh), camS.z + rand(-sh, sh));
+    _cl.set(pl.x, pl.y, pl.z).addScaledVector(f.t, 1.0).addScaledVector(f.u, 0.4); camera.lookAt(_cl); return;
+  }
+  const wr = pl.st === 'air' && pl.wallRide; _cl.set(0, 1, 0); if (wr) { if (wr.axis === 'x') _cl.x += wr.normal * 0.45; else _cl.z += wr.normal * 0.45; _cl.normalize(); }
+  _cu.lerp(_cl, snap ? 1 : 1 - Math.exp(-dt * 4)).normalize(); camera.up.copy(_cu);
   const ta = travelAngle(); if (ta !== null) camS.a += wrapA(ta - camS.a) * (snap ? 1 : 1 - Math.exp(-dt * (pl.st === 'air' ? 1.2 : 3)));
   const dist = 1.45 + clamp(Math.abs(pl.v || 0) / 14, 0, 0.55), hgt = 0.9 + (pl.st === 'air' ? 0.35 : 0);
   const CAM_SIDE = -0.32; // look over the back of the hand (3/4 view), like the reference photos
   let tx = pl.x - Math.sin(camS.a + CAM_SIDE) * dist, tz = pl.z - Math.cos(camS.a + CAM_SIDE) * dist, ty = pl.y + hgt;
-  if (pl.vert) { tx = pl.x - pl.vert * 8.5; tz = pl.z; ty = pl.y + 0.5; }
+  if (pl.vert && pl.vertN) { tx = pl.x - pl.vertN[0] * 8.5; tz = pl.z - pl.vertN[1] * 8.5; ty = pl.y + 0.5; }
   const cb=levelBounds(); tx = clamp(tx, cb[0]+1, cb[1]-1); tz = clamp(tz, cb[2]+1, cb[3]-1);
   ty = Math.max(ty, Hgt(tx, tz) + 1.0);
   const k = snap ? 1 : 1 - Math.exp(-dt * (pl.vert ? 4 : 16));
@@ -1447,16 +1945,19 @@ function updateCam(dt, snap) {
   camera.position.set(camS.x + rand(-sh, sh), camS.y + rand(-sh, sh), camS.z + rand(-sh, sh));
   camera.lookAt(pl.x + Math.sin(camS.a) * 0.9, pl.y + (pl.vert ? 0.2 : 0.42), pl.z + Math.cos(camS.a) * 0.9);
 }
-const _n = new T3.Vector3(), _f = new T3.Vector3(), _r = new T3.Vector3(), _qa = new T3.Quaternion(), _qs = new T3.Quaternion();
+const _fo = new T3.Vector3(), _n = new T3.Vector3(), _f = new T3.Vector3(), _r = new T3.Vector3(), _qa = new T3.Quaternion(), _qs = new T3.Quaternion();
 function syncRig(dt, P) {
   rig.position.set(pl.x, pl.y, pl.z);
   // up vector: ground normal on the ground, drifting to world-up in the air; vertical on vert airs
+  let fOver = null;
   if (pl.st === 'ground' || pl.st === 'bail') { const g = grad(pl.x, pl.z); _n.set(-g[0], 1, -g[1]).normalize(); }
-  else if (pl.st === 'air' && pl.vert) _n.set(-pl.vert, 0.05, 0).normalize();
+  else if (pl.st === 'track' && pl.tk) { const f = trackFrame(pl.tk.k, pl.tk.s, TF); _n.copy(f.u); fOver = _fo.copy(f.t); }
+  else if (pl.st === 'air' && pl.wallRide) { const wr = pl.wallRide; if (wr.axis === 'x') _n.set(wr.normal, 0.15, 0); else _n.set(0, 0.15, wr.normal); _n.normalize(); fOver = _fo.set(pl.vx, pl.vy * 0.6, pl.vz); if (fOver.lengthSq() < 0.01) fOver = null; else fOver.normalize(); }
+  else if (pl.st === 'air' && pl.vert && pl.vertN) _n.set(-pl.vertN[0], 0.05, -pl.vertN[1]).normalize();
   else _n.set(0, 1, 0);
-  pl.up.lerp(_n, 1 - Math.exp(-dt * (pl.st === 'air' ? 3 : 18))).normalize();
+  pl.up.lerp(_n, 1 - Math.exp(-dt * (pl.st === 'air' && !pl.wallRide ? 3 : 18))).normalize();
   const [fx, fz] = fdir(pl.fa);
-  if (pl.st === 'air' && pl.vert) _f.set(0, 1, 0); else _f.set(fx, 0, fz);
+  if (fOver) _f.copy(fOver); else if (pl.st === 'air' && pl.vert) _f.set(0, 1, 0); else _f.set(fx, 0, fz);
   _f.addScaledVector(pl.up, -_f.dot(pl.up)).normalize();
   _r.crossVectors(pl.up, _f).normalize();
   _m.makeBasis(_r, pl.up, _f); _qa.setFromRotationMatrix(_m);
@@ -1478,7 +1979,9 @@ function syncRig(dt, P) {
     handBody.position.add(b.fp); handBody.rotation.x += b.fr; handBody.rotation.z += b.fr * 0.5;
     return;
   }
+  if (pl.st === 'track') pose.gait = clamp(pl.v / 6, 0, 1);
   applyPose(pose, dt);
+  if (pl.hurt > 0) { const k = pl.hurt / 1.1, w = clock * 38; handBody.rotation.x += Math.sin(w) * 0.32 * k; handBody.rotation.z += Math.sin(w * 1.3 + 1) * 0.22 * k; handBody.position.y += Math.abs(Math.sin(w * 0.5)) * 0.06 * k; handBody.updateMatrix(); }
 }
 let snapRig = true, grabW = 0;
 
@@ -1504,6 +2007,7 @@ function drawHUD(dt) {
   const bi = AU.on ? Math.floor((AU.ctx.currentTime - AU.t0) / BEAT) % 4 : 0;
   for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(W / 2 - 118 * u + (i - 1.5) * 14 * u, 52 * u, (i === bi ? 4.5 : 3) * u, 0, TAU); ctx.fillStyle = i === bi ? '#ff3d7f' : '#fff6'; ctx.fill(); }
   let lx = W - 200 * u; S.letters.forEach(L => { txt(L.c, lx, 30 * u, 26 * u, L.got ? '#ffd23f' : '#ffffff40', 'center', 'Bangers', L.got); lx += 22 * u; });
+  if (ACT.secrets.length) { const f = ACT.secrets.filter(q => S.found[q.name]).length; txt('SECRETS ' + f + '/' + ACT.secrets.length, W - 200 * u - 11 * u, 54 * u, 12 * u, f ? '#ffd23f' : '#ffffff88', 'left', 'Bangers', false); }
   // Dedicated pause button with a clear hit target (inPause uses this same corner).
   rrect(W-58*u,8*u,48*u,44*u,8*u); ctx.fillStyle='rgba(26,15,36,0.9)'; ctx.fill(); ctx.lineWidth=2*u; ctx.strokeStyle='#ffd23f'; ctx.stroke();
   ctx.fillStyle='#fff'; ctx.globalAlpha=0.9; rrect(W-44*u,17*u,8*u,26*u,2*u); ctx.fill(); rrect(W-29*u,17*u,8*u,26*u,2*u); ctx.fill(); ctx.globalAlpha=1;
@@ -1548,32 +2052,49 @@ function drawHUD(dt) {
   if (tscale < 0.92) { const a = clamp((1 - tscale) * 1.1, 0, 0.8), gr = ctx.createRadialGradient(W / 2, H / 2, MIN * 0.25, W / 2, H / 2, Math.max(W, H) * 0.7); gr.addColorStop(0, 'rgba(61,245,255,0)'); gr.addColorStop(1, `rgba(20,10,60,${a})`); ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H); txt(pl.showFocus ? 'SPECIAL · TAP TO RESUME' : 'FOCUS', W / 2, H - 18 * u, 18 * u, '#ffd23f', 'center'); }
   if (!S.seenKick) { ctx.globalAlpha = 0.6 + 0.4 * Math.sin(clock * 5); txt('SWIPE UP TO KICK  ·  ANGLE IT TO TURN', W / 2, H * 0.27, 20 * u, '#fff', 'center'); const ay = H * 0.75 - ((clock * 1.5) % 1) * 70 * u; txt('⇧', W * 0.78, ay, 46 * u, '#ffd23f', 'center'); ctx.globalAlpha = 1; }
   else if (pl.st === 'grind') txt('TAP DROP TO POP OFF THE RAIL', W / 2, H * 0.34, 15 * u, '#fff', 'center');
+  else if (pl.st === 'track') txt('ANTI-GRAV · SWIPE SIDEWAYS TO STEER · JUMP TO LEAVE', W / 2, H * 0.3, 14 * u, '#3df5ff', 'center');
+  else if (pl.wallRide) txt('WALL RIDE · FLICK UP TO PUSH · SWIPE TO POP OFF', W / 2, H * 0.3, 14 * u, '#7cff6b', 'center');
 }
+const QCOL = { TL: '#3df5ff', TR: '#ff3d7f', BL: '#7cff6b', BR: '#ff8c42' };
+function chip(label, x, y, col, size, sub) { // dark pill with a coloured border: readable over any scene
+  const u = UI; ctx.font = size + 'px Bangers'; const tw = ctx.measureText(label).width, w = tw + 30 * u, h = size + 16 * u;
+  rrect(x - w / 2, y - h / 2, w, h, h / 2); ctx.fillStyle = 'rgba(26,15,36,0.86)'; ctx.fill(); ctx.lineWidth = 3 * u; ctx.strokeStyle = col; ctx.stroke();
+  txt(label, x, y + 1, size, '#fff', 'center', 'Bangers', false); if (sub) txt(sub, x, y - h / 2 - 9 * u, 11 * u, col, 'center', 'Bangers', true);
+}
+function star(x, y, r, spikes) { ctx.beginPath(); for (let i = 0; i < spikes * 2; i++) { const a = -Math.PI / 2 + i * Math.PI / spikes, rr = i % 2 ? r * 0.62 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); }
 function drawPrompts() {
-  const A = pl.air, u = UI;
-  ctx.save();
+  const A = pl.air, u = UI, age = performance.now() / 1000 - (A.promptT || 0), pop = age < 0.25 ? 1 + 0.35 * Math.sin(Math.PI * age / 0.25) : 1, inA = clamp(age / 0.12, 0, 1);
+  ctx.save(); ctx.globalAlpha = inA;
+  // quarter prompts: faint tint + one compact chip per quarter (tap anywhere in it)
   for (const p of A.prompts) {
     const n = TREE[p.to], label = n ? n.name : '';
-    if (p.kind === 'quad') {
-      const x = p.q[1] === 'L' ? 0 : W / 2, y = p.q[0] === 'T' ? 0 : H / 2;
-      ctx.fillStyle = A.chain ? 'rgba(61,245,255,0.13)' : 'rgba(255,255,255,0.08)'; ctx.fillRect(x + 4, y + 4, W / 2 - 8, H / 2 - 8);
-      ctx.strokeStyle = A.chain ? '#3df5ffaa' : '#ffffff55'; ctx.lineWidth = 3; ctx.setLineDash([14, 10]); ctx.strokeRect(x + 6, y + 6, W / 2 - 12, H / 2 - 12); ctx.setLineDash([]);
-      txt(label, x + W / 4, y + H / 4 + (p.q[0] === 'T' ? 20 * u : -10 * u), 22 * u, A.chain ? '#3df5ff' : '#ffffffcc', 'center');
-    } else if (p.kind === 'dot') {
-      const [x, y] = promptPos(p), r = p.r * MIN, pul = 1 + 0.12 * Math.sin(clock * 12);
-      ctx.beginPath(); ctx.arc(x, y, r * pul, 0, TAU); ctx.fillStyle = '#ff3d7fcc'; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = OUT; ctx.stroke();
-      ctx.beginPath(); ctx.arc(x, y, r * 0.55, 0, TAU); ctx.lineWidth = 3; ctx.strokeStyle = '#ffd23f'; ctx.stroke();
-      txt(label, x, y + r + 16 * u, 15 * u, '#fff', 'center');
+    if (p.kind !== 'quad') continue;
+    const x = p.q[1] === 'L' ? 0 : W / 2, y = p.q[0] === 'T' ? 0 : H / 2, col = QCOL[p.q];
+    ctx.fillStyle = col + '14'; ctx.fillRect(x, y, W / 2, H / 2);
+    ctx.strokeStyle = col + '55'; ctx.lineWidth = 2; ctx.setLineDash([10, 12]); ctx.strokeRect(x + 4, y + 4, W / 2 - 8, H / 2 - 8); ctx.setLineDash([]);
+    chip(label.toUpperCase(), x + W / 4, y + H / 4 + (p.q[0] === 'T' ? 26 * u : -14 * u), col, 17 * u, 'TAP ' + (p.q[0] === 'T' ? 'TOP' : 'BOTTOM') + '-' + (p.q[1] === 'L' ? 'LEFT' : 'RIGHT'));
+  }
+  // bonus targets: big gold stars with TAP, pulsing ring, pop-in. Drawn last so they sit on top.
+  for (const p of A.prompts) {
+    const n = TREE[p.to], label = n ? n.name : '';
+    if (p.kind === 'dot') {
+      const [x, y] = promptPos(p), r = dotR(p) * pop, pul = Math.sin(clock * 10), ring = r * (1.35 + 0.25 * ((clock * 2) % 1));
+      ctx.globalAlpha = inA * (1 - ((clock * 2) % 1)); ctx.beginPath(); ctx.arc(x, y, ring, 0, TAU); ctx.lineWidth = 4 * u; ctx.strokeStyle = '#ffd23f'; ctx.stroke(); ctx.globalAlpha = inA;
+      star(x, y, r * (1 + 0.06 * pul), 8); ctx.fillStyle = '#ffd23f'; ctx.fill(); ctx.lineWidth = 5 * u; ctx.strokeStyle = OUT; ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, r * 0.5, 0, TAU); ctx.fillStyle = '#ff3d7f'; ctx.fill(); ctx.lineWidth = 3 * u; ctx.stroke();
+      txt('TAP', x, y + 1, 15 * u, '#fff', 'center');
+      chip(label.toUpperCase(), x, y + r + 20 * u, '#ffd23f', 14 * u, 'BONUS');
     } else if (p.kind === 'swipe') {
       const x = p.dir === 'L' ? W * 0.3 : W * 0.7, y = H * 0.5, o = ((clock * 2) % 1) * 40 * u * (p.dir === 'L' ? -1 : 1);
-      txt(p.dir === 'L' ? '⟸' : '⟹', x + o, y, 70 * u, '#7cff6b', 'center'); txt('SWIPE ' + (p.dir === 'L' ? 'LEFT' : 'RIGHT') + ': ' + label, x, y + 46 * u, 15 * u, '#fff', 'center');
+      txt(p.dir === 'L' ? '⟸' : '⟹', x + o, y, 70 * u, '#7cff6b', 'center'); chip('SWIPE ' + (p.dir === 'L' ? 'LEFT' : 'RIGHT') + ': ' + label.toUpperCase(), x, y + 48 * u, '#7cff6b', 14 * u);
     } else if (p.kind === 'chase') {
-      ctx.beginPath(); ctx.arc(W / 2, H * 0.45, 30 * u, 0, TAU); ctx.fillStyle = '#ffd23f'; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = OUT; ctx.stroke();
-      txt('TAP → HAMMER IT ×' + p.hits + ': ' + label, W / 2, H * 0.45 + 50 * u, 15 * u, '#fff', 'center');
+      star(W / 2, H * 0.45, 34 * u * pop, 8); ctx.fillStyle = '#ffd23f'; ctx.fill(); ctx.lineWidth = 5 * u; ctx.strokeStyle = OUT; ctx.stroke(); txt('TAP', W / 2, H * 0.45 + 1, 14 * u, OUT, 'center', 'Bangers', false);
+      chip('HAMMER IT ×' + p.hits + ': ' + label.toUpperCase(), W / 2, H * 0.45 + 56 * u, '#ffd23f', 14 * u, 'STUNT');
     } else if (p.kind === 'trace') {
-      txt('TAP TO START TRACE: ' + label, W / 2, H * 0.5, 18 * u, '#fff', 'center');
+      chip('TAP TO START TRACE: ' + label.toUpperCase(), W / 2, H * 0.5, '#ffd23f', 17 * u, 'STUNT');
     }
   }
+  ctx.globalAlpha = 1;
   // trace prompt starts on any tap
   if (A.chase) {
     const c = A.chase; ctx.beginPath(); ctx.arc(c.x, c.y, c.r * (1 + 0.15 * Math.sin(clock * 30)), 0, TAU); ctx.fillStyle = '#ffd23f'; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = OUT; ctx.stroke();
@@ -1607,24 +2128,30 @@ function button(label, x, y, w, h, fn, col) {
 }
 function menuBackButton() { button('BACK', 28 * UI, H - 66 * UI, 130 * UI, 42 * UI, () => { menuPage = 'home'; }, '#65527f'); }
 let settingsReturn = 'home';
-function openSettings(from) { settingsReturn = from; menuPage = 'settings'; }
+function openSettings(from) { settingsReturn = from; menuPage = 'settings'; settingsSub = 'main'; }
+let settingsSub = 'main';
 function drawSettingsPanel(px, py, pw, u) {
   const bx = px + 8 * u, bw = pw - 16 * u, bh = 38 * u, gap = 7 * u;
   const y = py + 22 * u;
+  if (settingsSub === 'gyro') {
+    txt('GYRO STEERING', px + pw / 2, py - 2 * u, 21 * u, '#3df5ff', 'center');
+    button(gyro.enabled ? 'GYRO STEERING: ON' : 'GYRO STEERING: OFF', bx, y, bw, bh, () => setGyroEnabled(!gyro.enabled), gyro.enabled ? '#287f91' : '#66527f');
+    button('SENSITIVITY: ' + SENSITIVITY_NAMES[settings.gyroSensitivity], bx, y + bh + gap, bw, bh, () => { settings.gyroSensitivity = (settings.gyroSensitivity + 1) % SENSITIVITY.length; saveSettings(); }, '#6650a4');
+    button('INVERT TILT: ' + (settings.gyroInvert ? 'ON' : 'OFF'), bx, y + (bh + gap) * 2, bw, bh, () => { settings.gyroInvert = !settings.gyroInvert; saveSettings(); }, '#6650a4');
+    button('CALIBRATE NEUTRAL ANGLE', bx, y + (bh + gap) * 3, bw, bh, () => calibrateGyro(), '#287f91');
+    const status = gyroStatusLines();
+    txt(status[0], px + pw / 2, y + (bh + gap) * 4 + 1 * u, 11 * u, '#ffd23f', 'center', 'Bangers', false);
+    txt(status[1], px + pw / 2, y + (bh + gap) * 4 + 17 * u, 10 * u, '#ffffffbb', 'center', 'Bangers', false);
+    button('BACK', bx, py + 267 * u, bw, 36 * u, () => { settingsSub = 'main'; }, '#65527f');
+    return;
+  }
   txt('SETTINGS', px + pw / 2, py - 2 * u, 21 * u, '#3df5ff', 'center');
-  button(gyro.enabled ? 'GYRO STEERING: ON' : 'GYRO STEERING: OFF', bx, y, bw, bh,
-    () => setGyroEnabled(!gyro.enabled), gyro.enabled ? '#287f91' : '#66527f');
-  button('SENSITIVITY: ' + SENSITIVITY_NAMES[settings.gyroSensitivity], bx, y + bh + gap, bw, bh, () => {
-    settings.gyroSensitivity = (settings.gyroSensitivity + 1) % SENSITIVITY.length; saveSettings();
-  }, '#6650a4');
-  button('INVERT TILT: ' + (settings.gyroInvert ? 'ON' : 'OFF'), bx, y + (bh + gap) * 2, bw, bh, () => {
-    settings.gyroInvert = !settings.gyroInvert; saveSettings();
-  }, '#6650a4');
-  button('CALIBRATE NEUTRAL ANGLE', bx, y + (bh + gap) * 3, bw, bh, () => calibrateGyro(), '#287f91');
-  const status = gyroStatusLines();
-  txt(status[0], px + pw / 2, y + (bh + gap) * 4 + 1 * u, 11 * u, '#ffd23f', 'center', 'Bangers', false);
-  txt(status[1], px + pw / 2, y + (bh + gap) * 4 + 17 * u, 10 * u, '#ffffffbb', 'center', 'Bangers', false);
-  txt('TOUCH CONTROLS REMAIN AVAILABLE', px + pw / 2, y + (bh + gap) * 4 + 34 * u, 10 * u, '#ffffff88', 'center', 'Bangers', false);
+  button('KICK DEAD ZONE: ' + settings.kickDead + '°', bx, y, bw, bh, () => { settings.kickDead = DEAD_ZONES[(DEAD_ZONES.indexOf(settings.kickDead) + 1) % DEAD_ZONES.length]; saveSettings(); }, '#6650a4');
+  txt(settings.kickDead ? 'Flicks within ' + settings.kickDead + '° of straight up kick dead straight' : 'Off: every angled flick turns you', px + pw / 2, y + bh + 9 * u, 10 * u, '#ffffffbb', 'center', 'Bangers', false);
+  button('SWIPE MODE: ' + (settings.swipeMode === 'split' ? 'SPLIT' : 'MIXED'), bx, y + bh + 20 * u, bw, bh, () => { settings.swipeMode = settings.swipeMode === 'split' ? 'mixed' : 'split'; saveSettings(); }, '#6650a4');
+  txt(settings.swipeMode === 'split' ? 'Up = kick only · sideways = steer only' : 'Angled flicks kick and turn in one swipe', px + pw / 2, y + bh * 2 + 29 * u, 10 * u, '#ffffffbb', 'center', 'Bangers', false);
+  button('GYRO STEERING ▶  ' + (gyro.enabled ? 'ON' : 'OFF'), bx, y + bh * 2 + 42 * u, bw, bh, () => { settingsSub = 'gyro'; }, '#287f91');
+  txt('TOUCH CONTROLS ALWAYS WORK', px + pw / 2, y + bh * 3 + 58 * u, 10 * u, '#ffffff88', 'center', 'Bangers', false);
   button('BACK', bx, py + 267 * u, bw, 36 * u, () => { menuPage = settingsReturn; }, '#65527f');
 }
 function startGame() { closeUpdatePanel(); newRun(); snapRig = true; updateCam(0, true); mode = 'play'; banner(LEVELS[activeLevel].name, gameMode === 'timed' ? '2-minute line session' : 'Free roam · build your own lines', '#3df5ff'); }
@@ -1658,7 +2185,7 @@ function drawTitle() {
 
   const px = W * 0.59, pw = Math.min(300 * u, W * 0.34), ph = 44 * u, gap = 9 * u;
   const py = H * 0.23;
-  const panelH = menuPage === 'settings' ? 320 * u : menuPage === 'controls' ? 330 * u : menuPage === 'mode' ? 4 * ph + 3 * gap + 58 * u : menuPage === 'home' ? 5 * ph + 4 * gap + 58 * u : menuPage === 'levels' ? 300 * u : 3 * ph + 2 * gap + 56 * u;
+  const panelH = menuPage === 'settings' ? 330 * u : menuPage === 'controls' ? 330 * u : menuPage === 'mode' ? 4 * ph + 3 * gap + 58 * u : menuPage === 'home' ? 5 * ph + 4 * gap + 58 * u : menuPage === 'levels' ? 300 * u : 3 * ph + 2 * gap + 56 * u;
   rrect(px - 18 * u, py - 22 * u, pw + 36 * u, panelH, 12 * u);
   ctx.fillStyle = 'rgba(26,15,36,0.88)'; ctx.fill();
   ctx.lineWidth = 2 * u; ctx.strokeStyle = '#ffffff35'; ctx.stroke();
@@ -1676,11 +2203,12 @@ function drawTitle() {
     txt('CHOOSE YOUR SPOT', px + pw / 2, py - 2 * u, 21 * u, '#3df5ff', 'center');
     const bh=34*u,top=py+22*u;
     for(let j=0;j<4;j++){const i=levelPage*4+j;if(i>=LEVELS.length)break;const y=top+j*(bh+7*u);button((i===activeLevel?'★ ':'')+LEVELS[i].name,px,y,pw,bh,()=>{selectLevel(i);menuPage='mode';},i===activeLevel?'#ff3d7f':'#6650a4');}
-    button('PAGE '+(levelPage+1)+'/4  ·  NEXT ▶',px,top+4*(bh+7*u)+2*u,pw,bh,()=>{levelPage=(levelPage+1)%4;},'#287f91');
+    const pages=Math.ceil(LEVELS.length/4);button('PAGE '+(levelPage+1)+'/'+pages+'  ·  NEXT ▶',px,top+4*(bh+7*u)+2*u,pw,bh,()=>{levelPage=(levelPage+1)%pages;},'#287f91');
     button('BACK',px,top+4*(bh+7*u)+bh+10*u,pw,bh,()=>{menuPage='home';},'#65527f');
   } else if (menuPage === 'mode') {
     txt('CHOOSE YOUR SESSION', px + pw / 2, py - 2 * u, 21 * u, '#3df5ff', 'center');
     button('LEVEL: '+LEVELS[activeLevel].name.toUpperCase()+' · CHANGE', px, py + 24 * u, pw, ph, () => { menuPage='levels'; levelPage=0; }, '#7a5cff');
+    txt(LEVELS[activeLevel].hook || '', px + pw / 2, py + 12 * u, 10 * u, '#ffd23f', 'center', 'Bangers', false);
     button('TIMED · 2 MINUTES', px, py + 24 * u + ph + gap, pw, ph, () => { gameMode='timed'; startGame(); }, '#ff3d7f');
     button('FREE ROAM', px, py + 24 * u + (ph + gap) * 2, pw, ph, () => { gameMode='free'; startGame(); }, '#7cff6b');
     button('BACK', px, py + 24 * u + (ph + gap) * 3, pw, ph, () => { menuPage='home'; }, '#65527f');
@@ -1689,11 +2217,11 @@ function drawTitle() {
     const lines = [
       ['RIGHT THUMB', 'Flick up to kick. Fast repeats build FLOW.'],
       ['LEFT THUMB', 'Hold JUMP to charge, then release for air.'],
-      ['IN THE AIR', 'Tap the named quarter to start a trick.'],
+      ['IN THE AIR', 'Tap a coloured quarter chip, or a gold BONUS star.'],
       ['CHAIN TRICKS', 'Follow each new prompt before you land.'],
       ['SPIN', 'Swipe left or right while airborne.'],
-      ['GROUND 180', 'Draw an inverted U: swipe up, then back down.'],
-      ['PAUSE', 'Top-right button (updates live in the menus).'],
+      ['CYAN ARROWS', 'Anti-grav track: ride with the arrows, never slow.'],
+      ['GREEN WALLS', 'Jump into them to wall ride. Flick up to push.'],
       ['FOCUS', 'Release JUMP on the beat for slow motion.']
     ];
     lines.forEach((it, i) => {
@@ -1780,16 +2308,17 @@ let titleA = 0;
 function render(dt) {
   uiBtns = [];
   if (mode === 'title') {
-    titleA += dt * 0.25; syncRig(dt, {}); updateHand(dt);
+    titleA += dt * 0.25; syncRig(dt, {}); updateHand(dt); camera.up.set(0, 1, 0); _cu.set(0, 1, 0);
     camera.position.set(pl.x + Math.sin(titleA) * 3.2, pl.y + 1.4, pl.z + Math.cos(titleA) * 3.2); camera.fov = 55; camera.updateProjectionMatrix(); camera.lookAt(pl.x, pl.y + 0.4, pl.z);
   } else if (mode === 'play') { syncRig(dt, lastPose); updateCam(dt); updateHand(dt); }
-  for (let i = 0; i < letterSprites.length; i++) { const L = LETTERS0[i]; letterSprites[i].position.y = L[2] + Math.sin(clock * 3 + i) * 0.2; letterSprites[i].material.rotation = Math.sin(clock * 2 + i) * 0.15; }
+  if (mode === 'play' || mode === 'title') updateWorld(mode === 'play' ? dt * tscale : dt);
+  for (let i = 0; i < letterSprites.length; i++) { const L = LETTERS[i]; letterSprites[i].position.y = L[2] + Math.sin(clock * 3 + i) * 0.2; letterSprites[i].material.rotation = Math.sin(clock * 2 + i) * 0.15; }
   renderer.render(scene, camera);
   if (mode === 'play') drawHUD(dt); else if (mode === 'title') drawTitle(); else if (mode === 'pause') drawPause(); else drawResults();
 }
 function frame(ts) { const now = ts / 1000, dt = Math.min(0.05, now - (last || now)); last = now; tick(dt); render(dt); requestAnimationFrame(frame); }
 
 newRun(); snapRig = true;
-window.KU = { levels: LEVELS, get activeLevel(){return activeLevel;}, selectLevel, applyLevelVisibility, runLevelPlayabilityCheck, celebrate, updateHand, HAND, EXTRA, fingerF, fingerB, poseDigit, beatOff, gyro, settings, setGyroEnabled, calibrateGyro, onDeviceOrientation, onDeviceMotion, get clock() { return clock; }, get tscale() { return tscale; }, get S() { return S; }, get pl() { return pl; }, get mode() { return mode; }, set mode(m) { mode = m; }, input, tick, render, startGame, airTap, airSwipe, doKick, jump, groundSwipe, pDown, pMove, pUp, Hgt, TREE, camera, renderer, updateCam, syncRig, btnRelease, step, scene, applyPose, ANIM, get lastPose() { return lastPose; } };
+window.KU = { levels: LEVELS, ACT, TRACKS, RAILS, Hgt: (x, z) => Hgt(x, z), trackFrame, TF, levelStep, groundSwipe, drawPrompts, get settingsRef() { return settings; }, get renderer() { return renderer; }, get activeLevel(){return activeLevel;}, selectLevel, applyLevelVisibility, runLevelPlayabilityCheck, celebrate, updateHand, HAND, EXTRA, fingerF, fingerB, poseDigit, beatOff, gyro, settings, setGyroEnabled, calibrateGyro, onDeviceOrientation, onDeviceMotion, get clock() { return clock; }, get tscale() { return tscale; }, get S() { return S; }, get pl() { return pl; }, get mode() { return mode; }, set mode(m) { mode = m; }, input, tick, render, startGame, airTap, airSwipe, doKick, jump, groundSwipe, pDown, pMove, pUp, Hgt, TREE, camera, renderer, updateCam, syncRig, btnRelease, step, scene, applyPose, ANIM, get lastPose() { return lastPose; } };
 if (!window.KU_TEST) { requestAnimationFrame(frame); if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('30px Bangers'), document.fonts.load('30px Marker')]).then(() => { buildLetters(); }).catch(() => {}); }
 })();

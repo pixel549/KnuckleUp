@@ -1,0 +1,107 @@
+# Knuckle Up — Level Design v2 ("tech decks don't care about gravity")
+
+Supersedes the 15 templated districts (Laundry … Orbit Room), which all shared one wedge-deck-wedge layout and
+read as coloured boxes. Those levels are retired; the Bathroom stays as the tutorial room.
+
+## 1. Global rules every map follows
+
+**Readability language — the same colour always means the same verb, on every map.**
+
+| Verb | Look | Notes |
+|---|---|---|
+| Grind | Yellow/chrome coping, glowing end caps | Any rail, ledge edge, alien suit piping, pinball wireform |
+| Anti-grav track | Cyan ribbon with scrolling white chevrons | One-way: ride with the arrows and speed never decays; stop or ride against them and you fall off |
+| Wall ride | Green chevron stripes on the wall | Low-gravity wall ride; flick up on the wall to push along it |
+| Boost | Orange floor strip with arrows | Sets you to boost speed in the arrow direction |
+| Launch | Round pad with a ring target | Fires you along a fixed arc |
+| Danger | Red / red cone | Turrets, the pinball, the snake's head |
+| Secret | Subtle sparkle + off-colour panel | Never on the main loop; rewards curiosity |
+
+**Prop honesty.** A prop is built to its real silhouette first (tube, coil, flipper, suit), then a rideable surface is
+fitted under it. If a player can't name the object in one second, it's redesigned.
+
+**Route grammar.** Each map has:
+1. A **flow loop** — a closed circuit you can ride forever without stopping, so there's no "end" of the level.
+2. At least **three junctions** where the loop splits (high line / low line / tech line) and later rejoins.
+3. **Redirectors** — banks, quarter-pipes, portals, turnarounds — so a missed line never means a long walk back.
+4. **Two secrets** reachable only by a non-obvious use of a mechanic (leave a track early, ride a moving rail, enter a hidden portal).
+5. Five **letters** spelling a word, placed one per route type (never all on the main loop).
+
+**Gravity is optional.** Fingerboards are held, not ridden, so the game leans into it: rails don't slow on uphills,
+wall rides last as long as you keep speed, and one-way tracks loop, corkscrew and run across walls.
+
+## 2. The maps
+
+### 2.1 Deck Park — "a real skatepark, honestly built"
+*Philosophy:* the control map. Every classic obstacle a skater would ask for, at deck scale, all in one concrete palette
+so players learn the colour language with no theming noise. Three lanes — street (south-west), transition (north),
+tech (south-east) — all feed the central plaza, the main junction.
+- Bowl with full coping loop (circular grind), halfpipe with coping, spine, pyramid funbox, stair set + handrail, manual pad, big vert wall.
+- Flow loop: plaza → bowl deck bank → halfpipe → funbox → plaza.
+- Long uphill "Flow Rail" from the funbox to the vert-wall deck.
+- Anti-grav: **Sponsor Loop** (full vertical loop beside the plaza) and **Billboard Climb** up the face of the billboard.
+- Wall rides: chain-link perimeter fence.
+- Secrets: Billboard rooftop (ride the climb track to the top); vert-wall deck (only via the Flow Rail).
+- Letters: D-E-C-K-S.
+
+### 2.2 Mothership — "you are the specimen"
+*Philosophy:* radial. The ship is a ring with spokes, so every route is a circle you can bail out of at any spoke.
+The aliens are the moving architecture: their angular suits and the trays they carry are grindable, so the level
+changes shape as they patrol. Alien tech means this map uses anti-grav tracks the most.
+- Perimeter banked ring (ride it forever), central saucer dais with ring rail, four boost spokes, lab tables, specimen tubes.
+- Three giant aliens patrolling chords; grind their glowing tray edges and shin plates (moving rails).
+- Anti-grav: **Tractor Helix** climbs the hull wall around three-quarters of the ship.
+- Secrets: the Cryo Vault (walled pit only reachable by leaving the helix at the top); the high shelf (ride an alien's tray to its end).
+- Letters: P-R-O-B-E.
+
+### 2.3 Test Chamber 09 — "every surface is a sentence"
+*Philosophy:* clean white rideable panels, dark metal hazards, signage. A hub with three test wings (Momentum, Grav,
+Gauntlet), each a self-contained skill line that ends at a portal back to the hub — loops made from teleports.
+- Portals keep your speed and rotate your heading. Orange boost gel strips, launch plates to high ledges.
+- **Laser turret**: sweeping red cone; stay in it and it knocks you off the board — the hand shakes it off afterwards.
+  Cover blocks break its line of sight.
+- Anti-grav: a wall track around the Grav wing.
+- Secrets: the hidden portal behind the cracked panel in the Gauntlet (leads to the den); top of the observation box (launch plate).
+- Letters: T-E-S-T-S.
+
+### 2.4 Snake Tank — "terrarium terrain"
+*Philosophy:* no straight lines. Flow comes from pumping undulations (dunes, coils) rather than ramps. The snake is
+a living landmark that barely moves; its coils are rollers you ride over. The glass walls are the big wall ride.
+- Dunes, water dish (bowl), hide cave tunnel, rock backdrop shelf, driftwood branch (long uphill grind chain), heat lamp.
+- Snake coils = rollers; its head is a hazard (bonk it and it strikes).
+- Anti-grav: **Vine** track winding up and across the back wall.
+- Wall rides: all four glass panes.
+- Secrets: inside the hide cave; the rock shelf under the heat lamp (end of the branch grind).
+- Letters: S-C-A-L-E.
+
+### 2.5 Pinball Wizard (the surprise) — "ride the table"
+*Philosophy:* a pinball machine is already a skatepark designed around momentum: orbits, ramps, bumpers, flippers.
+You're the ball now. The plunger lane is the start, the flippers fire you back up the table, the orbit is a one-way
+track, the wireform ramps are long looping grinds. The actual steel ball still rolls around — don't get flattened.
+- Plunger-lane launch, two flippers (launch pads), three pop bumpers (bounce + score), slingshots, drop targets.
+- Anti-grav: **Orbit** track around the top arch of the table.
+- Wireform: chrome ramp rails that climb to the upper playfield.
+- Secrets: the upper mini-playfield (wireform end); the saucer kickout (hidden portal under the ramp).
+- Letters: T-I-L-T-!.
+
+## 3. Controls (same pass)
+- **Kick dead zone** (Settings → Controls, default 18°): a forward flick within this angle of straight up kicks dead straight. Ends the constant swerve.
+- **Swipe mode**: *Mixed* (angled flicks turn) or *Split* (flicks only kick; sideways swipes only steer).
+- Air trick prompts redesigned: quarter prompts are compact corner chips; the small "tap target" tricks are now large
+  gold star buttons with TAP labels and a pop-in, because playtesters weren't seeing them.
+
+## 4. Acceptance checks (automated in `runLevelPlayabilityCheck`)
+Spawn inside bounds and on a floor; ≥2 rails; ≥1 anti-grav track; 5 letters, none buried inside geometry; ≥2 secrets.
+
+## 5. Next pass: other finger games (Jake's ideas, not built yet)
+These need their own rig, controls and tuning, so each one is a mode, not a level.
+1. **Car Window Run** (cheapest; do first): the two fingers sprint non-stop along a scrolling roadside skyline
+   (fences, poles, rooftops, trees). Left thumb = jump (hold for height), right flick = dash/slide. Auto-runner
+   scoring on distance + style; reuses the hand rig's gait animation at max speed with no board.
+2. **Finger Roller Skates**: tiny skates on each fingertip. Alternating left/right swipes = strides (rhythm builds speed,
+   like FLOW), both thumbs hold = crouch/glide. Works in the existing parks; grinds become skate soul/royale grinds.
+3. **Tech BMX**: index + middle on the pedals, thumb + ring on the bars. Circular swipe on the right = pedal cadence,
+   left thumb = bunny-hop / manual balance; air tricks are BMX ones (tailwhip, barspin, 360). Uses the same parks
+   and anti-grav tracks; needs a bike rig and a new trick tree.
+Shared groundwork: split the current skater into a `rider` interface (rig, pose, ground controls, trick tree) so modes
+plug into the same levels, HUD, goals and update flow.
