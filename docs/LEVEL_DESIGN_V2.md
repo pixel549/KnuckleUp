@@ -84,14 +84,23 @@ track, the wireform ramps are long looping grinds. The actual steel ball still r
 - Secrets: the upper mini-playfield (wireform end); the saucer kickout (hidden portal under the ramp).
 - Letters: T-I-L-T-!.
 
-## 3. Controls (same pass)
-- **Kick dead zone** (Settings → Controls, default 18°): a forward flick within this angle of straight up kicks dead straight. Ends the constant swerve.
-- **Swipe mode**: *Mixed* (angled flicks turn) or *Split* (flicks only kick; sideways swipes only steer).
-- Air trick prompts redesigned: quarter prompts are compact corner chips; the small "tap target" tricks are now large
-  gold star buttons with TAP labels and a pop-in, because playtesters weren't seeing them.
+## 3. Controls, stunts and feel (v0.22 pass)
+- **Kick dead zone** (Settings, default 18°) and **swipe mode** (Mixed / Split). Optional **180 button** under JUMP.
+- **Camera**: distance Close / Mid / Far / High angle; side Back of hand / Palm side / Auto (swings to the outside of turns).
+- **Focus slow-mo**: release JUMP inside a 0.22 s window right after the charge ring fills (button flashes gold, says NOW!). No longer tied to the beat.
+- **Grind balance**: a chain of BALANCE targets to tap while grinding. Timeout, size and unpredictability scale with *rail fatigue*
+  (grind seconds since you last touched the ground), so ~10 s is doable and rail-to-rail circling can't go on forever. Missing one = lose balance and pop off.
+- **Stunts**: tap a big quarter to start (Kickflip / Heelflip / Shove-It / Nose Hook). The quarter you last tapped repeats the starting trick.
+  The other three quarters show specials at their centre: size + colour = difficulty (green / amber / red), shape = follow-up
+  (square none, block arrow swipe along a bar, squiggle trace, star mash, target tap pop-ups). Offers are fixed per (starting trick, jump tier, quarter);
+  arrow directions, squiggles and target positions re-roll every attempt. Jump tier: hop / full charge or ramp air / focus or big air.
+  While stunting the HUD hides, a vignette fades in and the camera pulls back with speed.
+- **Tutorial** level (menu → TUTORIAL): ten stations, each pauses on an explainer card and sets a small objective.
 
 ## 4. Acceptance checks (automated in `runLevelPlayabilityCheck`)
 Spawn inside bounds and on a floor; ≥2 rails; ≥1 anti-grav track; 5 letters, none buried inside geometry; ≥2 secrets.
+
+`KU.runGeometryCheck(i)` raycasts the drawn meshes against the collision heightfield: *invisible* (collision with nothing drawn), *ghost* (solid-looking mesh in the rider's space with no collision), buried rails/tracks. Intentional overlaps (hazards, portals, foliage, rails) are flagged `userData.ghostOK`. Remaining known items are single-cell seams and tiny props.
 
 ## 5. Next pass: other finger games (Jake's ideas, not built yet)
 These need their own rig, controls and tuning, so each one is a mode, not a level.

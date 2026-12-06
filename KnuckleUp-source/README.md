@@ -18,7 +18,9 @@ A fingerboard game: two fingers, one deck, a giant bathroom. HTML5 + Three.js, w
 - Builders: `lB` box, `lRX`/`lRZ` ramps, `lQPX`/`lQPZ` quarter pipes (vert lips launch straight up), `lBowl`, `lMound`, `lTube` (rollers), `lDyn` (moving collision), `lRail`/`lRailPath` (chained grinds, closed loops), `movingRail`, `lTrack` (one-way anti-grav ribbon: centreline + surface normal), `lWall` (wall-ride panel), `lBoost`, `lLaunch`, `lPortal`, `lTurret`, `lBumper`, `lHazard`, `lSecret`, `lMover` (per-frame animation; capture `ox/oz`, never read OX/OZ at runtime).
 - Colour language: yellow = grind, cyan chevrons = anti-grav track, green chevrons = wall ride, orange = boost, ring pad = launch, red = danger, sparkle = secret.
 - `KU.runLevelPlayabilityCheck()` validates spawns, rails, tracks, letters and secrets for every level.
-- Controls settings: kick dead zone (`settings.kickDead`) and swipe mode (`mixed`/`split`) in `groundSwipe`.
+- Controls settings: kick dead zone (`settings.kickDead`), swipe mode (`mixed`/`split`), 180 button (`turnBtn`), camera (`camDist`, `camSide`).
+- Stunts: `air tricks v3` (`offerFor`, `beginSpecial`, `drawPrompts`). Grind balance: `grind balance` (`gbStart`, `gbStep`, fatigue). Tutorial: `TUTORIAL` builder + `tutorial flow` (`TUT`, `tutorStep`, mode `'tutor'`).
+- `KU.runGeometryCheck(i)` reports invisible collisions, ghost props and buried rails/tracks; mark intentional overlaps with `userData.ghostOK`.
 
 ## In-game updates
 - The title screen includes **CHECK FOR UPDATES**. It checks the latest stable GitHub Release, not unbuilt commits.
@@ -36,7 +38,7 @@ Bump `versionCode` in `apk/apktool.yml` each build. Keep `resources.arsc` in `do
 |---|---|
 | Tuning (kick, flow, jump, focus) | `/* tuning */`, `KICK`, `POP_MIN`, `FOCUS_` |
 | Level shapes, rails, letters, goals | `HAMPER`, `KICKER`, `RAILS`, `LETTERS0`, `GOALS0` |
-| Trick tree + showcase stunts | `const TREE`, `SHAPES`, `SHOW_POSE` |
+| Stunts (quarters, specials) | `air tricks v3`, `offerFor`, `SPECIALS` |
 | Trick animations | `const ANIM` (pose channels: roll, yaw, pitch, lift, tips, curlF/B, splay, tri, ext) |
 | Fingers (3-joint IK), extra fingers, full hand | `makeDigit`, `poseDigit`, `EXTRA`, `HAND`, `HPOSE` |
 | Ground swipes / kick / flow | `groundSwipe`, `doKick` |
