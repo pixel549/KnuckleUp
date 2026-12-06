@@ -1,6 +1,6 @@
 /* In-game updater. */
 (function(){'use strict';
-const CURRENT_VERSION='0.24-easy-specials';
+const CURRENT_VERSION='0.25-tuning-export';
 const API='https://api.github.com/repos/pixel549/KnuckleUp/releases/latest';
 const panel=document.getElementById('ku-update-panel'),status=document.getElementById('ku-update-status'),details=document.getElementById('ku-update-details'),check=document.getElementById('ku-update-check'),install=document.getElementById('ku-update-install'),close=document.getElementById('ku-update-close');
 let apkUrl=null,tag=null;

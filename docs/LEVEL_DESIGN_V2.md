@@ -14,7 +14,7 @@ read as coloured boxes. Those levels are retired; the Bathroom stays as the tuto
 | Wall ride | Green chevron stripes on the wall | Low-gravity wall ride; flick up on the wall to push along it |
 | Boost | Orange floor strip with arrows | Sets you to boost speed in the arrow direction |
 | Launch | Round pad with a ring target | Fires you along a fixed arc |
-| Danger | Red / red cone | Turrets, the pinball, the snake's head |
+| Danger | Red / red cone | Turrets, the pinball, the snake's head. Since v0.25 hazards KNOCK (combo lost, speed cut, 3 s invulnerable) instead of bailing; the turret needs 1.1 s of continuous line of sight, beeps and thickens its beam as it charges, then reboots for 5 s |
 | Secret | Subtle sparkle + off-colour panel | Never on the main loop; rewards curiosity |
 
 **Prop honesty.** A prop is built to its real silhouette first (tube, coil, flipper, suit), then a rideable surface is
@@ -123,3 +123,6 @@ These need their own rig, controls and tuning, so each one is a mode, not a leve
    and anti-grav tracks; needs a bike rig and a new trick tree.
 Shared groundwork: split the current skater into a `rider` interface (rig, pose, ground controls, trick tree) so modes
 plug into the same levels, HUD, goals and update flow.
+
+## 6. Tuning stats
+Pause → EXPORT STATS shows JSON (current run + last 30 saved runs in localStorage `ku_stats_v1`): trick counts/points, special attempts by type and difficulty (tries / ok / seconds used), every grind (length, fatigue, balance hits, how it ended: balance / jump / hop / end / hazard), focus release offsets vs the charge-full moment, bails, knocks, kicks + average strength, jump tiers, wasted / off-angle landings. Paste it back to tune.

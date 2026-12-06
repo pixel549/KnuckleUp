@@ -735,7 +735,7 @@ function closeLevel(def) { finishLetters(def); endLevel(); }
   lPortal([-21.5, 0, 46, Math.PI / 2], [-16, 0, -10, Math.PI / 2], { name: 'Portal B' });
   lPortal([30, 0, 24, Math.PI / 2], [16, 0, 12, -Math.PI / 2], { name: 'Portal C' });
   // NORTH: Gauntlet — turret on a plinth sweeping the room, cover blocks break line of sight
-  boxMesh(lB(11, 17, 43, 49, 2, { name: 'Turret Plinth' }), darkM, 0.06); lTurret(14, 2, 46, Math.PI, 0.85, 0.7, 34, 0.26);
+  boxMesh(lB(11, 17, 43, 49, 2, { name: 'Turret Plinth' }), darkM, 0.06); lTurret(14, 2, 46, Math.PI, 0.7, 0.4, 24, 0.19);
   for (const [x0, x1, z0, z1] of [[-12, -6, 30, 33], [6, 12, 36, 39], [-3, 3, 25, 27], [-20, -14, 38, 41]]) { boxMesh(lB(x0, x1, z0, z1, 2.6, { name: 'Cover' }), panelM, 0.06); }
   lRail('Gauntlet Rail', [-10, 3.1, 31.5], [-7, 3.1, 31.5], { legTo: 2.6 });
   // secret: a dim portal behind the cracked panel → the Den (a sealed room in the south-east)
@@ -811,7 +811,7 @@ function closeLevel(def) { finishLetters(def); endLevel(); }
   const tongue = mesh(new T3.BoxGeometry(0.12, 0.05, 1.6), new T3.MeshBasicMaterial({ color: 0xff3d5a }), 0, sh); tongue.position.set(0, -0.1, 2.6);
   const snake = { strike: 0 };
   lMover((dt, t) => { snake.strike = Math.max(0, snake.strike - dt); const k = snake.strike > 0 ? Math.sin(Math.PI * (1 - snake.strike / 0.5)) : 0; sh.rotation.y = Math.PI * 1.1 + Math.sin(t * 0.25) * 0.5; sh.position.y = 1.6 + Math.sin(t * 0.7) * 0.15 + k * 1.2; const fw = k * 2.5; sh.position.x = 46 + ox + Math.sin(sh.rotation.y) * fw; sh.position.z = -20 + oz + Math.cos(sh.rotation.y) * fw; tongue.visible = (t % 3) < 0.35; tongue.scale.z = 0.5 + Math.abs(Math.sin(t * 30)) * 0.6; });
-  lHazard({ why: 'The snake struck!', r: 2.2, pos: () => [sh.position.x, sh.position.y, sh.position.z], onHit: () => { snake.strike = 0.5; } });
+  lHazard({ why: 'Snake bite', r: 1.5, pos: () => [sh.position.x, sh.position.y, sh.position.z], onHit: () => { snake.strike = 0.5; } });
   // Vine track: floor → up the backdrop → sinuous climb → off the wall onto the ledge
   lTrack('Vine', 200, t => {
     if (t < 0.12) { const k = t / 0.12; return [-54, 0, 26 + 8 * k, 0, 1, 0]; }
@@ -874,8 +874,8 @@ function closeLevel(def) { finishLetters(def); endLevel(); }
   prop(new T3.PlaneGeometry(9, 3), new T3.MeshBasicMaterial({ map: labelTex('EXTRA BALL', '#ff3d7f', '#ffd23f', 256, 80) }), -35, 4, -69.4, 0, 0, 0, 0);
   // the actual ball: don't get flattened
   const ball = prop(new T3.SphereGeometry(2.3, 24, 18), new T3.MeshPhongMaterial({ color: 0xc9d6e3, shininess: 120, specular: 0xffffff }), 0, 2.3, -20, 0, 0, 0, 0.04);
-  ball.userData.ghostOK = true; lMover((dt, t) => { const a = t * 0.42; ball.position.set(ox + Math.sin(a) * 18, 2.3, oz - 18 + Math.sin(a * 2) * 12); ball.rotation.x += dt * 3; ball.rotation.z += dt * 2; });
-  lHazard({ why: 'Flattened by the ball!', r: 2.5, pos: () => [ball.position.x, ball.position.y, ball.position.z] });
+  ball.userData.ghostOK = true; lMover((dt, t) => { const a = t * 0.3; ball.position.set(ox + Math.sin(a) * 18, 2.3, oz - 18 + Math.sin(a * 2) * 12); ball.rotation.x += dt * 3; ball.rotation.z += dt * 2; });
+  lHazard({ why: 'Pinballed', r: 2.3, pos: () => [ball.position.x, ball.position.y, ball.position.z] });
   // spinner flag at the top of the plunger lane
   const spin = prop(new T3.BoxGeometry(5, 2.4, 0.15), 0xffd23f, 34, 4, 22, 0, 0, 0, 0.03); lMover((dt, t) => { spin.rotation.x = t * 6; });
   lSecret('Upper Playfield', -12, 10.9, 50, 4); lSecret('Backbox Den', -33, 1.3, -61, 3.5);
@@ -1232,8 +1232,9 @@ function stepParts(dt) {
 let S, pl, mode = 'title', clock = 0, slow = 0, shake = 0, hitstop = 0, tscale = 1, focusEnd = -99;
 let best = 0; try { best = +localStorage.getItem('ku3_best') || 0; } catch (e) {}
 function newRun() {
+  if (typeof S !== 'undefined' && S && S.stats) statsSave();
   const LV = LEVELS[activeLevel];
-  S = { score: 0, time: gameMode === 'timed' ? RUN_TIME : 0, combo: null, popups: [], banners: [], letters: (LV.letters || []).map(l => ({ c: l[0], got: false })), found: {}, tutor: LV.tutorial ? { step: 0, obj: null, cardObj: null, c: {}, types: new Set(), seen: {}, fails: 0, freeze: null } : null, goals: (activeLevel === 0 ? GOALS0 : LV.tutorial ? [['tut', 'Finish the tutorial']] : goalsV2(LV)).map(([id, text]) => ({ id, text, done: false })),
+  S = { score: 0, time: gameMode === 'timed' ? RUN_TIME : 0, combo: null, popups: [], banners: [], letters: (LV.letters || []).map(l => ({ c: l[0], got: false })), found: {}, stats: null, tutor: LV.tutorial ? { step: 0, obj: null, cardObj: null, c: {}, types: new Set(), seen: {}, fails: 0, freeze: null } : null, goals: (activeLevel === 0 ? GOALS0 : LV.tutorial ? [['tut', 'Finish the tutorial']] : goalsV2(LV)).map(([id, text]) => ({ id, text, done: false })),
     longest: 0, bestCombo: 0, bails: 0, timeUp: false, ended: false, endT: 0, railT: 0, soapCd: 0, shows: 0, jumps: 0, focuses: 0 };
   const spawn=LEVELS[activeLevel].start;
   pl = { st: 'ground', x: spawn.x, z: spawn.z, y: Hgt(spawn.x, spawn.z), fa: spawn.fa, v: 0, vl: 0, vx: 0, vy: 0, vz: 0, vyT: 0,
@@ -1303,6 +1304,7 @@ const SFX = {
 /* ================= combo ================= */
 function comboStart() { if (!S.combo) S.combo = { entries: [], bonus: 0, groundT: 0, names: {} }; return S.combo; }
 function addTrick(name, pts, opts) {
+  { const s0 = st(); if (s0) { const e = s0.tricks[name] || (s0.tricks[name] = [0, 0]); e[0]++; e[1] += pts; } }
   const c = comboStart(), n = c.names[name] || 0; c.names[name] = n + 1;
   const e = Object.assign({ name, base: pts, rate: 0, t: 0, decay: [1, 0.75, 0.5, 0.25][Math.min(n, 3)] }, opts || {});
   c.entries.push(e); c.groundT = 0;
@@ -1492,7 +1494,7 @@ function pMove(id, x, y) {
   g.x = x; g.y = y; g.path.push([x, y]);
   if (mode !== 'play') return;
   if (pl.air && pl.air.sp) { spFeedPoint(x, y, id); g.done = true; return; }
-  if (pl.st === 'grind') { if (gbFeed(x, y)) g.done = true; return; }
+  if (pl.st === 'grind') { if (gbFeed(x, y)) { g.done = true; return; } if (!g.done && Math.hypot(x - g.x0, y - g.y0) > 70 * UI && performance.now() / 1000 - g.t0 < 0.45) { g.done = true; hopOffRail(x - g.x0); } return; }
   if (pl.st === 'air' && !g.done) {
     const dx = x - g.x0, dy = y - g.y0;
     if (Math.abs(dx) > 38 * UI && Math.abs(dx) > Math.abs(dy) * 1.3) { g.done = true; airSwipe(dx < 0 ? 'L' : 'R'); }
@@ -1563,6 +1565,7 @@ function doKick(th0, curl, strength) {
   if (pl.kickCd <= 0 && pl.st === 'air' && pl.wallRide) { const wr = pl.wallRide, b = KICK * (0.8 + 0.6 * strength); if (wr.axis === 'x') pl.vz += sgn(pl.vz || 1) * b; else pl.vx += sgn(pl.vx || 1) * b; pl.vy = Math.max(pl.vy, 0.6); pl.kickCd = 0.07; SFX.kick(3); flash('WALL PUSH', '#7cff6b'); return; }
   if (pl.st !== 'ground' || pl.kickCd > 0) return;
   if (S.tutor) S.tutor.c.kick = (S.tutor.c.kick || 0) + 1;
+  { const s0 = st(); if (s0) { s0.kicks[0]++; s0.kicks[1] += strength || 0; } }
   // rapid kicks build flow: each one adds more, and the speed cap climbs with it
   pl.flow = (clock - pl.lastKick < FLOW_GAP) ? Math.min(pl.flow + 1, FLOW_MAX) : 0; pl.lastKick = clock;
   const harsh = clamp(th0, -1.2, 1.2);
@@ -1606,10 +1609,11 @@ function endFocus() {
 }
 function btnRelease() {
   const held = clock - (pl.btnT0 || clock), ch = clamp(held / CHARGE_T, 0, 1), perfect = perfectRelease(held);
+  { const s0 = st(); if (s0 && ch >= 0.85 && s0.focus.length < 400) s0.focus.push([+(held - CHARGE_T).toFixed(3), perfect ? 1 : 0]); }
   if (pl.st === 'ground') jump(ch, perfect);
   else if (pl.st === 'track') { const k = pl.tk.k, f = trackFrame(k, pl.tk.s, TF), v = pl.tk.v, p = popV(ch) * 0.85; pl.tk = null; pl.trackE = null; pl.trackCd = 0.4; if (Math.abs(f.t.y) < 0.95) pl.fa = Math.atan2(f.t.x, f.t.z); pl.st = 'ground'; takeoff(f.t.x * v + f.u.x * p, f.t.y * v + f.u.y * p, f.t.z * v + f.u.z * p, null); SFX.pop(); if (perfect) startFocus(p); }
   else if (pl.st === 'air' && pl.wallRide) { const wr = pl.wallRide, p = popV(ch); if (wr.axis === 'x') pl.vx = wr.normal * 4.4; else pl.vz = wr.normal * 4.4; pl.vy = Math.max(pl.vy, p * 0.85 + 2); pl.wallRide = null; pl.wallE = null; flash('WALL JUMP', '#7cff6b'); SFX.pop(); if (perfect) startFocus(pl.vy); }
-  else if (pl.st === 'grind') { const r = pl.rail; endGrind(); pl.st = 'ground'; const p = popV(ch) * 0.8; takeoff(r.u[0] * pl.rv, p, r.u[2] * pl.rv, null); SFX.pop(); if (perfect) startFocus(p); }
+  else if (pl.st === 'grind') { const r = pl.rail; pl.gEnd = 'jump'; endGrind(); pl.st = 'ground'; const p = popV(ch) * 0.8; takeoff(r.u[0] * pl.rv, p, r.u[2] * pl.rv, null); SFX.pop(); if (perfect) startFocus(p); }
 }
 
 /* ================= air tricks ================= */
@@ -1692,6 +1696,7 @@ function beginSpecial(o) {
 function spNextTarget(sp) { sp.tx = rand(W * 0.14, W * 0.86); sp.ty = rand(H * 0.18, H * 0.82); sp.tt = nowS(); }
 function finishSpecial(ok) {
   const A = pl.air, sp = A.sp; if (!sp) return; A.sp = null;
+  { const s0 = st(); if (s0) { const k = sp.o.type + '_' + DIFF_NAMES[sp.o.diff], e = s0.specials[k] || (s0.specials[k] = { tries: 0, ok: 0, secsUsed: 0 }); e.tries++; if (ok) e.ok++; e.secsUsed = +(e.secsUsed + nowS() - sp.t0).toFixed(2); } }
   if (A.cur && A.cur.loop) A.cur = null; A.queue = A.queue.filter(q => !q.loop);
   const o = sp.o;
   if (ok) { if (S.tutor) S.tutor.types.add(o.type); A.lastQ = o.q; queueTrick(o.name, Math.round(o.pts * (1 + 0.15 * Math.max(0, A.chain - 1))), o.anim, o.show ? 0.55 : 0.42, o.show, SHOW_POSE3[o.anim]); }
@@ -1839,7 +1844,7 @@ function gbStep(dt) {
   if (g.grace > 0) { g.grace -= dt; return; }
   g.t += dt;
   if (g.t > gbLimit()) { // lost balance
-    const r = pl.rail; pl.gb = null; endGrind(); pl.railCd = 0.9; pl.st = 'ground';
+    const r = pl.rail; pl.gEnd = 'balance'; endGrind(); pl.railCd = 0.9; pl.st = 'ground';
     takeoff(r.u[0] * pl.rv, 2.4, r.u[2] * pl.rv, null); flash('LOST BALANCE', '#ff9d9d'); SFX.bonk(); shake = 0.15;
   }
 }
@@ -1869,6 +1874,7 @@ function jump(charge, perfect) {
 function takeoff(vx, vy, vz, shape) {
   pl.st = 'air'; pl.vx = vx; pl.vy = vy; pl.vz = vz; pl.airT = 0; pl.y += 0.02; pl.spinQ = 0; pl.spinTot = 0; pl.launchShape = shape; pl.launchX = pl.x;
   pl.air = { queue: [], cur: null, chain: 0, start: null, lastQ: null, reps: 0, sp: null, tier: vy > 8.5 ? 2 : vy > 5.2 ? 1 : 0, promptT: performance.now() / 1000 };
+  { const s0 = st(); if (s0) s0.jumps[pl.air.tier]++; }
   pl.crouch = 0; pl.carve = null;
   if (S.combo) S.combo.groundT = 0;
 }
@@ -1985,6 +1991,7 @@ function land(h) {
   if (hadWall && S.tutor) S.tutor.c.wall = (S.tutor.c.wall || 0) + 1;
   // a trick that was still mid-animation (or a stunt prompt left hanging) earns nothing
   const wasted = A && (A.sp || A.cur && A.cur.award || A.queue.some(q => q.award));
+  { const s0 = st(); if (s0) { s0.landed++; if (wasted) s0.wasted++; if (psi > 0.35) s0.offAngle++; if (A) s0.maxCombo = Math.max(s0.maxCombo, S.combo ? S.combo.entries.length : 0); } }
   if (wasted) { flash('TRICK WASTED', '#ff9d9d'); tutFail(); }
   // otherwise the board just carries on the way it's facing: lined up = straight on, angled = that way, with some speed lost
   pl.v = (dot >= 0 ? 1 : -1) * spd * (0.72 + 0.28 * Math.cos(psi)); pl.spinQ = 0;
@@ -2004,6 +2011,7 @@ function land(h) {
 function startGrind(r, t) {
   endFocus();
   const hv = pl.vx * r.u[0] + pl.vz * r.u[2], [fx, fz] = fdir(pl.fa), al = Math.abs(fx * r.u[0] + fz * r.u[2]);
+  pl.grindT0 = clock; pl.gEnd = null;
   pl.st = 'grind'; pl.rail = r; pl.rt = t; pl.rv = sgn(hv || 1) * Math.max(Math.abs(hv), 4); pl.wallRide=null;
   pl.fa = al > 0.55 ? Math.atan2(r.u[0] * sgn(fx * r.u[0] + fz * r.u[2]), r.u[2] * sgn(fx * r.u[0] + fz * r.u[2])) : Math.atan2(-r.u[2], r.u[0]);
   pl.grindName = al > 0.55 ? '50-50' : 'Boardslide';
@@ -2011,7 +2019,7 @@ function startGrind(r, t) {
   pl.grindE = addTrick(pl.grindName, 80, { rate: 240 }); gbStart(); if (S.tutor) S.tutor.c.grind = (S.tutor.c.grind || 0) + 1;
   flash(r.name.toUpperCase(), '#ffd23f'); SFX.land(0.4);
 }
-function endGrind() { pl.grindE = null; pl.gb = null; }
+function endGrind() { const s0 = st(); if (s0 && pl.grindT0 !== undefined) s0.grinds.push({ d: +(clock - pl.grindT0).toFixed(2), fat: +(pl.fatigue || 0).toFixed(1), hits: pl.gb ? pl.gb.hits : 0, end: pl.gEnd || 'end' }); pl.grindT0 = undefined; pl.gEnd = null; pl.grindE = null; pl.gb = null; }
 function stepGrind(dt) {
   const r = pl.rail; if (pl.grindE) pl.grindE.t += dt;
   pl.fatigue = (pl.fatigue || 0) + dt;
@@ -2029,6 +2037,7 @@ function stepGrind(dt) {
   }
 }
 function bail(why) {
+  statInc('bails', why);
   if (pl.st === 'air' && pl.air && pl.air.chain) tutFail();
   pl.tk = null; pl.trackE = null; pl.wallE = null;
   loseCombo(why); S.bails++; addBandaid();
@@ -2126,15 +2135,16 @@ function levelStep(dt) {
     for (const B of ACT.bumpers) { const dx = pl.x - B.x, dz = pl.z - B.z, d = Math.hypot(dx, dz); if (d < B.r + 0.5 && pl.y < B.y + B.h + 0.3 && pl.y > B.y - 0.5) { const nx = dx / (d || 1), nz = dz / (d || 1); pl.x = B.x + nx * (B.r + 0.55); pl.z = B.z + nz * (B.r + 0.55); if (st === 'ground') { pl.fa = Math.atan2(nx, nz); pl.v = Math.max(Math.abs(pl.v), 13); } else { const sp = Math.max(Math.hypot(pl.vx, pl.vz), 13); pl.vx = nx * sp; pl.vz = nz * sp; } B.lit = 0.3; addTrick('Bumper', 150); flash('BUMPER!', '#ffd23f'); SFX.bonk(); SFX.tick(4); shake = 0.15; S.score += 50; } }
     if (tryTrack(vx, vy, vz, st === 'air')) return;
   }
-  for (const h of ACT.hazards) { if (pl.invuln > 0) break; const p = h.pos(); if (Math.hypot(pl.x - p[0], pl.y + 0.4 - p[1], pl.z - p[2]) < h.r + 0.4) { if (pl.st === 'track') { pl.tk = null; pl.trackE = null; } if (pl.st === 'grind') endGrind(); bail(h.why); pl.invuln = 2.5; pl.hurtNext = true; if (h.onHit) h.onHit(); return; } }
+  for (const h of ACT.hazards) { if (pl.invuln > 0) break; const p = h.pos(); if (Math.hypot(pl.x - p[0], pl.y + 0.4 - p[1], pl.z - p[2]) < h.r + 0.4) { const dx = pl.x - p[0], dz = pl.z - p[2], dd = Math.hypot(dx, dz) || 1; knock(h.why, dx / dd, dz / dd); if (h.onHit) h.onHit(); return; } }
   for (const t of ACT.turrets) {
     const dx = pl.x - t.x, dz = pl.z - t.z, dist = Math.hypot(dx, dz); let seen = false;
-    if (dist < t.range && pl.invuln <= 0) {
+    if (t.cool > 0) t.cool -= dt;
+    if (dist < t.range && pl.invuln <= 0 && !(t.cool > 0)) {
       const ang = Math.abs(wrapA(Math.atan2(dx, dz) - t.yaw)), ey = t.y, py = pl.y + 0.5;
       if (ang < t.half + 0.04) { seen = true; for (let i = 1; i < 12; i++) { const f = i / 12; if (Hgt(t.x + dx * f, t.z + dz * f) > ey + (py - ey) * f) { seen = false; break; } } }
     }
-    t.expo = seen ? t.expo + dt : Math.max(0, t.expo - dt * 2); t.seen = seen;
-    if (t.expo > 0.35) { t.expo = 0; if (pl.st === 'track') { pl.tk = null; pl.trackE = null; } if (pl.st === 'grind') endGrind(); flash('ZAPPED!', '#ff2040'); bail('Turret zap'); pl.invuln = 2.5; pl.hurtNext = true; return; }
+    if (seen && t.expo === 0) SFX.tick(2); t.expo = seen ? t.expo + dt : Math.max(0, t.expo - dt * 3); t.seen = seen;
+    if (t.expo > 1.1) { t.expo = 0; t.cool = 5; knock('Zapped', dx / (dist || 1), dz / (dist || 1)); return; }
   }
   for (const s of ACT.secrets) if (!S.found[s.name] && Math.hypot(pl.x - s.x, pl.y + 0.4 - s.y, pl.z - s.z) < s.r) { S.found[s.name] = 1; s.sp.visible = false; banner('SECRET FOUND', s.name.toUpperCase(), '#ffd23f'); SFX.chime(6); S.score += 5000; spark(s.x, s.y, s.z, 30, 3, 4); if (ACT.secrets.every(q => S.found[q.name])) goal('secret'); }
 }
@@ -2144,9 +2154,9 @@ function updateWorld(dt) {
   for (const P of ACT.portals) { P.a.disc.rotation.z += dt * 2; P.b.disc.rotation.z -= dt * 2; }
   for (const t of ACT.turrets) {
     t.yaw = t.yaw0 + Math.sin(clock * t.spd) * t.sweep; t.head.rotation.y = t.yaw;
-    t.cone.material.opacity = t.seen ? 0.22 + 0.1 * Math.sin(clock * 40) : 0.12; t.lens.scale.setScalar(t.seen ? 1.4 : 1);
+    const ch = clamp(t.expo / 1.1, 0, 1); t.cone.visible = !(t.cool > 0); t.cone.material.opacity = t.seen ? 0.14 + 0.2 * ch + 0.08 * Math.sin(clock * (10 + 40 * ch)) : 0.09; t.lens.scale.setScalar(t.cool > 0 ? 0.6 : t.seen ? 1 + 0.8 * ch : 1);
     t.beam.visible = !!t.seen && mode === 'play';
-    if (t.beam.visible) { const a = _tp.set(t.x, t.y, t.z), b = new T3.Vector3(pl.x, pl.y + 0.5, pl.z), len = a.distanceTo(b); t.beam.position.lerpVectors(a, b, 0.5); t.beam.scale.set(1, len, 1); t.beam.quaternion.setFromUnitVectors(_up, b.sub(a).normalize()); }
+    if (t.beam.visible) { const a = _tp.set(t.x, t.y, t.z), b = new T3.Vector3(pl.x, pl.y + 0.5, pl.z), len = a.distanceTo(b), bw = 0.3 + 2.5 * clamp(t.expo / 1.1, 0, 1); t.beam.position.lerpVectors(a, b, 0.5); t.beam.scale.set(bw, len, bw); t.beam.quaternion.setFromUnitVectors(_up, b.sub(a).normalize()); }
   }
   for (const B of ACT.bumpers) { B.lit = Math.max(0, B.lit - dt); const s = 1 + B.lit * 0.8; B.g.scale.set(s, 1, s); }
   for (const s of ACT.secrets) if (s.sp.visible) { const k = 0.9 + 0.35 * Math.sin(clock * 5 + s.x); s.sp.scale.set(k, k, 1); s.sp.material.rotation = clock; }
@@ -2171,7 +2181,7 @@ const TUT = [
 const TUT_SUB = {
   airA: { t: 'TRICKS', b: 'You are in the air! Time is frozen for now. Tap any QUARTER of the screen to start a trick: Kickflip, Heelflip, Pop Shove-It or Nose Hook. Your board has to finish the trick before you land, or it is wasted.', task: 'Tap a quarter to pick your first trick', freeze: 'pick' },
   airB: { t: 'SPECIALS', b: 'Tap the SAME quarter again to repeat your trick (double, triple). The other quarters now show SPECIALS. Size + colour = difficulty: big green = easy, amber = tricky, small red = hard. The SHAPE says what comes next: SQUARE = just tap it. BLOCK ARROW = press it and drag that way. SQUIGGLE = press it and swipe along the path in one go. STAR = mash anywhere on the screen. TARGET = tap each big target as it pops up. Harder specials only appear on bigger jumps, and some need more air to finish, so use the kicker and FOCUS.', task: 'Pick your next trick', freeze: 'pick' },
-  grind: { t: 'BALANCE', b: 'Yellow BALANCE targets pop up while you grind. Tap each one before its ring runs out. The longer you grind without touching the ground, the faster and smaller they get (watch RAIL FATIGUE). Miss one and you pop off.', task: 'Tap the first balance target', freeze: 'balance' },
+  grind: { t: 'BALANCE', b: 'Yellow BALANCE targets pop up while you grind. Tap each one before its ring runs out. The longer you grind without touching the ground, the faster and smaller they get (watch RAIL FATIGUE). Miss one and you pop off. Getting too hard? SWIPE AWAY from the rail to hop off cleanly, or press JUMP.', task: 'Tap the first balance target', freeze: 'balance' },
   wall: { t: 'ON THE WALL', b: 'Flick UP to push along the wall. Press JUMP to leap off with extra height, or swipe sideways to pop off. Once you are falling, your board rights itself, so give yourself some air before you land.' },
   track: { t: 'GLUED ON', b: 'No matter which way is up, keep any speed going WITH the arrows and you stay stuck to the surface. Swipe sideways to drift across it: the yellow guard rails stop you falling off. JUMP to leave.' },
   strip: { t: 'STEER STRIP', b: 'Drag along the strip to turn: a little = gentle, a long drag = sharp. Keep your thumb down to hold the turn. ANCHOR style: dragging back eases the turn off. FLIP style: changing direction turns the other way straight away. Switch in Settings > Controls.' },
@@ -2250,6 +2260,62 @@ function runGeometryCheck(idx) {
   const list = Object.values(issues).map(e => ({ kind: e.kind, name: e.name, at: [Math.round(e.x / e.n), Math.round(e.z / e.n)], cells: e.n, depth: +e.d.toFixed(2) })).sort((a, c) => c.cells - a.cells);
   if (idx !== undefined) { activeLevel = prior; applyLevelVisibility(); }
   return { level: L.name, issues: list };
+}
+
+/* ================= tuning stats =================
+   Every run records what happened (tricks, special attempts by type/difficulty, grind lengths + why they ended,
+   focus release timing, bails, hazard knocks, kicks). Pause → EXPORT STATS shows it as JSON to copy and paste back
+   for tuning. The last 30 runs are kept in localStorage. */
+const STATS_KEY = 'ku_stats_v1', DIFF_NAMES = ['easy', 'tricky', 'hard'];
+function newStats() { return { t0: Date.now(), level: LEVELS[activeLevel].name, mode: gameMode, tricks: {}, specials: {}, grinds: [], focus: [], bails: {}, knocks: {}, kicks: [0, 0], wasted: 0, offAngle: 0, landed: 0, maxCombo: 0, jumps: [0, 0, 0] }; }
+function st() { if (S && !S.stats && mode !== 'title') S.stats = newStats(); return S && S.stats; }
+function statInc(group, key, n) { const s = st(); if (s) s[group][key] = (s[group][key] || 0) + (n || 1); }
+function statsSummary(s) {
+  const r = Object.assign({}, s); r.secs = Math.round((Date.now() - s.t0) / 1000); r.score = S.score | 0; delete r.t0;
+  r.when = new Date(s.t0).toISOString().slice(0, 16);
+  const g = s.grinds; r.grindSummary = g.length ? { n: g.length, avgSecs: +(g.reduce((a, q) => a + q.d, 0) / g.length).toFixed(2), maxSecs: +Math.max(...g.map(q => q.d)).toFixed(2), byEnd: g.reduce((a, q) => (a[q.end] = (a[q.end] || 0) + 1, a), {}) } : null;
+  r.grinds = g.slice(-40); const f = s.focus; r.focusSummary = f.length ? { tries: f.length, hits: f.filter(q => q[1]).length, early: f.filter(q => q[0] < 0).length, late: f.filter(q => q[0] > FOCUS_PERF).length } : null; r.focus = f.slice(-40);
+  r.kicks = { n: s.kicks[0], avgStrength: s.kicks[0] ? +(s.kicks[1] / s.kicks[0]).toFixed(2) : 0 }; r.jumpTiers = { hop: s.jumps[0], air: s.jumps[1], bigAir: s.jumps[2] };
+  return r;
+}
+function statsLoad() { try { return JSON.parse(localStorage.getItem(STATS_KEY)) || { runs: [] }; } catch (e) { return { runs: [] }; } }
+function statsSave() {
+  const s = st(); if (!s || s.saved || (Date.now() - s.t0) < 8000) return; s.saved = true;
+  const db = statsLoad(); db.runs.push(statsSummary(s)); while (db.runs.length > 30) db.runs.shift();
+  try { localStorage.setItem(STATS_KEY, JSON.stringify(db)); } catch (e) {}
+}
+function exportStats() {
+  const db = statsLoad(), cur = st() ? statsSummary(st()) : null;
+  const out = { app: 'KnuckleUp', version: typeof CURRENT_VERSION !== 'undefined' ? CURRENT_VERSION : '?', exported: new Date().toISOString(), screen: [W | 0, H | 0, DPR], settings, current: cur, savedRuns: db.runs };
+  statsPanel(JSON.stringify(out, null, 1));
+}
+function statsPanel(text) {
+  let el = document.getElementById('ku-stats');
+  if (!el) {
+    el = document.createElement('section'); el.id = 'ku-stats';
+    el.style.cssText = 'position:fixed;z-index:31;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,680px);padding:14px;background:rgba(23,16,42,.97);border:3px solid #3df5ff;border-radius:14px;color:#fff;font:18px Bangers,sans-serif;letter-spacing:1px;pointer-events:auto';
+    el.innerHTML = '<strong>TUNING STATS</strong><div id="ku-stats-msg" style="font:12px sans-serif;margin:4px 0 8px">Copy this and paste it to Claude. Includes this run and your last 30 saved runs.</div><textarea id="ku-stats-text" readonly style="width:100%;height:38vh;box-sizing:border-box;font:11px monospace;background:#0f0a1d;color:#cfe;border:1px solid #3df5ff55;border-radius:8px;padding:6px"></textarea><div id="ku-stats-btns" style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"></div>';
+    document.body.appendChild(el);
+    const btns = el.querySelector('#ku-stats-btns'), ta = el.querySelector('#ku-stats-text'), msg = el.querySelector('#ku-stats-msg');
+    const mk = (label, col, fn) => { const b = document.createElement('button'); b.textContent = label; b.style.cssText = 'font:18px Bangers,sans-serif;letter-spacing:1px;padding:8px 14px;border-radius:10px;border:3px solid #1a0f24;color:#fff;background:' + col; b.onclick = fn; btns.appendChild(b); return b; };
+    mk('COPY', '#ff3d7f', () => { let ok = false; ta.focus(); ta.select(); try { ok = document.execCommand('copy'); } catch (e) {} if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(() => { msg.textContent = 'Copied! Paste it into your chat.'; }, () => {}); msg.textContent = ok ? 'Copied! Paste it into your chat.' : 'Select all the text and copy it manually.'; });
+    if (navigator.share) mk('SHARE', '#287f91', () => { navigator.share({ title: 'KnuckleUp stats', text: ta.value }).catch(() => {}); });
+    mk('CLEAR SAVED RUNS', '#65527f', () => { try { localStorage.removeItem(STATS_KEY); } catch (e) {} msg.textContent = 'Saved runs cleared.'; });
+    mk('CLOSE', '#a83255', () => { el.hidden = true; });
+  }
+  el.hidden = false; el.querySelector('#ku-stats-text').value = text;
+}
+/* hazards knock you about instead of ending the run: combo lost, speed cut, brief invulnerability, hand shakes it off */
+function knock(why, nx, nz) {
+  statInc('knocks', why); loseCombo(why); pl.hurt = 1.1; pl.invuln = 3; flash(why.toUpperCase(), '#ff9d9d'); SFX.bonk(); shake = 0.25; hitstop = 0.06;
+  if (pl.st === 'track') { const f = trackFrame(pl.tk.k, pl.tk.s, TF); pl.tk = null; pl.trackE = null; pl.trackCd = 0.8; pl.st = 'ground'; takeoff(f.t.x * 4 + f.u.x * 2, f.t.y * 4 + f.u.y * 2, f.t.z * 4 + f.u.z * 2, null); }
+  else if (pl.st === 'grind') { pl.gEnd = 'hazard'; const r = pl.rail; endGrind(); pl.railCd = 0.8; pl.st = 'ground'; takeoff(r.u[0] * pl.rv * 0.4, 2.5, r.u[2] * pl.rv * 0.4, null); }
+  else if (pl.st === 'air') { pl.vx = pl.vx * 0.35 + (nx || 0) * 4; pl.vz = pl.vz * 0.35 + (nz || 0) * 4; if (pl.air) { pl.air.queue = []; pl.air.cur = null; pl.air.sp = null; } }
+  else { pl.v *= 0.3; if (nx !== undefined) { pl.x += nx * 0.8; pl.z += nz * 0.8; } }
+}
+function hopOffRail(dx) { // swipe away from the rail to step off cleanly when the balance targets get too much
+  const r = pl.rail, [fx, fz] = fdir(camS.a), side = dx >= 0 ? 1 : -1; pl.gEnd = 'hop'; endGrind(); pl.railCd = 0.7; pl.st = 'ground';
+  takeoff(r.u[0] * pl.rv * 0.85 - fz * side * 3.5, 3.2, r.u[2] * pl.rv * 0.85 + fx * side * 3.5, null); flash('HOP OFF', '#3df5ff'); SFX.pop();
 }
 
 /* ================= camera + rig sync ================= */
@@ -2414,7 +2480,7 @@ function drawHUD(dt) {
   // focus vignette
   if (tscale < 0.92) { const a = clamp((1 - tscale) * 1.1, 0, 0.8), gr = ctx.createRadialGradient(W / 2, H / 2, MIN * 0.25, W / 2, H / 2, Math.max(W, H) * 0.7); gr.addColorStop(0, 'rgba(61,245,255,0)'); gr.addColorStop(1, `rgba(20,10,60,${a})`); ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H); txt(pl.showFocus ? 'SPECIAL · TAP TO RESUME' : 'FOCUS', W / 2, H - 18 * u, 18 * u, '#ffd23f', 'center'); }
   if (stunting) {} else if (!S.seenKick) { ctx.globalAlpha = 0.6 + 0.4 * Math.sin(clock * 5); txt(settings.swipeMode === 'split' ? 'SWIPE UP TO KICK  ·  DRAG THE STRIP TO STEER' : 'SWIPE UP TO KICK  ·  ANGLE IT TO TURN', W / 2, H * 0.27, 20 * u, '#fff', 'center'); const ay = H * 0.75 - ((clock * 1.5) % 1) * 70 * u; txt('⇧', W * 0.78, ay, 46 * u, '#ffd23f', 'center'); ctx.globalAlpha = 1; }
-  if (pl.st === 'grind') { drawGrindBalance(); txt('TAP THE BALANCE TARGETS · JUMP TO POP OFF', W / 2, H - 24 * u, 13 * u, '#fff', 'center'); }
+  if (pl.st === 'grind') { drawGrindBalance(); txt('TAP THE TARGETS · SWIPE AWAY TO HOP OFF · JUMP TO POP', W / 2, H - 24 * u, 13 * u, '#fff', 'center'); }
   if (S.tutor && S.tutor.obj !== null && !stunting) { const c = TUT[S.tutor.obj]; if (c.task) txt((S.tutor.objDone ? '✔ ' : 'DO IT 3x: ') + c.task.toUpperCase() + '  ' + Math.min(TUT_NEED, tutCount(S.tutor, c.key)) + '/' + TUT_NEED, W / 2, 76 * u, 16 * u, S.tutor.objDone ? '#7cff6b' : '#ffd23f', 'center'); }
   if (S.tutor && S.tutor.freeze) txt(S.tutor.freeze === 'pick' ? 'TIME FROZEN · PICK A TRICK' : 'TIME FROZEN · TAP THE BALANCE TARGET', W / 2, H - 70 * u, 16 * u, '#3df5ff', 'center');
   if (showTrickHard()) { const g = trickHardGeom(); rrect(g.x, g.y, g.w, g.h, 10 * u); ctx.fillStyle = '#ff3d7f'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = OUT; ctx.stroke(); txt('TRICKS IS HARD', g.x + g.w / 2, g.y + g.h / 2 + 1, 15 * u, '#fff', 'center'); }
@@ -2585,12 +2651,13 @@ function drawPause() {
     return;
   }
   txt('PAUSED', W * 0.3, H * 0.13, 44 * u, '#ffd23f', 'center');
-  const bh = Math.min(42 * u, H * 0.1), gap = Math.min(8 * u, H * 0.02), bx = W * 0.3 - 110 * u, bw = 220 * u, by = Math.max(H * 0.22, H - 16 * u - 5 * bh - 4 * gap);
+  const bh = Math.min(38 * u, H * 0.085), gap = Math.min(7 * u, H * 0.016), bx = W * 0.3 - 110 * u, bw = 220 * u, by = Math.max(H * 0.2, H - 12 * u - 6 * bh - 5 * gap);
   button('RESUME', bx, by, bw, bh, () => resumeGame(), '#3df5ff');
   button('RESTART', bx, by + (bh + gap), bw, bh, () => startGame());
   button('SETTINGS', bx, by + (bh + gap) * 2, bw, bh, () => openSettings('pause'), '#287f91');
   button('CHECK FOR UPDATES', bx, by + (bh + gap) * 3, bw, bh, () => checkForUpdates(), '#65527f');
-  button('EXIT TO MENU', bx, by + (bh + gap) * 4, bw, bh, () => exitToMenu(), '#a83255');
+  button('EXPORT STATS', bx, by + (bh + gap) * 4, bw, bh, () => exportStats(), '#7a5cff');
+  button('EXIT TO MENU', bx, by + (bh + gap) * 5, bw, bh, () => exitToMenu(), '#a83255');
   txt('GOALS', W * 0.72, H * 0.18, 26 * u, '#7cff6b', 'center');
   S.goals.forEach((g, i) => txt((g.done ? '✔ ' : '○ ') + g.text, W * 0.56, H * 0.28 + i * 22 * u, 15 * u, g.done ? '#7cff6b' : '#fff', 'left', 'Bangers', false));
 }
@@ -2631,7 +2698,7 @@ function tick(dt) {
     updateAudio();
   } else if (mode === 'title') clock += dt;
 }
-function finishRun() { mode = 'results'; if (S.score > best) { best = S.score; try { localStorage.setItem('ku3_best', String(best)); } catch (e) {} } if (AU.on) { AU.roll.g.gain.value = 0; AU.grind.g.gain.value = 0; } }
+function finishRun() { statsSave(); mode = 'results'; if (S.score > best) { best = S.score; try { localStorage.setItem('ku3_best', String(best)); } catch (e) {} } if (AU.on) { AU.roll.g.gain.value = 0; AU.grind.g.gain.value = 0; } }
 function updateAudio() {
   if (!AU.on) return; const t = AU.ctx.currentTime, r = pl.st === 'ground' ? clamp(Math.abs(pl.v) / 12, 0, 1) : 0;
   AU.roll.g.gain.setTargetAtTime(r * 0.3, t, 0.05); AU.roll.fl.frequency.setTargetAtTime(250 + r * 900, t, 0.05);
@@ -2652,6 +2719,6 @@ function render(dt) {
 function frame(ts) { const now = ts / 1000, dt = Math.min(0.05, now - (last || now)); last = now; tick(dt); render(dt); requestAnimationFrame(frame); }
 
 newRun(); snapRig = true;
-window.KU = { levels: LEVELS, ACT, TRACKS, RAILS, Hgt: (x, z) => Hgt(x, z), trackFrame, TF, levelStep, groundSwipe, drawPrompts, get settingsRef() { return settings; }, get renderer() { return renderer; }, get activeLevel(){return activeLevel;}, selectLevel, applyLevelVisibility, runLevelPlayabilityCheck, celebrate, updateHand, HAND, EXTRA, fingerF, fingerB, poseDigit, beatOff, gyro, settings, setGyroEnabled, calibrateGyro, onDeviceOrientation, onDeviceMotion, runGeometryCheck, get clock() { return clock; }, get stuntK() { return stuntK; }, offerFor, quadCentre, gbFeed, perfectRelease, get tscale() { return tscale; }, get S() { return S; }, get pl() { return pl; }, get mode() { return mode; }, set mode(m) { mode = m; }, input, tick, render, startGame, airTap, airSwipe, doKick, jump, groundSwipe, pDown, pMove, pUp, Hgt, TREE, camera, renderer, updateCam, syncRig, btnRelease, step, scene, applyPose, ANIM, get lastPose() { return lastPose; } };
+window.KU = { levels: LEVELS, ACT, TRACKS, RAILS, Hgt: (x, z) => Hgt(x, z), trackFrame, TF, levelStep, groundSwipe, drawPrompts, get settingsRef() { return settings; }, get renderer() { return renderer; }, get activeLevel(){return activeLevel;}, selectLevel, applyLevelVisibility, runLevelPlayabilityCheck, celebrate, updateHand, HAND, EXTRA, fingerF, fingerB, poseDigit, beatOff, gyro, settings, setGyroEnabled, calibrateGyro, onDeviceOrientation, onDeviceMotion, runGeometryCheck, exportStats, statsSummary, get clock() { return clock; }, get stuntK() { return stuntK; }, offerFor, quadCentre, gbFeed, perfectRelease, get tscale() { return tscale; }, get S() { return S; }, get pl() { return pl; }, get mode() { return mode; }, set mode(m) { mode = m; }, input, tick, render, startGame, airTap, airSwipe, doKick, jump, groundSwipe, pDown, pMove, pUp, Hgt, TREE, camera, renderer, updateCam, syncRig, btnRelease, step, scene, applyPose, ANIM, get lastPose() { return lastPose; } };
 if (!window.KU_TEST) { requestAnimationFrame(frame); if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('30px Bangers'), document.fonts.load('30px Marker')]).then(() => { buildLetters(); }).catch(() => {}); }
 })();
