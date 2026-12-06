@@ -454,13 +454,15 @@ function lTrack(name, n, fn, o) {
     U[i].addScaledVector(t, -U[i].dot(t)).normalize(); R.push(new T3.Vector3().crossVectors(t, U[i]).normalize());
     if (i) Ls.push(Ls[i - 1] + P[i].distanceTo(P[i - 1]));
   }
-  const w = o.w || 2.6, k = { name, n, P, U, T, R, Ls, len: Ls[n], w, speed: o.speed || 11, lvl: BUILD_LVL, exitPop: o.exitPop === undefined ? 1.5 : o.exitPop };
+  if (o.closed) { for (let i = 0; i <= n; i++) { T[i].subVectors(P[(i + 1) % n], P[(i - 1 + n) % n]).normalize(); U[i].addScaledVector(T[i], -U[i].dot(T[i])).normalize(); R[i].crossVectors(T[i], U[i]).normalize(); } }
+  const w = o.w || 2.6, k = { name, n, P, U, T, R, Ls, len: Ls[n], w, speed: o.speed || 11, lvl: BUILD_LVL, exitPop: o.exitPop === undefined ? 1.5 : o.exitPop, guard: o.guard !== false, closed: !!o.closed };
   const bb = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9]; for (const p of P) { bb[0] = Math.min(bb[0], p.x); bb[1] = Math.max(bb[1], p.x); bb[2] = Math.min(bb[2], p.y); bb[3] = Math.max(bb[3], p.y); bb[4] = Math.min(bb[4], p.z); bb[5] = Math.max(bb[5], p.z); }
   k.bb = bb.map((v, i) => v + (i % 2 ? 2 : -2));
   const pos = [], uv = [], idx = [];
   for (let i = 0; i <= n; i++) { for (const sd of [-1, 1]) { const v = P[i].clone().addScaledVector(R[i], sd * w / 2).addScaledVector(U[i], 0.04); pos.push(v.x, v.y, v.z); uv.push(sd < 0 ? 0 : 1, Ls[i] / 2.4); } if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
   const geo = new T3.BufferGeometry(); geo.setAttribute('position', new T3.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new T3.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
   const m = new T3.Mesh(geo, trackMat); m.userData.lvl = BUILD_LVL; scene.add(m);
+  if (k.guard) for (const sd of [-1, 1]) { const pts = []; for (let i = 0; i <= n; i++) pts.push(P[i].clone().addScaledVector(R[i], sd * (w / 2 + 0.05)).addScaledVector(U[i], 0.22)); const gm = new T3.Mesh(new T3.TubeGeometry(new T3.CatmullRomCurve3(pts, !!o.closed), n * 2, 0.11, 6, !!o.closed), _railHi); gm.userData.lvl = BUILD_LVL; gm.userData.ghostOK = true; scene.add(gm); }
   // underside struts so it reads as a built thing, not a floating decal
   if (o.struts) for (let i = 0; i <= n; i += o.struts) { const p = P[i]; if (p.y > 1 && Math.abs(U[i].y) > 0.6) prop(new T3.CylinderGeometry(0.12, 0.12, p.y, 6), 0x2b6f86, p.x - OX, p.y / 2, p.z - OZ, 0, 0, 0, 0.03); }
   TRACKS.push(k); return k;
@@ -691,7 +693,7 @@ function closeLevel(def) { finishLetters(def); endLevel(); }
     const a = -Math.PI / 4, ci = Math.cos(a), si = Math.sin(a);
     if (t < 0.93) { const p = (t - 0.86) / 0.07 * Math.PI / 2, r = 65 - Math.cos(p), y = 23 + Math.sin(p); return [ci * r, y, si * r, -ci * Math.cos(p), Math.sin(p), -si * Math.cos(p)]; }
     const k = (t - 0.93) / 0.07, r = 65 + 2.6 * k; return [ci * r, 24, si * r, 0, 1, 0];
-  }, { w: 3.2, speed: 18 });
+  }, { w: 3.2, speed: 18, guard: false });
   // the vault: a sunk room in the SE corner outside the hull; a launch plate fires you back in
   ring.fn = ((base) => (x, z) => { const lx = x - OX_M, lz = z - OZ_M; if (lx > 48.5 && lz < -48.5) return 0.02; return base(x, z); })(ring.fn);
   for (const [x, z] of [[52, -62], [62, -52], [62, -62]]) { prop(new T3.CylinderGeometry(1.6, 1.6, 7, 16, 1, true), glass, x, 3.5, z, 0, 0, 0, 0); prop(new T3.BoxGeometry(2, 4, 1), toon(0xbfe8ff), x, 2.4, z, 0, 0.4, 0, 0.04); }
@@ -903,13 +905,20 @@ function closeLevel(def) { finishLetters(def); endLevel(); }
   // boost strip
   lBoost(-4, 4, 210, 220, 0, 18);
   // anti-grav loop
-  lTrack('Practice Loop', 120, t => {
-    if (t < 0.15) { const k = t / 0.15; return [0, 0, 228 + 8 * k, 0, 1, 0]; }
-    if (t < 0.85) { const a = (t - 0.15) / 0.7 * TAU; return [4 * (t - 0.15) / 0.7, 7 - 7 * Math.cos(a), 236 + 7 * Math.sin(a), 0, Math.cos(a), -Math.sin(a)]; }
-    const k = (t - 0.85) / 0.15; return [4, 0, 236 + 22 * k, 0, 1, 0];
-  }, { w: 3, speed: 12 });
+  { const ring = []; for (let k = 0; k < 28; k++) { const a = k / 28 * TAU; ring.push([-18 + Math.cos(a) * 8, 1.0, 152 + Math.sin(a) * 8]); } lRailPath('Practice Ring', ring, { closed: true, posts: 4 }); }
+  // closed anti-grav racetrack in the y-z plane with a long upside-down ceiling straight
+  { const segs = [[20, 'f'], [7.854, 'c1'], [4, 'v1'], [7.854, 'c2'], [20, 'top'], [7.854, 'c3'], [4, 'v2'], [7.854, 'c4']], tot = segs.reduce((a, q) => a + q[0], 0);
+    lTrack('Glue Loop', 240, t => { let d = t * tot; for (const [L, kind] of segs) { if (d > L && kind !== 'c4') { d -= L; continue; } const f = Math.min(d / L, 1), a = f * Math.PI / 2;
+      if (kind === 'f') return [0, 0, 228 + 20 * f, 0, 1, 0];
+      if (kind === 'c1') return [0, 5 - 5 * Math.cos(a), 248 + 5 * Math.sin(a), 0, Math.cos(a), -Math.sin(a)];
+      if (kind === 'v1') return [0, 5 + 4 * f, 253, 0, 0, -1];
+      if (kind === 'c2') return [0, 9 + 5 * Math.sin(a), 248 + 5 * Math.cos(a), 0, -Math.sin(a), -Math.cos(a)];
+      if (kind === 'top') return [0, 14, 248 - 20 * f, 0, -1, 0];
+      if (kind === 'c3') return [0, 9 + 5 * Math.cos(a), 228 - 5 * Math.sin(a), 0, -Math.cos(a), Math.sin(a)];
+      if (kind === 'v2') return [0, 9 - 4 * f, 223, 0, 0, 1];
+      return [0, 5 - 5 * Math.sin(a), 228 - 5 * Math.cos(a), 0, Math.sin(a), Math.cos(a)]; } }, { w: 3.2, speed: 12, closed: true }); }
   lSecret('Hall Rafters', 6, 4.8, 169.5, 3); lSecret('Behind The Wall', 27.5, 1.2, 190, 3);
-  def.L = [[0, 1.2, 30], [0, 4.4, 116], [-6, 1.4, 153], [19.5, 5, 190], [2, 13.6, 236]];
+  def.L = [[0, 1.2, 30], [0, 4.4, 116], [-6, 1.4, 153], [19.5, 5, 190], [0, 13.4, 238]];
   closeLevel(def);
 }
 
@@ -1224,7 +1233,7 @@ let S, pl, mode = 'title', clock = 0, slow = 0, shake = 0, hitstop = 0, tscale =
 let best = 0; try { best = +localStorage.getItem('ku3_best') || 0; } catch (e) {}
 function newRun() {
   const LV = LEVELS[activeLevel];
-  S = { score: 0, time: gameMode === 'timed' ? RUN_TIME : 0, combo: null, popups: [], banners: [], letters: (LV.letters || []).map(l => ({ c: l[0], got: false })), found: {}, tutor: LV.tutorial ? { step: 0, obj: null, card: 0 } : null, goals: (activeLevel === 0 ? GOALS0 : LV.tutorial ? [['tut', 'Finish the tutorial']] : goalsV2(LV)).map(([id, text]) => ({ id, text, done: false })),
+  S = { score: 0, time: gameMode === 'timed' ? RUN_TIME : 0, combo: null, popups: [], banners: [], letters: (LV.letters || []).map(l => ({ c: l[0], got: false })), found: {}, tutor: LV.tutorial ? { step: 0, obj: null, cardObj: null, c: {}, types: new Set(), seen: {}, fails: 0, freeze: null } : null, goals: (activeLevel === 0 ? GOALS0 : LV.tutorial ? [['tut', 'Finish the tutorial']] : goalsV2(LV)).map(([id, text]) => ({ id, text, done: false })),
     longest: 0, bestCombo: 0, bails: 0, timeUp: false, ended: false, endT: 0, railT: 0, soapCd: 0, shows: 0, jumps: 0, focuses: 0 };
   const spawn=LEVELS[activeLevel].start;
   pl = { st: 'ground', x: spawn.x, z: spawn.z, y: Hgt(spawn.x, spawn.z), fa: spawn.fa, v: 0, vl: 0, vx: 0, vy: 0, vz: 0, vyT: 0,
@@ -1319,10 +1328,10 @@ function popupHUD(big, small, bad) { S.popups.push({ big, small, t: 0, bad: !!ba
 function flash(text, col) { S.popups = S.popups.filter(p => !p.flash); S.popups.push({ big: text, t: 0, flash: true, col: col || '#3df5ff' }); }
 
 /* ================= input ================= */
-const input = { btn: null, gestures: new Map(), kb: {} };
+const input = { btn: null, gestures: new Map(), kb: {}, steer: null };
 const SETTINGS_KEY = 'ku_settings_v1';
 function readSettings() {
-  const defaults = { gyroEnabled: false, gyroSensitivity: 1, gyroInvert: false, kickDead: 18, swipeMode: 'mixed', turnBtn: false, camDist: 'close', camSide: 'back' };
+  const defaults = { gyroEnabled: false, gyroSensitivity: 1, gyroInvert: false, kickDead: 18, swipeMode: 'mixed', turnBtn: false, camDist: 'close', camAngle: 'behind', camSide: 'back', stripMode: 'anchor', kickBtn: false, stuntSlow: false };
   try { return Object.assign(defaults, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); }
   catch (e) { return defaults; }
 }
@@ -1334,9 +1343,14 @@ const DEAD_ZONES = [0, 8, 18, 28, 40];
 if (!DEAD_ZONES.includes(settings.kickDead)) settings.kickDead = 18;
 if (settings.swipeMode !== 'split') settings.swipeMode = 'mixed';
 settings.turnBtn = !!settings.turnBtn;
-const CAM_PRESETS = { close: { d: 1.45, h: 0.9, k: 1, look: 0.42, name: 'CLOSE' }, mid: { d: 2.3, h: 1.5, k: 1.2, look: 0.3, name: 'MID' }, far: { d: 3.4, h: 2.4, k: 1.4, look: 0.2, name: 'FAR' }, high: { d: 3.0, h: 4.4, k: 1, look: 0, name: 'HIGH ANGLE' } }, CAM_DISTS = ['close', 'mid', 'far', 'high'];
+if (settings.camDist === 'high') { settings.camDist = 'far'; settings.camAngle = 'high'; }
+const CAM_DIST = { close: { D: 1.7, k: 1, name: 'CLOSE' }, mid: { D: 2.7, k: 1.2, name: 'MEDIUM' }, far: { D: 3.9, k: 1.4, name: 'FAR' } }, CAM_DISTS = ['close', 'mid', 'far'];
+const CAM_ANGLE = { behind: { e: 0.55, look: 0.42, name: 'BEHIND' }, medhigh: { e: 0.85, look: 0.28, name: 'MEDIUM HIGH' }, high: { e: 1.15, look: 0.1, name: 'HIGH ANGLE' } }, CAM_ANGLES = ['behind', 'medhigh', 'high'];
+const CAM_PRESETS = CAM_DIST;
+for (const [k, ok] of [['camAngle', CAM_ANGLE], ['camDist', CAM_DIST]]) if (!ok[settings[k]]) settings[k] = Object.keys(ok)[0];
+if (settings.stripMode !== 'flip') settings.stripMode = 'anchor'; settings.kickBtn = !!settings.kickBtn; settings.stuntSlow = !!settings.stuntSlow;
 const CAM_SIDES = { back: 'BACK OF HAND', palm: 'PALM SIDE', auto: 'AUTO (OUTSIDE OF TURN)' };
-if (!CAM_PRESETS[settings.camDist]) settings.camDist = 'close'; if (!CAM_SIDES[settings.camSide]) settings.camSide = 'back';
+if (!CAM_SIDES[settings.camSide]) settings.camSide = 'back';
 function saveSettings() {
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
 }
@@ -1436,9 +1450,14 @@ if (settings.gyroEnabled) {
 }
 function btnGeom() { return { x: 72 * UI, y: H / 2, r: 44 * UI }; }
 function inBtn(x, y) { const b = btnGeom(); return Math.hypot(x - b.x, y - b.y) < b.r * 1.2; }
-function turnGeom() { return { x: 72 * UI, y: H - 50 * UI, r: 30 * UI }; }
+function turnGeom() { return { x: 72 * UI, y: H / 2 + 84 * UI, r: 30 * UI }; }
+function kickGeom() { return { x: W - 72 * UI, y: H / 2, r: 42 * UI }; }
+function inKick(x, y) { const b = kickGeom(); return settings.kickBtn && Math.hypot(x - b.x, y - b.y) < b.r * 1.2; }
+function stripGeom() { return { x: 120 * UI, y: H - 56 * UI, w: W - 240 * UI, h: 44 * UI }; }
+function stripOn() { return settings.swipeMode === 'split' && (pl.st === 'ground' || pl.st === 'track'); }
+function inStrip(x, y) { const g = stripGeom(); return stripOn() && x >= g.x - 20 * UI && x <= g.x + g.w + 20 * UI && y >= g.y - 14 * UI; }
 function inTurn(x, y) { const b = turnGeom(); return settings.turnBtn && Math.hypot(x - b.x, y - b.y) < b.r * 1.25; }
-function doTurn180() { if (pl.st === 'ground' && !pl.turn180) { pl.turn180 = { from: pl.fa, t: 0, dur: 0.48 }; pl.carve = null; flash('180', '#3df5ff'); if (S.tutor) S.tutor.did180 = 1; } }
+function doTurn180() { if (pl.st === 'ground' && !pl.turn180) { pl.turn180 = { from: pl.fa, t: 0, dur: 0.48 }; pl.carve = null; flash('180', '#3df5ff'); if (S.tutor) S.tutor.c.turn = (S.tutor.c.turn || 0) + 1; } }
 function inPause(x, y) { return x > W - 70 * UI && y < 64 * UI; }
 function pDown(id, x, y) {
   audioInit();
@@ -1447,7 +1466,12 @@ function pDown(id, x, y) {
   // Outside the pause hit target, a tap during special-trick focus resumes normal speed.
   if (pl.showFocus) { endShowFocus(); return; }
   const g = { id, x0: x, y0: y, x, y, t0: performance.now() / 1000, path: [[x, y]], done: false };
+  if (showTrickHard()) { const t = trickHardGeom(); if (x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h) { settings.stuntSlow = true; saveSettings(); banner('STUNT SLOW-MO ON', 'Time slows once you start a trick', '#3df5ff'); return; } }
+  if (pl.st === 'air' && pl.wallRide && inBtn(x, y) && !input.btn) { input.btn = { id, t0: clock }; return; }
+  if (S.tutor && S.tutor.freeze === 'pick' && !(pl.st === 'air' && pl.air)) S.tutor.freeze = null;
   if (pl.st === 'air' && airTap(x, y)) { g.done = true; input.gestures.set(id, g); return; }
+  if ((pl.st === 'ground' || pl.st === 'track') && inKick(x, y)) { doKick(0, 0, 0.7); S.seenKick = true; return; }
+  if (inStrip(x, y) && !input.steer) { input.steer = { id, x0: x, peak: x, dir: 0, val: 0, max: 0 }; return; }
   // The left-centre jump pad is a ground control only. In the air, both thumbs
   // remain free to tap prompts or swipe for tricks, including over this area.
   if (pl.st !== 'air' && inBtn(x, y) && !input.btn) { input.btn = { id, t0: clock }; return; }
@@ -1457,6 +1481,11 @@ function pDown(id, x, y) {
   if (pl.st === 'grind' && gbFeed(x, y)) g.done = true;
 }
 function pMove(id, x, y) {
+  if (input.steer && input.steer.id === id) { // steer strip: further from the anchor = sharper, hold = keep turning
+    const st = input.steer, span = stripGeom().w * 0.36;
+    if (settings.stripMode === 'flip') { if (st.dir >= 0) { if (x > st.peak) st.peak = x; else if (x < st.peak - 12 * UI) { st.dir = -1; st.x0 = st.peak; st.peak = x; } } if (st.dir <= 0) { if (x < st.peak) st.peak = x; else if (x > st.peak + 12 * UI) { st.dir = 1; st.x0 = st.peak; st.peak = x; } } }
+    st.val = clamp((x - st.x0) / span, -1, 1); st.max = Math.max(st.max, Math.abs(st.val)); st.x = x; return;
+  }
   const g = input.gestures.get(id); if (!g) return;
   g.x = x; g.y = y; g.path.push([x, y]);
   if (mode !== 'play') return;
@@ -1468,6 +1497,7 @@ function pMove(id, x, y) {
   }
 }
 function pUp(id) {
+  if (input.steer && input.steer.id === id) { if (S.tutor && input.steer.max > 0.25) S.tutor.c.carve = (S.tutor.c.carve || 0) + 1; input.steer = null; return; }
   if (input.btn && input.btn.id === id) { input.btn = null; if (mode === 'play') btnRelease(); return; }
   const g = input.gestures.get(id); input.gestures.delete(id); if (!g || mode !== 'play') return;
   if (!g.done && pl.st !== 'air' && pl.st !== 'bail') groundSwipe(g);
@@ -1530,6 +1560,7 @@ function doKick(th0, curl, strength) {
   if (pl.kickCd <= 0 && pl.st === 'track') { pl.tk.v = Math.min(pl.tk.v + KICK * (0.7 + 0.6 * strength), pl.tk.k.speed * 1.8); pl.kickCd = 0.07; pl.pushT = 0; SFX.kick(2); return; }
   if (pl.kickCd <= 0 && pl.st === 'air' && pl.wallRide) { const wr = pl.wallRide, b = KICK * (0.8 + 0.6 * strength); if (wr.axis === 'x') pl.vz += sgn(pl.vz || 1) * b; else pl.vx += sgn(pl.vx || 1) * b; pl.vy = Math.max(pl.vy, 0.6); pl.kickCd = 0.07; SFX.kick(3); flash('WALL PUSH', '#7cff6b'); return; }
   if (pl.st !== 'ground' || pl.kickCd > 0) return;
+  if (S.tutor) S.tutor.c.kick = (S.tutor.c.kick || 0) + 1;
   // rapid kicks build flow: each one adds more, and the speed cap climbs with it
   pl.flow = (clock - pl.lastKick < FLOW_GAP) ? Math.min(pl.flow + 1, FLOW_MAX) : 0; pl.lastKick = clock;
   const harsh = clamp(th0, -1.2, 1.2);
@@ -1575,6 +1606,7 @@ function btnRelease() {
   const held = clock - (pl.btnT0 || clock), ch = clamp(held / CHARGE_T, 0, 1), perfect = perfectRelease(held);
   if (pl.st === 'ground') jump(ch, perfect);
   else if (pl.st === 'track') { const k = pl.tk.k, f = trackFrame(k, pl.tk.s, TF), v = pl.tk.v, p = popV(ch) * 0.85; pl.tk = null; pl.trackE = null; pl.trackCd = 0.4; if (Math.abs(f.t.y) < 0.95) pl.fa = Math.atan2(f.t.x, f.t.z); pl.st = 'ground'; takeoff(f.t.x * v + f.u.x * p, f.t.y * v + f.u.y * p, f.t.z * v + f.u.z * p, null); SFX.pop(); if (perfect) startFocus(p); }
+  else if (pl.st === 'air' && pl.wallRide) { const wr = pl.wallRide, p = popV(ch); if (wr.axis === 'x') pl.vx = wr.normal * 4.4; else pl.vz = wr.normal * 4.4; pl.vy = Math.max(pl.vy, p * 0.85 + 2); pl.wallRide = null; pl.wallE = null; flash('WALL JUMP', '#7cff6b'); SFX.pop(); if (perfect) startFocus(pl.vy); }
   else if (pl.st === 'grind') { const r = pl.rail; endGrind(); pl.st = 'ground'; const p = popV(ch) * 0.8; takeoff(r.u[0] * pl.rv, p, r.u[2] * pl.rv, null); SFX.pop(); if (perfect) startFocus(p); }
 }
 
@@ -1620,7 +1652,8 @@ function airTap(x, y) {
   const A = pl.air; if (!A || pl.st !== 'air') return false;
   if (A.sp) { spTap(x, y); return true; }
   const q = quadOf(x, y);
-  if (!A.start) { A.start = STARTS[q]; A.lastQ = q; A.reps = 0; const b = BASE[A.start]; queueTrick(b.name, REP_PTS[0], b.anim, b.dur); rollDirs(A); return true; }
+  tutUnfreeze('pick');
+  if (!A.start) { if (settings.stuntSlow) A.slowmo = true; A.start = STARTS[q]; A.lastQ = q; A.reps = 0; const b = BASE[A.start]; queueTrick(b.name, REP_PTS[0], b.anim, b.dur); rollDirs(A); return true; }
   for (const o of offers(A)) { const [cx, cy] = quadCentre(o.q); if (Math.hypot(x - cx, y - cy) < DIFF[o.diff].r * UI * 1.2) { beginSpecial(o); return true; } }
   if (q === A.lastQ) { A.reps = Math.min(A.reps + 1, 4); const b = BASE[A.start]; queueTrick(REP_NAMES[A.reps] + b.name, REP_PTS[A.reps], b.anim, Math.max(0.26, b.dur - 0.03 * A.reps)); return true; }
   return false;
@@ -1652,8 +1685,8 @@ function finishSpecial(ok) {
   const A = pl.air, sp = A.sp; if (!sp) return; A.sp = null;
   if (A.cur && A.cur.loop) A.cur = null; A.queue = A.queue.filter(q => !q.loop);
   const o = sp.o;
-  if (ok) { if (S.tutor) S.tutor.special = 1; A.lastQ = o.q; queueTrick(o.name, Math.round(o.pts * (1 + 0.15 * Math.max(0, A.chain - 1))), o.anim, o.show ? 0.55 : 0.42, o.show, SHOW_POSE3[o.anim]); }
-  else { flash('MISSED · ' + o.name.toUpperCase(), '#ff9d9d'); SFX.bonk(); A.promptT = nowS(); }
+  if (ok) { if (S.tutor) S.tutor.types.add(o.type); A.lastQ = o.q; queueTrick(o.name, Math.round(o.pts * (1 + 0.15 * Math.max(0, A.chain - 1))), o.anim, o.show ? 0.55 : 0.42, o.show, SHOW_POSE3[o.anim]); }
+  else { flash('MISSED · ' + o.name.toUpperCase(), '#ff9d9d'); SFX.bonk(); A.promptT = nowS(); tutFail(); }
   rollDirs(A);
 }
 function spFeedPoint(x, y, id) {
@@ -1790,7 +1823,7 @@ function gbR() { return (46 - 21 * Math.min(gbDiff(), 1)) * UI; }
 function gbLimit() { return Math.max(0.42, 1.5 - 0.85 * gbDiff()); }
 function gbFeed(x, y) {
   const g = pl.gb; if (!g || pl.st !== 'grind') return false; const p = g.pts[g.idx];
-  if (Math.hypot(x - p[0], y - p[1]) < gbR() * 1.25) { g.idx++; g.hits++; g.t = 0; g.grace = 0; gbPlace(); SFX.tick(Math.min(8, g.hits)); if (pl.grindE) pl.grindE.base += 25; spark(pl.x, pl.y, pl.z, 3, 1, 2); return true; }
+  if (Math.hypot(x - p[0], y - p[1]) < gbR() * 1.25) { tutUnfreeze('balance'); g.idx++; g.hits++; g.t = 0; g.grace = 0; gbPlace(); SFX.tick(Math.min(8, g.hits)); if (pl.grindE) pl.grindE.base += 25; spark(pl.x, pl.y, pl.z, 3, 1, 2); return true; }
   return false;
 }
 function gbStep(dt) {
@@ -1806,7 +1839,8 @@ function drawGrindBalance() {
   const g = pl.gb; if (!g) return; const u = UI, r = gbR(), p = g.pts[g.idx], n = g.pts[g.idx + 1], k = g.grace > 0 ? 0 : clamp(g.t / gbLimit(), 0, 1);
   if (n) { ctx.setLineDash([10, 10]); ctx.lineWidth = 5 * u; ctx.strokeStyle = '#ffd23f66'; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(n[0], n[1]); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.arc(n[0], n[1], r * 0.45, 0, TAU); ctx.fillStyle = '#ffd23f44'; ctx.fill(); }
   ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, TAU); ctx.fillStyle = k > 0.7 ? '#ff3d5acc' : '#ffd23fcc'; ctx.fill(); ctx.lineWidth = 4 * u; ctx.strokeStyle = OUT; ctx.stroke();
-  ctx.beginPath(); ctx.arc(p[0], p[1], r + 7 * u, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - k)); ctx.lineWidth = 6 * u; ctx.strokeStyle = '#fff'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(p[0], p[1], r + 8 * u, 0, TAU); ctx.lineWidth = 11 * u; ctx.strokeStyle = OUT; ctx.stroke();
+  ctx.beginPath(); ctx.arc(p[0], p[1], r + 8 * u, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - k)); ctx.lineWidth = 6 * u; ctx.strokeStyle = k > 0.7 ? '#ff3d5a' : '#ffffff'; ctx.stroke();
   txt('BALANCE', p[0], p[1] + 1, 12 * u, OUT, 'center', 'Bangers', false);
   const bw = 120 * u; rrect(W / 2 - bw / 2, 16 * u, bw, 8 * u, 4 * u); ctx.fillStyle = '#00000088'; ctx.fill(); rrect(W / 2 - bw / 2, 16 * u, bw * clamp(gbDiff() / 1.3, 0, 1), 8 * u, 4 * u); ctx.fillStyle = '#ff8c42'; ctx.fill();
   txt('RAIL FATIGUE', W / 2, 34 * u, 11 * u, '#ffffffbb', 'center', 'Bangers', false);
@@ -1853,8 +1887,9 @@ function stepGround(dt) {
     pl.fa += steer * dt;
     [fx, fz] = fdir(pl.fa);
   }
-  if (pl.turn180) { const turn=pl.turn180; turn.t+=dt; pl.fa=turn.from+Math.PI*ease(turn.t/turn.dur); pl.v*=Math.exp(-dt*0.55); if(turn.t>=turn.dur){pl.fa=turn.from+Math.PI;pl.v=-pl.v;pl.turn180=null;} [fx,fz]=fdir(pl.fa); }
+  if (pl.turn180) { const turn=pl.turn180; turn.t+=dt; pl.fa=turn.from+Math.PI*ease(turn.t/turn.dur); pl.v=Math.abs(pl.v)*Math.exp(-dt*0.9); if(turn.t>=turn.dur){pl.fa=turn.from+Math.PI;pl.turn180=null;} [fx,fz]=fdir(pl.fa); }
   if (pl.carve) { const c = pl.carve, k = Math.min(dt, c.t); pl.fa += c.rate * k; c.t -= dt; if (c.t <= 0) pl.carve = null; [fx, fz] = fdir(pl.fa); }
+  if (input.steer && input.steer.val) { pl.fa -= input.steer.val * 1.9 * dt; [fx, fz] = fdir(pl.fa); }
   const g = grad(pl.x, pl.z), s = g[0] * fx + g[1] * fz, sl = g[0] * fz - g[1] * fx; // slope along nose / along the right-hand side
   const cosA = 1 / Math.sqrt(1 + s * s);
   let a = -G * s * cosA;
@@ -1901,6 +1936,7 @@ function stepGround(dt) {
   if (Math.abs(pl.v) < 0.02 && Math.abs(s) < 0.02) pl.v = 0;
 }
 function stepAir(dt) {
+  if (pl.wallRide) { pl.hadWall = true; const hv = Math.hypot(pl.vx, pl.vz); if (hv > 0.5) { pl.fa += wrapA(Math.atan2(pl.vx, pl.vz) - pl.fa) * Math.min(1, dt * 7); pl.spinQ = 0; } }
   pl.airT += dt;
   // spin queue
   if (Math.abs(pl.spinQ) > 1e-4) { const r = Math.PI / 0.3 * dt, d = clamp(pl.spinQ, -r, r); pl.spinQ -= d; pl.fa += d; pl.spinTot += d; }
@@ -1936,10 +1972,12 @@ function land(h) {
   pl.y = h; pl.vert = 0; pl.vertN = null; pl.wallRide = null; pl.wallE = null;
   endFocus();
   const A = pl.air, spd = Vt.length(), psi = Math.acos(clamp(Math.abs(dot), 0, 1)); // 0 = lined up with travel, 90deg = fully sideways
-  if (spd > 1.5 && psi > STACK_ANGLE) return bail('Landed sideways');
+  const hadWall = pl.hadWall; pl.hadWall = false;
+  if (spd > 1.5 && psi > STACK_ANGLE) { if (A && A.chain) tutFail(); return bail('Landed sideways'); }
+  if (hadWall && S.tutor) S.tutor.c.wall = (S.tutor.c.wall || 0) + 1;
   // a trick that was still mid-animation (or a stunt prompt left hanging) earns nothing
   const wasted = A && (A.sp || A.cur && A.cur.award || A.queue.some(q => q.award));
-  if (wasted) flash('TRICK WASTED', '#ff9d9d');
+  if (wasted) { flash('TRICK WASTED', '#ff9d9d'); tutFail(); }
   // otherwise the board just carries on the way it's facing: lined up = straight on, angled = that way, with some speed lost
   pl.v = (dot >= 0 ? 1 : -1) * spd * (0.72 + 0.28 * Math.cos(psi)); pl.spinQ = 0;
   if (psi > 0.35) flash('OFF-ANGLE', '#ffb347');
@@ -1962,7 +2000,7 @@ function startGrind(r, t) {
   pl.fa = al > 0.55 ? Math.atan2(r.u[0] * sgn(fx * r.u[0] + fz * r.u[2]), r.u[2] * sgn(fx * r.u[0] + fz * r.u[2])) : Math.atan2(-r.u[2], r.u[0]);
   pl.grindName = al > 0.55 ? '50-50' : 'Boardslide';
   pl.spinQ = 0; pl.air = null;
-  pl.grindE = addTrick(pl.grindName, 80, { rate: 240 }); gbStart();
+  pl.grindE = addTrick(pl.grindName, 80, { rate: 240 }); gbStart(); if (S.tutor) S.tutor.c.grind = (S.tutor.c.grind || 0) + 1;
   flash(r.name.toUpperCase(), '#ffd23f'); SFX.land(0.4);
 }
 function endGrind() { pl.grindE = null; pl.gb = null; }
@@ -1983,6 +2021,7 @@ function stepGrind(dt) {
   }
 }
 function bail(why) {
+  if (pl.st === 'air' && pl.air && pl.air.chain) tutFail();
   pl.tk = null; pl.trackE = null; pl.wallE = null;
   loseCombo(why); S.bails++; addBandaid();
   endFocus(); endShowFocus(); pl.st = 'bail'; pl.bailT = 1.5; pl.air = null; pl.spinQ = 0;
@@ -2021,7 +2060,7 @@ function tryTrack(vx, vy, vz, air) {
       const h = dx * k.U[i].x + dy * k.U[i].y + dz * k.U[i].z, lat = dx * k.R[i].x + dy * k.R[i].y + dz * k.R[i].z;
       if (Math.abs(lat) > k.w / 2 || h < -0.45 || h > (air ? 0.7 : 0.35)) continue;
       const along = vx * k.T[i].x + vy * k.T[i].y + vz * k.T[i].z, into = vx * k.U[i].x + vy * k.U[i].y + vz * k.U[i].z;
-      if (along < 1.5 || (air && into > 1.0) || k.Ls[i] + a > k.len - 1.2) continue;
+      if (along < 1.5 || (air && into > 1.0) || (!k.closed && k.Ls[i] + a > k.len - 1.2)) continue;
       enterTrack(k, k.Ls[i] + a, lat, along); return true;
     }
   }
@@ -2039,14 +2078,17 @@ function stepTrack(dt) {
   // one-way and gravity-free: speed never decays below the track's cruise speed; above it, it eases back slowly
   if (tk.v < k.speed) tk.v += (k.speed - tk.v) * (1 - Math.exp(-dt * 0.9)); else tk.v -= (tk.v - k.speed) * 0.12 * dt;
   let lv = 0; if (pl.carve) { lv = -pl.carve.rate * 2.4; pl.carve.t -= dt; if (pl.carve.t <= 0) pl.carve = null; }
+  if (input.steer) lv += input.steer.val * 3.2;
   if (gyro.enabled && gyro.ready) { let d = (gyro.tilt - gyro.neutral) * (settings.gyroInvert ? -1 : 1); if (Math.abs(d) > 2.2) lv -= clamp((d - Math.sign(d) * 2.2) / 22, -1, 1) * SENSITIVITY[settings.gyroSensitivity] * 3; }
   tk.lat += lv * dt; tk.s += tk.v * dt; if (pl.trackE) pl.trackE.t += dt;
   const f = trackFrame(k, tk.s, TF);
   pl.x = f.p.x + f.r.x * tk.lat; pl.y = f.p.y + f.r.y * tk.lat; pl.z = f.p.z + f.r.z * tk.lat; pl.v = tk.v;
   if (Math.abs(f.t.y) < 0.95) pl.fa = Math.atan2(f.t.x, f.t.z);
   if (Math.random() < 0.4) spark(pl.x, pl.y, pl.z, 1, 0.8, 1);
+  if (k.closed && tk.s >= k.len) { tk.s -= k.len; tk.laps = (tk.laps || 0) + 1; flash('LAP ' + tk.laps, '#3df5ff'); SFX.chime(3); if (S.tutor) S.tutor.c.laps = (S.tutor.c.laps || 0) + 1; goal('track'); }
   if (tk.s >= k.len) { goal('track'); if (S.tutor) S.tutor.track = 1; flash('TRACK CLEARED', '#3df5ff'); leaveTrack(f.t.x * tk.v + f.u.x * k.exitPop, f.t.y * tk.v + f.u.y * k.exitPop, f.t.z * tk.v + f.u.z * k.exitPop); return; }
-  if (Math.abs(tk.lat) > k.w / 2 + 0.2) { flash('OFF THE TRACK', '#ff9d9d'); leaveTrack(f.t.x * tk.v + f.r.x * lv * 0.5, f.t.y * tk.v, f.t.z * tk.v + f.r.z * lv * 0.5); }
+  if (k.guard && Math.abs(tk.lat) > k.w / 2 - 0.25) { tk.lat = Math.sign(tk.lat) * (k.w / 2 - 0.25); if (Math.random() < 0.5) spark(pl.x, pl.y + 0.2, pl.z, 2, 1, 2); }
+  else if (Math.abs(tk.lat) > k.w / 2 + 0.2) { flash('OFF THE TRACK', '#ff9d9d'); leaveTrack(f.t.x * tk.v + f.r.x * lv * 0.5, f.t.y * tk.v, f.t.z * tk.v + f.r.z * lv * 0.5); }
 }
 const _tp = new T3.Vector3();
 function playerVel() { if (pl.st === 'air') return [pl.vx, pl.vy, pl.vz]; const [fx, fz] = fdir(pl.fa); return [fx * pl.v, pl.vyT || 0, fz * pl.v]; }
@@ -2066,7 +2108,7 @@ function levelStep(dt) {
   const st = pl.st;
   if (st === 'ground') {
     let onB = null; for (const b of ACT.boosts) if (pl.x >= b.x0 && pl.x <= b.x1 && pl.z >= b.z0 && pl.z <= b.z1 && pl.y < Hgt(pl.x, pl.z) + 0.3) { onB = b; break; }
-    if (onB) { if (pl.v < 0) { pl.v = -pl.v; pl.fa += Math.PI; } pl.fa += wrapA(onB.head - pl.fa) * Math.min(1, dt * 12); pl.v = Math.max(pl.v, onB.speed); pl.carve = null; if (!pl.onBoost) { flash('BOOST', '#ff8c42'); SFX.whoosh(false); } }
+    if (onB) { if (pl.v < 0) { pl.v = -pl.v; pl.fa += Math.PI; } pl.fa += wrapA(onB.head - pl.fa) * Math.min(1, dt * 12); pl.v = Math.max(pl.v, onB.speed); pl.carve = null; if (!pl.onBoost) { flash('BOOST', '#ff8c42'); SFX.whoosh(false); if (S.tutor) S.tutor.c.boost = (S.tutor.c.boost || 0) + 1; } }
     pl.onBoost = !!onB;
     for (const L of ACT.launchers) { L.cd -= dt; if (L.cd <= 0 && Math.hypot(pl.x - L.x, pl.z - L.z) < L.r) { L.cd = 0.8; const tf = L.tf, vx = (L.tx - pl.x) / tf, vz = (L.tz - pl.z) / tf, vy = (L.ty - pl.y + 0.5 * G * tf * tf) / tf; pl.fa = Math.atan2(vx, vz); takeoff(vx, vy, vz, null); flash(L.name.toUpperCase(), '#ffd23f'); SFX.pop(); SFX.whoosh(true); shake = 0.2; if (L.onFire) L.onFire(); addTrick(L.name, 120); return; } }
   }
@@ -2104,39 +2146,69 @@ function updateWorld(dt) {
 }
 
 /* ================= tutorial flow =================
-   Entering each station pauses the game on an explainer card; dismissing it sets a small objective. */
+   Each station: an explainer card on arrival, an objective that must be done 3 times before the next card,
+   and context cards that pause at the right moment (first jump / first specials / first grind / first wall ride / first track). */
 const TUT = [
-  { t: 'KICK + SPEED', b: 'Flick UP on the right half of the screen to kick. Kick again quickly to build FLOW (the green meter, bottom left): more flow means bigger kicks and a higher top speed. Slopes speed you up going down and slow you going up, and your speed carries into every jump.', task: 'Get up to 30 km/h', done: () => Math.abs(pl.v) >= 10 },
-  { t: 'STEERING', b: 'Swipe SIDEWAYS anywhere to carve. Angled kick flicks also turn you, but anything inside the KICK DEAD ZONE (Settings) kicks dead straight. Want kicking and steering kept apart? Set SWIPE MODE to SPLIT. Gyro steering is in Settings too.', task: 'Carve left AND right', done: () => S.tutor.carveL && S.tutor.carveR },
-  { t: '180s', b: 'Draw an upside-down U (swipe up, then back down) to spin 180 and ride the other way. Prefer a button? Turn on the 180 BUTTON in Settings and it sits under JUMP.', task: 'Do a 180', done: () => S.tutor.did180 },
-  { t: 'JUMP + FOCUS', b: 'Hold JUMP with your left thumb to charge. The ring fills around the button: release the instant it flashes GOLD (it says NOW!) for FOCUS slow-mo and your biggest pop. Hold too long and you still jump, just without focus.', task: 'Trigger FOCUS', done: () => S.tutor.focus },
-  { t: 'STUNTS', b: 'In the air, tap any QUARTER of the screen to start a trick. Tap that same quarter again to repeat it (double, triple...). The other quarters show SPECIALS. Size + colour = difficulty: green easy, amber tricky, red hard. SHAPE = what comes next: square = nothing, block arrow = swipe along the bar, squiggle = trace the path, star = mash, target = tap the pop-up targets. Bigger jumps unlock harder specials. Land before the trick finishes or it is wasted, and never land sideways.', task: 'Land a special', done: () => S.tutor.special && pl.st === 'ground' },
-  { t: 'GRINDING', b: 'Drop onto a yellow rail to grind. Tap the BALANCE targets as they appear to stay on. They get faster and smaller the longer you grind without touching the ground, so rails are for climbing and linking, not circling forever. JUMP pops you off. Try the uphill rail to reach the deck.', task: 'Grind for 3 seconds', done: () => S.tutor.grindT >= 3 },
-  { t: 'WALL RIDES', b: 'GREEN CHEVRONS mark wall rides. Hit the orange kicker and jump into the wall at speed to stick to it. Flick up to push along the wall, swipe sideways to pop off.', task: 'Wall ride', done: () => S.tutor.wall },
-  { t: 'BOOST STRIPS', b: 'ORANGE ARROWS are boost strips. They fire you in the direction of the arrows at high speed, even if you hit them going the wrong way. Great for redirecting.', task: 'Hit the boost', done: () => S.tutor.boost },
-  { t: 'ANTI-GRAVITY', b: 'CYAN RIBBONS with scrolling chevrons are one-way anti-gravity tracks. Roll onto one going WITH the arrows and you will not slow down, even upside down or up a wall. Swipe sideways to steer, JUMP to leave. Ride against the arrows and they will not hold you.', task: 'Ride the loop to the end', done: () => S.tutor.track },
-  { t: "YOU'RE READY", b: 'Every map hides 5 LETTERS and 2 SECRETS. Red means danger (turrets, the pinball, the snake). Swirling rings are portals: they keep your speed. Camera distance and which side of the hand it sits on are in Settings. Go skate!', task: null, done: () => true, last: true },
+  { t: 'KICK + SPEED', b: 'Flick UP on the right half of the screen to kick. A longer, faster flick kicks harder. Kick again quickly to build FLOW (the green meter): more flow means bigger kicks and a higher top speed. Slopes speed you up going down and slow you going up. Prefer tapping? Turn on the KICK BUTTON in Settings > Controls.', task: 'Kick', key: 'kick' },
+  { t: 'STEERING', b: 'Swipe SIDEWAYS to carve. Angled kick flicks also turn you, but anything inside the KICK DEAD ZONE kicks dead straight. In SPLIT swipe mode a STEER STRIP appears along the bottom: drag along it to turn, further = sharper, hold to keep turning. Settings > Controls has both strip styles (Anchor and Flip) and gyro steering.', task: 'Carve or steer', key: 'carve' },
+  { t: '180s', b: 'Draw an upside-down U (swipe up, then back down) to swing round and ride back the way you came. Prefer a button? Turn on the 180 BUTTON in Settings > Controls.', task: 'Do a 180', key: 'turn' },
+  { t: 'JUMP + FOCUS', b: 'Hold JUMP with your left thumb to charge. The ring fills around the button: release the instant it flashes GOLD (it says NOW!) for FOCUS slow-mo and your biggest pop. Hold too long and you still jump, just without focus.', task: 'Trigger FOCUS', key: 'focus' },
+  { t: 'STUNTS', b: 'Hit the orange kicker and jump. The game will pause in the air and walk you through your first tricks.', task: 'Land 3 different special types', key: 'types' },
+  { t: 'GRINDING', b: 'Drop onto a yellow rail to grind. Try the straight rail, the uphill rail up to the deck, and the ring on the left: it goes round forever, so practise your balance there. JUMP pops you off.', task: 'Start a grind', key: 'grind' },
+  { t: 'WALL RIDES', b: 'GREEN CHEVRONS mark wall rides. Hit the orange kicker and jump into the wall at speed to stick to it.', task: 'Land a wall ride', key: 'wall' },
+  { t: 'BOOST STRIPS', b: 'ORANGE ARROWS are boost strips. They fire you in the direction of the arrows at high speed, even if you hit them going the wrong way. Great for redirecting.', task: 'Hit a boost', key: 'boost' },
+  { t: 'ANTI-GRAVITY', b: 'CYAN RIBBONS with scrolling chevrons are one-way anti-gravity tracks. This one is a closed loop with a long upside-down stretch. Roll on going WITH the arrows.', task: 'Ride a full lap', key: 'laps' },
+  { t: "YOU'RE READY", b: 'Every map hides 5 LETTERS and 2 SECRETS. Red means danger (turrets, the pinball, the snake). Swirling rings are portals: they keep your speed. Camera distance, angle and side are in Settings. Go skate!', task: null, last: true },
 ];
+const TUT_SUB = {
+  airA: { t: 'TRICKS', b: 'You are in the air! Time is frozen for now. Tap any QUARTER of the screen to start a trick: Kickflip, Heelflip, Pop Shove-It or Nose Hook. Your board has to finish the trick before you land, or it is wasted.', task: 'Tap a quarter to pick your first trick', freeze: 'pick' },
+  airB: { t: 'SPECIALS', b: 'Tap the SAME quarter again to repeat your trick (double, triple). The other quarters now show SPECIALS. Size + colour = difficulty: big green = easy, amber = tricky, small red = hard. The SHAPE says what comes next: SQUARE = nothing, just tap it. BLOCK ARROW = swipe along the bar that appears, that way. SQUIGGLE = trace the dotted path from the start dot. STAR = mash anywhere until the count is full. TARGET = tap each target as it pops up. Harder specials only appear on bigger jumps, and some need more air to finish, so use the kicker and FOCUS.', task: 'Pick your next trick', freeze: 'pick' },
+  grind: { t: 'BALANCE', b: 'Yellow BALANCE targets pop up while you grind. Tap each one before its ring runs out. The longer you grind without touching the ground, the faster and smaller they get (watch RAIL FATIGUE). Miss one and you pop off.', task: 'Tap the first balance target', freeze: 'balance' },
+  wall: { t: 'ON THE WALL', b: 'Flick UP to push along the wall. Press JUMP to leap off with extra height, or swipe sideways to pop off. Once you are falling, your board rights itself, so give yourself some air before you land.' },
+  track: { t: 'GLUED ON', b: 'No matter which way is up, keep any speed going WITH the arrows and you stay stuck to the surface. Swipe sideways to drift across it: the yellow guard rails stop you falling off. JUMP to leave.' },
+  strip: { t: 'STEER STRIP', b: 'Drag along the strip to turn: a little = gentle, a long drag = sharp. Keep your thumb down to hold the turn. ANCHOR style: dragging back eases the turn off. FLIP style: changing direction turns the other way straight away. Switch in Settings > Controls.' },
+};
+const TUT_NEED = 3;
+function tutCount(T, key) { return key === 'types' ? T.types.size : (T.c[key] || 0); }
+function tutDone(T, i) { const c = TUT[i]; return !c || !c.key || tutCount(T, c.key) >= TUT_NEED; }
+function showCard(T, card) { T.cardObj = card; mode = 'tutor'; input.btn = null; input.gestures.clear(); input.steer = null; }
 function tutorStep(dt) {
   const L = LEVELS[activeLevel]; if (!L.tutorial || !S.tutor) return;
   const T = S.tutor;
-  if (pl.carve) { if (pl.carve.rate > 0.2) T.carveL = 1; if (pl.carve.rate < -0.2) T.carveR = 1; }
-  if (pl.focus) T.focus = 1; if (pl.st === 'grind') T.grindT = (T.grindT || 0) + dt; if (pl.wallRide) T.wall = 1; if (pl.onBoost) T.boost = 1;
-  if (T.obj !== null && !T.objDone && TUT[T.obj].done()) { T.objDone = true; banner('NICE!', TUT[T.obj].last ? '' : 'Ride on to the next sign', '#7cff6b'); SFX.chime(5); }
-  const next = T.step; if (next < TUT.length && pl.z >= L.stations[next] && pl.st !== 'air' && pl.st !== 'track') { T.step++; T.obj = next; T.objDone = false; T.card = next; mode = 'tutor'; input.btn = null; input.gestures.clear(); }
+  if (pl.carve && pl.carve !== T.lastCarve) { T.lastCarve = pl.carve; T.c.carve = (T.c.carve || 0) + 1; }
+  if (pl.focus && !T.lastFocus) T.c.focus = (T.c.focus || 0) + 1; T.lastFocus = !!pl.focus;
+  if (T.obj !== null && !T.objDone && tutDone(T, T.obj)) { T.objDone = true; banner('NICE!', TUT[T.obj].last ? '' : 'Ride on to the next sign', '#7cff6b'); SFX.chime(5); }
+  // context cards
+  const sub = k => { if (!T.seen[k]) { T.seen[k] = 1; if (TUT_SUB[k].freeze) T.freeze = TUT_SUB[k].freeze; showCard(T, TUT_SUB[k]); return true; } return false; };
+  if (T.obj === 4 && pl.st === 'air' && pl.air && !pl.air.start && sub('airA')) return;
+  if (T.obj === 4 && pl.st === 'air' && pl.air && pl.air.start && !pl.air.sp && sub('airB')) return;
+  if (T.obj === 5 && pl.st === 'grind' && sub('grind')) return;
+  if (T.obj === 6 && pl.wallRide && sub('wall')) return;
+  if (T.obj === 8 && pl.st === 'track' && sub('track')) return;
+  if (T.obj === 1 && input.steer && sub('strip')) return;
+  // next station only once the current objective has been done 3 times
+  const next = T.step;
+  if (next < TUT.length && pl.z >= L.stations[next] && pl.st !== 'air' && pl.st !== 'track' && pl.st !== 'grind') {
+    if (T.obj === null || tutDone(T, T.obj)) { T.step++; T.obj = next; T.objDone = false; showCard(T, TUT[next]); }
+    else if (T.nag !== next) { T.nag = next; banner('NOT YET', 'Finish: ' + TUT[T.obj].task + ' (' + tutCount(T, TUT[T.obj].key) + '/' + TUT_NEED + ')', '#ffd23f'); }
+  }
 }
+function tutUnfreeze(kind) { const T = S.tutor; if (T && T.freeze === kind) T.freeze = null; }
+function tutFail() { const T = S.tutor; if (T && T.obj === 4) T.fails = (T.fails || 0) + 1; }
+function trickHardGeom() { return { x: W - 190 * UI, y: 62 * UI, w: 174 * UI, h: 34 * UI }; }
+function showTrickHard() { const T = S.tutor; return T && T.obj === 4 && (T.fails || 0) > 3 && T.types.size < TUT_NEED && !settings.stuntSlow; }
 function wrapLines(str, maxW, size) { ctx.font = size + 'px Bangers'; const out = []; let line = ''; for (const w of str.split(' ')) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; } if (line) out.push(line); return out; }
 function drawTutor() {
   drawHUD(0); ctx.fillStyle = 'rgba(15,9,29,0.7)'; ctx.fillRect(0, 0, W, H);
-  const u = UI, c = TUT[S.tutor.card], pw = Math.min(W * 0.78, 640 * u), px = W / 2 - pw / 2, size = 15 * u, lines = wrapLines(c.b, pw - 40 * u, size), ph = 110 * u + lines.length * size * 1.35, py = Math.max(10 * u, H / 2 - ph / 2);
+  const T = S.tutor, c = T.cardObj, u = UI, pw = Math.min(W * 0.84, 680 * u), px = W / 2 - pw / 2, size = (c.b.length > 380 ? 13 : 15) * u, lines = wrapLines(c.b, pw - 40 * u, size), ph = 110 * u + lines.length * size * 1.35, py = Math.max(8 * u, H / 2 - ph / 2);
   rrect(px, py, pw, ph, 14 * u); ctx.fillStyle = 'rgba(26,15,36,0.97)'; ctx.fill(); ctx.lineWidth = 3 * u; ctx.strokeStyle = '#ffd23f'; ctx.stroke();
-  txt((S.tutor.card + 1) + '/' + TUT.length + '  ' + c.t, px + 20 * u, py + 26 * u, 24 * u, '#ffd23f', 'left');
+  const idx = TUT.indexOf(c); txt((idx >= 0 ? (idx + 1) + '/' + TUT.length + '  ' : '') + c.t, px + 20 * u, py + 26 * u, 24 * u, '#ffd23f', 'left');
   lines.forEach((l, i) => txt(l, px + 20 * u, py + 56 * u + i * size * 1.35, size, '#fff', 'left', 'Bangers', false));
   const by = py + ph - 46 * u;
-  if (c.task) txt('TRY IT: ' + c.task.toUpperCase(), px + 20 * u, by + 18 * u, 15 * u, '#7cff6b', 'left');
+  if (c.task) txt((c.freeze ? 'NEXT: ' : 'DO IT ' + TUT_NEED + 'x: ') + c.task.toUpperCase(), px + 20 * u, by + 18 * u, 14 * u, '#7cff6b', 'left');
   if (c.last) { button('LEVEL SELECT', px + pw - 330 * u, by, 150 * u, 36 * u, () => { exitToMenu(); menuPage = 'levels'; levelPage = 0; }, '#7a5cff'); button('KEEP RIDING', px + pw - 170 * u, by, 150 * u, 36 * u, () => { mode = 'play'; }, '#ff3d7f'); }
   else button('GOT IT', px + pw - 150 * u, by, 130 * u, 36 * u, () => { mode = 'play'; }, '#ff3d7f');
-  button('SETTINGS', px + pw - (c.last ? 480 : 290) * u, by, 130 * u, 36 * u, () => { openSettings('tutor'); mode = 'pause'; }, '#287f91');
+  if (!c.freeze) button('SETTINGS', px + pw - (c.last ? 480 : 290) * u, by, 130 * u, 36 * u, () => { openSettings('tutor'); mode = 'pause'; }, '#287f91');
 }
 
 /* ================= geometry check (dev) =================
@@ -2196,8 +2268,8 @@ function updateCam(dt, snap) {
   const wr = pl.st === 'air' && pl.wallRide; _cl.set(0, 1, 0); if (wr) { if (wr.axis === 'x') _cl.x += wr.normal * 0.45; else _cl.z += wr.normal * 0.45; _cl.normalize(); }
   _cu.lerp(_cl, snap ? 1 : 1 - Math.exp(-dt * 4)).normalize(); camera.up.copy(_cu);
   const ta = travelAngle(); if (ta !== null) camS.a += wrapA(ta - camS.a) * (snap ? 1 : 1 - Math.exp(-dt * (pl.st === 'air' ? 1.2 : 3)));
-  const CP = CAM_PRESETS[settings.camDist], spd0 = pl.st === 'air' ? Math.hypot(pl.vx, pl.vz) : Math.abs(pl.v || 0);
-  const dist = CP.d + clamp(spd0 / 14, 0, 0.55) * CP.k + stuntK * (0.35 + clamp(spd0 / 18, 0, 1) * 0.9), hgt = CP.h + (pl.st === 'air' ? 0.35 : 0) + stuntK * 0.3;
+  const CD = CAM_DIST[settings.camDist], CA = CAM_ANGLE[settings.camAngle], CP = { look: CA.look }, spd0 = pl.st === 'air' ? Math.hypot(pl.vx, pl.vz) : Math.abs(pl.v || 0);
+  const dist = CD.D * Math.cos(CA.e) + clamp(spd0 / 14, 0, 0.55) * CD.k + stuntK * (0.35 + clamp(spd0 / 18, 0, 1) * 0.9), hgt = CD.D * Math.sin(CA.e) + (pl.st === 'air' ? 0.35 : 0) + stuntK * 0.3;
   // side: back of hand (default 3/4 view), palm side, or auto = swing to the outside of sustained turns
   if (dt > 0) { const tr = wrapA(pl.fa - (camS.lastFa === undefined ? pl.fa : camS.lastFa)) / dt; camS.turn = lerp(camS.turn || 0, tr, 1 - Math.exp(-dt * 3)); } camS.lastFa = pl.fa;
   let sideT = settings.camSide === 'palm' ? 0.32 : -0.32; if (settings.camSide === 'auto') { if (Math.abs(camS.turn || 0) > 0.7) camS.autoSide = camS.turn > 0 ? 0.32 : -0.32; sideT = camS.autoSide || -0.32; }
@@ -2226,7 +2298,7 @@ function syncRig(dt, P) {
   else if (pl.st === 'air' && pl.wallRide) { const wr = pl.wallRide; if (wr.axis === 'x') _n.set(wr.normal, 0.15, 0); else _n.set(0, 0.15, wr.normal); _n.normalize(); fOver = _fo.set(pl.vx, pl.vy * 0.6, pl.vz); if (fOver.lengthSq() < 0.01) fOver = null; else fOver.normalize(); }
   else if (pl.st === 'air' && pl.vert && pl.vertN) _n.set(-pl.vertN[0], 0.05, -pl.vertN[1]).normalize();
   else _n.set(0, 1, 0);
-  pl.up.lerp(_n, 1 - Math.exp(-dt * (pl.st === 'air' && !pl.wallRide ? 3 : 18))).normalize();
+  pl.up.lerp(_n, 1 - Math.exp(-dt * (pl.st === 'air' && !pl.wallRide ? 2.6 : 18))).normalize(); // freefall rights the board gradually
   const [fx, fz] = fdir(pl.fa);
   if (fOver) _f.copy(fOver); else if (pl.st === 'air' && pl.vert) _f.set(0, 1, 0); else _f.set(fx, 0, fz);
   _f.addScaledVector(pl.up, -_f.dot(pl.up)).normalize();
@@ -2242,7 +2314,7 @@ function syncRig(dt, P) {
   const flipping = P.roll || P.yaw || P.pitch || (P.tips || 0) > 0.05 || P.splay || P.tri || P.curlF || P.curlB;
   const gT = pl.st === 'air' && pl.airT > 0.1 && !flipping ? 1 : 0;
   grabW += (gT - grabW) * (1 - Math.exp(-dt * (gT ? 9 : 22))); pose.grab = grabW;
-  pose.lean = pl.carve ? clamp(pl.carve.rate * 0.12, -0.25, 0.25) : 0;
+  pose.lean = pl.carve ? clamp(pl.carve.rate * 0.12, -0.25, 0.25) : input.steer ? clamp(-input.steer.val * 0.22, -0.25, 0.25) : 0;
   if (pl.st === 'grind') { pose.hipY = 0.5; if (pl.grindName === 'Boardslide') pose.yaw = Math.PI / 2; }
   if (pl.st === 'bail' && pl.bail) {
     const b = pl.bail; applyPose({ hipY: 0.6, tips: 1, splay: 0.6 }, dt);
@@ -2286,7 +2358,7 @@ function drawHUD(dt) {
   // Dedicated pause button with a clear hit target (inPause uses this same corner).
   rrect(W-58*u,8*u,48*u,44*u,8*u); ctx.fillStyle='rgba(26,15,36,0.9)'; ctx.fill(); ctx.lineWidth=2*u; ctx.strokeStyle='#ffd23f'; ctx.stroke();
   ctx.fillStyle='#fff'; ctx.globalAlpha=0.9; rrect(W-44*u,17*u,8*u,26*u,2*u); ctx.fill(); rrect(W-29*u,17*u,8*u,26*u,2*u); ctx.fill(); ctx.globalAlpha=1;
-  txt(Math.round(sp * 3) + ' km/h*', 18 * u, H - 20 * u, 14 * u, '#fff8', 'left', 'Bangers', false);
+  txt(Math.round(sp * 3) + ' km/h*', 18 * u, stripOn() ? 20 * u + 50 * u : H - 20 * u, 14 * u, '#fff8', 'left', 'Bangers', false);
   }
   // combo
   if (S.combo && S.combo.entries.length && !stunting) {
@@ -2311,7 +2383,7 @@ function drawHUD(dt) {
     if (b.t > 2.5) S.banners.shift();
   }
   // Left-thumb jump button: left-centre, away from the right-thumb kick lane.
-  if (pl.st !== 'air') {
+  if (pl.st !== 'air' || pl.wallRide) {
     const B = btnGeom(), held = !!input.btn, ch = held ? clamp((clock - (pl.btnT0 || clock)) / CHARGE_T, 0, 1) : 0;
     const hd = held ? clock - (pl.btnT0 || clock) : 0, cd = clock - focusEnd < FOCUS_CD, inWin = held && !cd && hd >= CHARGE_T && hd <= CHARGE_T + FOCUS_PERF, over = held && hd > CHARGE_T + FOCUS_PERF;
     ctx.beginPath(); ctx.arc(B.x, B.y, B.r * (held ? 0.92 : 1), 0, TAU); ctx.fillStyle = inWin ? '#ffd23fee' : held ? '#ff3d7fcc' : '#ff3d7f88'; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = OUT; ctx.stroke();
@@ -2322,13 +2394,22 @@ function drawHUD(dt) {
     if (S.jumps < 4 && !held && S.seenKick) txt('LEFT: hold jump · RIGHT: flick up to kick · AIR: use both thumbs', W / 2, H - 42 * u, 13 * u, '#fff', 'center', 'Bangers', false);
   }
   if (settings.turnBtn && pl.st === 'ground' && !stunting) { const T = turnGeom(); ctx.beginPath(); ctx.arc(T.x, T.y, T.r, 0, TAU); ctx.fillStyle = pl.turn180 ? '#3df5ffcc' : '#3df5ff66'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = OUT; ctx.stroke(); txt('180', T.x, T.y + 1, 17 * u, '#fff', 'center'); }
+  if (settings.kickBtn && (pl.st === 'ground' || pl.st === 'track') && !stunting) { const K = kickGeom(); ctx.beginPath(); ctx.arc(K.x, K.y, K.r * (pl.pushT >= 0 ? 0.9 : 1), 0, TAU); ctx.fillStyle = '#7cff6b88'; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = OUT; ctx.stroke(); txt('KICK', K.x, K.y + 2, 20 * u, '#fff', 'center'); }
+  if (stripOn() && !stunting) { const g = stripGeom(), cx = g.x + g.w / 2, v = input.steer ? input.steer.val : 0;
+    rrect(g.x, g.y, g.w, g.h, g.h / 2); ctx.fillStyle = 'rgba(26,15,36,0.45)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#3df5ff88'; ctx.stroke();
+    if (v) { const w = g.w / 2 * Math.abs(v); ctx.fillStyle = Math.abs(v) > 0.7 ? '#ff8c42cc' : '#3df5ffaa'; ctx.fillRect(v > 0 ? cx : cx - w, g.y + 6 * u, w, g.h - 12 * u); }
+    ctx.fillStyle = '#ffffffaa'; ctx.fillRect(cx - 1.5, g.y + 4 * u, 3, g.h - 8 * u);
+    if (input.steer) { ctx.beginPath(); ctx.arc(clamp(input.steer.x || input.steer.x0, g.x, g.x + g.w), g.y + g.h / 2, g.h * 0.42, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = OUT; ctx.stroke(); }
+    txt('◀ STEER ▶  ' + (settings.stripMode === 'flip' ? 'FLIP' : 'ANCHOR'), cx, g.y - 9 * u, 11 * u, '#ffffffaa', 'center', 'Bangers', false); }
   // flow meter (rapid swipes)
   if (pl.flow > 0 && !stunting) { for (let i = 0; i < FLOW_MAX; i++) { ctx.fillStyle = i < pl.flow ? (pl.flow >= FLOW_MAX ? '#ffd23f' : '#7cff6b') : '#ffffff30'; rrect(18 * u + i * 13 * u, H - 62 * u, 10 * u, 16 * u, 3 * u); ctx.fill(); } txt('FLOW', 18 * u, H - 74 * u, 13 * u, '#7cff6b', 'left'); }
   // focus vignette
   if (tscale < 0.92) { const a = clamp((1 - tscale) * 1.1, 0, 0.8), gr = ctx.createRadialGradient(W / 2, H / 2, MIN * 0.25, W / 2, H / 2, Math.max(W, H) * 0.7); gr.addColorStop(0, 'rgba(61,245,255,0)'); gr.addColorStop(1, `rgba(20,10,60,${a})`); ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H); txt(pl.showFocus ? 'SPECIAL · TAP TO RESUME' : 'FOCUS', W / 2, H - 18 * u, 18 * u, '#ffd23f', 'center'); }
-  if (stunting) {} else if (!S.seenKick) { ctx.globalAlpha = 0.6 + 0.4 * Math.sin(clock * 5); txt('SWIPE UP TO KICK  ·  ANGLE IT TO TURN', W / 2, H * 0.27, 20 * u, '#fff', 'center'); const ay = H * 0.75 - ((clock * 1.5) % 1) * 70 * u; txt('⇧', W * 0.78, ay, 46 * u, '#ffd23f', 'center'); ctx.globalAlpha = 1; }
+  if (stunting) {} else if (!S.seenKick) { ctx.globalAlpha = 0.6 + 0.4 * Math.sin(clock * 5); txt(settings.swipeMode === 'split' ? 'SWIPE UP TO KICK  ·  DRAG THE STRIP TO STEER' : 'SWIPE UP TO KICK  ·  ANGLE IT TO TURN', W / 2, H * 0.27, 20 * u, '#fff', 'center'); const ay = H * 0.75 - ((clock * 1.5) % 1) * 70 * u; txt('⇧', W * 0.78, ay, 46 * u, '#ffd23f', 'center'); ctx.globalAlpha = 1; }
   if (pl.st === 'grind') { drawGrindBalance(); txt('TAP THE BALANCE TARGETS · JUMP TO POP OFF', W / 2, H - 24 * u, 13 * u, '#fff', 'center'); }
-  if (S.tutor && S.tutor.obj !== null && !stunting) { const c = TUT[S.tutor.obj]; if (c.task) txt((S.tutor.objDone ? '✔ ' : 'TRY: ') + c.task.toUpperCase(), W / 2, 76 * u, 16 * u, S.tutor.objDone ? '#7cff6b' : '#ffd23f', 'center'); }
+  if (S.tutor && S.tutor.obj !== null && !stunting) { const c = TUT[S.tutor.obj]; if (c.task) txt((S.tutor.objDone ? '✔ ' : 'DO IT 3x: ') + c.task.toUpperCase() + '  ' + Math.min(TUT_NEED, tutCount(S.tutor, c.key)) + '/' + TUT_NEED, W / 2, 76 * u, 16 * u, S.tutor.objDone ? '#7cff6b' : '#ffd23f', 'center'); }
+  if (S.tutor && S.tutor.freeze) txt(S.tutor.freeze === 'pick' ? 'TIME FROZEN · PICK A TRICK' : 'TIME FROZEN · TAP THE BALANCE TARGET', W / 2, H - 70 * u, 16 * u, '#3df5ff', 'center');
+  if (showTrickHard()) { const g = trickHardGeom(); rrect(g.x, g.y, g.w, g.h, 10 * u); ctx.fillStyle = '#ff3d7f'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = OUT; ctx.stroke(); txt('TRICKS IS HARD', g.x + g.w / 2, g.y + g.h / 2 + 1, 15 * u, '#fff', 'center'); }
   else if (pl.st === 'track') txt('ANTI-GRAV · SWIPE SIDEWAYS TO STEER · JUMP TO LEAVE', W / 2, H * 0.3, 14 * u, '#3df5ff', 'center');
   else if (pl.wallRide) txt('WALL RIDE · FLICK UP TO PUSH · SWIPE TO POP OFF', W / 2, H * 0.3, 14 * u, '#7cff6b', 'center');
 }
@@ -2365,24 +2446,34 @@ function drawSettingsPanel(px, py, pw, u) {
     button('BACK', bx, py + 267 * u, bw, 36 * u, () => { settingsSub = 'main'; }, '#65527f');
     return;
   }
+  const sb = 34 * u, hint = (t, yy) => txt(t, px + pw / 2, yy, 10 * u, '#ffffffbb', 'center', 'Bangers', false), back = () => button('BACK', bx, py + 267 * u, bw, 36 * u, () => { settingsSub = 'main'; }, '#65527f');
   if (settingsSub === 'camera') {
     txt('CAMERA', px + pw / 2, py - 2 * u, 21 * u, '#3df5ff', 'center');
-    button('DISTANCE: ' + CAM_PRESETS[settings.camDist].name, bx, y, bw, bh, () => { settings.camDist = CAM_DISTS[(CAM_DISTS.indexOf(settings.camDist) + 1) % CAM_DISTS.length]; saveSettings(); }, '#6650a4');
-    button('SIDE: ' + CAM_SIDES[settings.camSide], bx, y + bh + gap, bw, bh, () => { const k = Object.keys(CAM_SIDES); settings.camSide = k[(k.indexOf(settings.camSide) + 1) % k.length]; saveSettings(); }, '#6650a4');
-    txt('Auto swings the camera to the outside of your turns', px + pw / 2, y + bh * 2 + gap + 10 * u, 10 * u, '#ffffffbb', 'center', 'Bangers', false);
-    txt('The camera pulls back and a vignette fades in while stunting', px + pw / 2, y + bh * 2 + gap + 26 * u, 10 * u, '#ffffffbb', 'center', 'Bangers', false);
-    button('BACK', bx, py + 267 * u, bw, 36 * u, () => { settingsSub = 'main'; }, '#65527f');
-    return;
+    button('DISTANCE: ' + CAM_DIST[settings.camDist].name, bx, y, bw, sb, () => { settings.camDist = CAM_DISTS[(CAM_DISTS.indexOf(settings.camDist) + 1) % CAM_DISTS.length]; saveSettings(); }, '#6650a4');
+    button('ANGLE: ' + CAM_ANGLE[settings.camAngle].name, bx, y + 44 * u, bw, sb, () => { settings.camAngle = CAM_ANGLES[(CAM_ANGLES.indexOf(settings.camAngle) + 1) % CAM_ANGLES.length]; saveSettings(); }, '#6650a4');
+    button('SIDE: ' + CAM_SIDES[settings.camSide], bx, y + 88 * u, bw, sb, () => { const k = Object.keys(CAM_SIDES); settings.camSide = k[(k.indexOf(settings.camSide) + 1) % k.length]; saveSettings(); }, '#6650a4');
+    hint('Mix any distance with any angle', y + 136 * u); hint('Auto swings the camera to the outside of your turns', y + 152 * u); hint('The camera pulls back and a vignette fades in while stunting', y + 168 * u);
+    back(); return;
+  }
+  if (settingsSub === 'controls') {
+    txt('CONTROLS', px + pw / 2, py - 2 * u, 21 * u, '#3df5ff', 'center');
+    button('KICK DEAD ZONE: ' + settings.kickDead + '°', bx, y, bw, sb, () => { settings.kickDead = DEAD_ZONES[(DEAD_ZONES.indexOf(settings.kickDead) + 1) % DEAD_ZONES.length]; saveSettings(); }, '#6650a4');
+    hint(settings.kickDead ? 'Flicks within ' + settings.kickDead + '° of straight up kick dead straight' : 'Off: every angled flick turns you', y + sb + 8 * u);
+    button('SWIPE MODE: ' + (settings.swipeMode === 'split' ? 'SPLIT + STEER STRIP' : 'MIXED'), bx, y + 48 * u, bw, sb, () => { settings.swipeMode = settings.swipeMode === 'split' ? 'mixed' : 'split'; saveSettings(); }, '#6650a4');
+    hint(settings.swipeMode === 'split' ? 'Flick up = kick only · steer with the strip along the bottom' : 'Angled flicks kick and turn in one swipe', y + 48 * u + sb + 8 * u);
+    button('STEER STRIP: ' + (settings.stripMode === 'flip' ? 'FLIP' : 'ANCHOR'), bx, y + 96 * u, bw, sb, () => { settings.stripMode = settings.stripMode === 'flip' ? 'anchor' : 'flip'; saveSettings(); }, settings.swipeMode === 'split' ? '#6650a4' : '#4a3f62');
+    hint(settings.stripMode === 'flip' ? 'Changing direction turns the other way at once' : 'Dragging back towards where you started eases the turn', y + 96 * u + sb + 8 * u);
+    button('180 BUTTON: ' + (settings.turnBtn ? 'ON' : 'OFF'), bx, y + 144 * u, bw * 0.49, sb, () => { settings.turnBtn = !settings.turnBtn; saveSettings(); }, '#6650a4');
+    button('KICK BUTTON: ' + (settings.kickBtn ? 'ON' : 'OFF'), bx + bw * 0.51, y + 144 * u, bw * 0.49, sb, () => { settings.kickBtn = !settings.kickBtn; saveSettings(); }, '#6650a4');
+    hint('Kick button = tap to push (fixed strength; flicks can kick harder)', y + 144 * u + sb + 8 * u);
+    back(); return;
   }
   txt('SETTINGS', px + pw / 2, py - 2 * u, 21 * u, '#3df5ff', 'center');
-  const sb = 34 * u;
-  button('KICK DEAD ZONE: ' + settings.kickDead + '°', bx, y, bw, sb, () => { settings.kickDead = DEAD_ZONES[(DEAD_ZONES.indexOf(settings.kickDead) + 1) % DEAD_ZONES.length]; saveSettings(); }, '#6650a4');
-  txt(settings.kickDead ? 'Flicks within ' + settings.kickDead + '° of straight up kick dead straight' : 'Off: every angled flick turns you', px + pw / 2, y + sb + 8 * u, 10 * u, '#ffffffbb', 'center', 'Bangers', false);
-  button('SWIPE MODE: ' + (settings.swipeMode === 'split' ? 'SPLIT' : 'MIXED'), bx, y + 50 * u, bw, sb, () => { settings.swipeMode = settings.swipeMode === 'split' ? 'mixed' : 'split'; saveSettings(); }, '#6650a4');
-  txt(settings.swipeMode === 'split' ? 'Up = kick only · sideways = steer only' : 'Angled flicks kick and turn in one swipe', px + pw / 2, y + 50 * u + sb + 8 * u, 10 * u, '#ffffffbb', 'center', 'Bangers', false);
-  button('180 BUTTON: ' + (settings.turnBtn ? 'ON' : 'OFF'), bx, y + 100 * u, bw, sb, () => { settings.turnBtn = !settings.turnBtn; saveSettings(); }, '#6650a4');
-  button('CAMERA ▶  ' + CAM_PRESETS[settings.camDist].name, bx, y + 140 * u, bw, sb, () => { settingsSub = 'camera'; }, '#287f91');
-  button('GYRO STEERING ▶  ' + (gyro.enabled ? 'ON' : 'OFF'), bx, y + 180 * u, bw, sb, () => { settingsSub = 'gyro'; }, '#287f91');
+  button('CONTROLS ▶  ' + (settings.swipeMode === 'split' ? 'SPLIT' : 'MIXED'), bx, y, bw, sb, () => { settingsSub = 'controls'; }, '#287f91');
+  button('STUNT SLOW-MO: ' + (settings.stuntSlow ? 'ON' : 'OFF'), bx, y + 44 * u, bw, sb, () => { settings.stuntSlow = !settings.stuntSlow; saveSettings(); }, '#6650a4');
+  hint('Time slows once you start a trick, for more time on the inputs', y + 44 * u + sb + 8 * u);
+  button('CAMERA ▶  ' + CAM_DIST[settings.camDist].name + ' · ' + CAM_ANGLE[settings.camAngle].name, bx, y + 100 * u, bw, sb, () => { settingsSub = 'camera'; }, '#287f91');
+  button('GYRO STEERING ▶  ' + (gyro.enabled ? 'ON' : 'OFF'), bx, y + 144 * u, bw, sb, () => { settingsSub = 'gyro'; }, '#287f91');
   button('BACK', bx, py + 267 * u, bw, 36 * u, () => { if (settingsReturn === 'tutor') { mode = 'tutor'; menuPage = 'home'; } else menuPage = settingsReturn; }, '#65527f');
 }
 function startGame() { if (LEVELS[activeLevel].tutorial) gameMode = 'free'; closeUpdatePanel(); newRun(); snapRig = true; updateCam(0, true); mode = 'play'; banner(LEVELS[activeLevel].name, gameMode === 'timed' ? '2-minute line session' : 'Free roam · build your own lines', '#3df5ff'); }
@@ -2517,7 +2608,8 @@ function tick(dt) {
     const A_ = pl.air, fdone = A_ && A_.chain >= 3 && !A_.sp;
     const tgt = pl.showFocus ? pl.showFocus.scale : pl.focus && pl.st === 'air' ? (fdone ? Math.max(pl.focus.scale, 0.75) : pl.focus.scale) : 1;
     tscale += (tgt - tscale) * (1 - Math.exp(-dt * 14));
-    sdt *= (pl.air && pl.air.sp) ? Math.min(tscale, 0.42) : tscale; // focus slow-mo / showcase bullet-time
+    sdt *= (pl.air && (pl.air.sp || pl.air.slowmo)) ? Math.min(tscale, pl.air.sp ? 0.42 : 0.5) : tscale; // focus slow-mo / showcase bullet-time / stunt slow-mo
+    if (S.tutor && S.tutor.freeze) sdt = 0;
     acc += sdt;
     while (acc >= FIXED) {
       acc -= FIXED; clock += FIXED;

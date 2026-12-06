@@ -1,6 +1,6 @@
 /* In-game updater. */
 (function(){'use strict';
-const CURRENT_VERSION='0.22-stunt-school';
+const CURRENT_VERSION='0.23-steer-strip';
 const API='https://api.github.com/repos/pixel549/KnuckleUp/releases/latest';
 const panel=document.getElementById('ku-update-panel'),status=document.getElementById('ku-update-status'),details=document.getElementById('ku-update-details'),check=document.getElementById('ku-update-check'),install=document.getElementById('ku-update-install'),close=document.getElementById('ku-update-close');
 let apkUrl=null,tag=null;

@@ -95,7 +95,15 @@ track, the wireform ramps are long looping grinds. The actual steel ball still r
   (square none, block arrow swipe along a bar, squiggle trace, star mash, target tap pop-ups). Offers are fixed per (starting trick, jump tier, quarter);
   arrow directions, squiggles and target positions re-roll every attempt. Jump tier: hop / full charge or ramp air / focus or big air.
   While stunting the HUD hides, a vignette fades in and the camera pulls back with speed.
-- **Tutorial** level (menu → TUTORIAL): ten stations, each pauses on an explainer card and sets a small objective.
+- **Tutorial** level (menu → TUTORIAL): ten stations. Each card's objective must be done 3 times before the next card appears.
+  Context cards pause at the right moment (first jump → tricks, first specials → shapes, first grind → balance, first wall ride, first track, first strip use);
+  the trick and balance cards keep time frozen until the player acts. In the stunt station, more than 3 fails before 3 special types unlocks a
+  TRICKS IS HARD button that turns on STUNT SLOW-MO (also in Settings for everyone). Grind section has an endless practice ring; anti-grav section
+  is a closed loop with a long upside-down straight.
+- **v0.23**: 180 now actually turns you around; wall rides face your travel direction and the board rights itself gradually in freefall;
+  JUMP works on walls (wall jump with extra height); camera distance and angle are separate; Split mode steers with a STEER STRIP
+  (Anchor: drag back eases the turn · Flip: changing direction turns the other way); optional KICK button; anti-grav tracks have yellow
+  guard rails (the Mothership helix deliberately doesn't); closed-loop tracks count laps.
 
 ## 4. Acceptance checks (automated in `runLevelPlayabilityCheck`)
 Spawn inside bounds and on a floor; ≥2 rails; ≥1 anti-grav track; 5 letters, none buried inside geometry; ≥2 secrets.
