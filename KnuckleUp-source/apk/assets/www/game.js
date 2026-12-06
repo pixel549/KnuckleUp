@@ -952,7 +952,7 @@ let crownMesh = null;
   for (const x of [-37, -26, 26, 37]) prop(new T3.BoxGeometry(0.6, 0.4, 0.2), 0x8a98a8, x, 8, 37.85, 0, 0, 0, 0);
   // the dentist's big swivelly lamp: its arm is the only way from cabinet A to cabinet B
   const lampPts = [[-21, 11.5, 41], [-11, 14, 34], [0, 15.5, 28], [11, 14, 34], [21, 11.5, 41]];
-  lRailPath('Lamp Arm', lampPts, { th: 0.18 });
+  for (const r of lRailPath('Lamp Arm', lampPts, { th: 0.18 })) r.cine = { pos: [-34 + ox, 32, -8 + oz], look: [6 + ox, 9, 16 + oz] };
   for (let i = 1; i < lampPts.length; i++) { const a = lampPts[i - 1], b = lampPts[i], m = mesh(new T3.CylinderGeometry(0.42, 0.42, 1, 10), steelD, 0.04); m.userData.ghostOK = true; const va = new T3.Vector3(a[0] + ox, a[1] - 0.6, a[2] + oz), vb = new T3.Vector3(b[0] + ox, b[1] - 0.6, b[2] + oz); m.position.lerpVectors(va, vb, 0.5); m.scale.y = va.distanceTo(vb); m.quaternion.setFromUnitVectors(new T3.Vector3(0, 1, 0), vb.clone().sub(va).normalize()); }
   const lamp = group(0, 13.4, 27); lamp.userData.ghostOK = true; mesh(new T3.CylinderGeometry(0.3, 0.3, 1.6, 8), steelD, 0.03, lamp).position.y = 0.9;
   const shade = mesh(new T3.SphereGeometry(2.4, 18, 10, 0, TAU, 0, Math.PI / 2), steel, 0.06, lamp); shade.rotation.x = Math.PI; shade.scale.set(1.4, 0.7, 1);
@@ -968,7 +968,8 @@ let crownMesh = null;
     const mouth = mesh(new T3.SphereGeometry(0.8, 12, 10), new T3.MeshBasicMaterial({ color: 0x5a1020 }), 0, p); mouth.position.set(0, 3.9, 16.6); mouth.scale.set(1, 0.3, 1.3);
     for (const ex of [-0.7, 0.7]) mesh(new T3.SphereGeometry(0.28, 8, 6), new T3.MeshBasicMaterial({ color: 0x1a0f24 }), 0, p).position.set(ex, 3.8, 18); }
   // the dentist: a giant in a white coat, drilling away
-  boxMesh(lB(10, 18, 6, 14, 10, { name: 'Dentist' }), toon(0xffffff), 0.1);
+  for (const [z0, z1] of [[6.6, 9.4], [10.6, 13.4]]) boxMesh(lB(12.4, 15.6, z0, z1, 9.5, { name: "Dentist's Leg" }), toon(0x3b5b92), 0.08);
+  const dentFeet = [[11.2, 8], [11.2, 12]].map(([fx, fz]) => { const f = prop(new T3.BoxGeometry(3.4, 1.1, 2.6), toon(0x39415c), fx + 1.2, 0.55, fz, 0, 0, 0, 0.06); f.userData.ghostOK = true; return { m: f, x: fx, z: fz, lift: 0 }; });
   { const d = group(14, 10, 10); d.userData.ghostOK = true; const coat = toon(0xffffff), skinD = toon(0xc68642), mask = toon(0x9fd8ff);
     mesh(new T3.BoxGeometry(8.4, 9, 6.4), coat, 0.1, d).position.y = 4.5; const head = new T3.Group(); d.add(head); head.position.y = 11;
     mesh(new T3.SphereGeometry(2.4, 18, 14), skinD, 0.08, head); mesh(new T3.BoxGeometry(3.6, 1.6, 0.6), mask, 0.04, head).position.set(0, -0.6, 2.2); const mir = mesh(new T3.CylinderGeometry(0.9, 0.9, 0.2, 16), toon(0xdfe8f1), 0.03, head); mir.position.set(0, 1.6, 2); mir.rotation.x = Math.PI / 2;
@@ -976,7 +977,26 @@ let crownMesh = null;
     const arm = new T3.Group(); d.add(arm); arm.position.set(-3.4, 7.6, 2); const fore = mesh(new T3.BoxGeometry(1.4, 1.4, 8), coat, 0.06, arm); fore.position.z = 3.6; const hnd = mesh(new T3.SphereGeometry(0.9, 10, 8), toon(0xb8e0ff), 0.04, arm); hnd.position.z = 7.8;
     const drill = mesh(new T3.CylinderGeometry(0.25, 0.4, 4, 8), steelD, 0.03, arm); drill.position.set(0, -1.2, 8.4); drill.rotation.x = 0.6;
     arm.rotation.y = -Math.PI / 2 + 0.5;
-    lMover((dt, t) => { arm.rotation.x = -0.25 + Math.sin(t * 1.3) * 0.08; drill.rotation.y = t * 40; head.rotation.x = Math.sin(t * 0.7) * 0.08 + 0.2; }); }
+    lMover((dt, t) => { arm.rotation.x = -0.25 + Math.sin(t * 1.3) * 0.08; drill.rotation.y = t * 40; head.rotation.x = Math.sin(t * 0.7) * 0.08 + 0.2;
+      const cine = pl.st === 'grind' && pl.rail && pl.rail.cine; d.userData.hunch = lerp(d.userData.hunch || 0.22, cine ? 0.55 : 0.22, Math.min(1, dt * 2)); d.rotation.z = d.userData.hunch + Math.sin(t * 0.9) * 0.03;
+      dentFeet.forEach((f, i) => { const ph = (t * 0.45 + i * 0.5) % 1; f.lift = ph < 0.18 ? Math.sin(ph / 0.18 * Math.PI) * 1.6 : 0; f.m.position.y = 0.55 + f.lift; }); }); }
+  for (const f of dentFeet) lHazard({ why: 'Stomped', r: 1.5, pos: () => [f.x + ox, 0.5 + f.lift, f.z + oz] });
+  // the dentist's assistant: walks back and forth across the room carrying a tray. Big feet, no looking down.
+  const AST = { x: 0, z: -14, feet: [[0, 0, 0], [0, 0, 0]] };
+  { const a = group(0, 0, -14); a.userData.ghostOK = true; const scrubs = toon(0x5fbf9a), skinA2 = toon(0x8d5524), hips = [];
+    for (const sx of [-1.5, 1.5]) { const hip = new T3.Group(); a.add(hip); hip.position.set(sx, 9, 0); mesh(new T3.BoxGeometry(1.9, 8.4, 1.9), scrubs, 0.06, hip).position.y = -4.2; const ft = mesh(new T3.BoxGeometry(2.2, 1.1, 3.4), toon(0xffffff), 0.05, hip); ft.position.set(0, -8.5, 0.7); hips.push(hip); }
+    mesh(new T3.BoxGeometry(5.6, 8, 3.6), scrubs, 0.08, a).position.y = 13; const hd = mesh(new T3.SphereGeometry(2, 16, 12), skinA2, 0.08, a); hd.position.y = 19.2; const cap = mesh(new T3.SphereGeometry(2.1, 16, 8, 0, TAU, 0, Math.PI / 2), scrubs, 0.04, a); cap.position.y = 19.5;
+    mesh(new T3.BoxGeometry(1.6, 1, 0.6), toon(0x9fd8ff), 0.03, a).position.set(0, 18.6, 1.9);
+    for (const sx of [-3.2, 3.2]) { const ar = mesh(new T3.BoxGeometry(1.1, 1.1, 5), skinA2, 0.05, a); ar.position.set(sx, 14, 2.2); }
+    mesh(new T3.BoxGeometry(7.4, 0.4, 3.4), toon(0xc9d6e3), 0.05, a).position.set(0, 14.6, 4.6); for (let i = 0; i < 4; i++) mesh(new T3.BoxGeometry(0.3, 0.3, 2.4), toon(0x9aa7b5), 0, a).position.set(-2.4 + i * 1.6, 15, 4.6);
+    lMover((dt, t) => {
+      const per = 26, k = (t % per) / per, tri = k < 0.5 ? k * 2 : 2 - k * 2, x = -22 + 48 * (tri < 0.04 ? 0 : tri > 0.96 ? 1 : (tri - 0.04) / 0.92), dir = k < 0.5 ? 1 : -1, turning = tri < 0.04 || tri > 0.96;
+      AST.x = x; a.position.x = x + ox; a.rotation.y = lerp(a.rotation.y, dir > 0 ? Math.PI / 2 : -Math.PI / 2, Math.min(1, dt * 3));
+      const w = t * 2.9; hips.forEach((h, i) => { const sw = turning ? 0 : Math.sin(w + i * Math.PI); h.rotation.x = -sw * 0.42; const lift = turning ? 0 : Math.max(0, Math.cos(w + i * Math.PI)) * 1.3; AST.feet[i] = [x + dir * sw * 3.4 + ox, 0.55 + lift, -14 + (i ? 1.5 : -1.5) * dir + oz]; });
+      a.position.y = turning ? 0 : Math.abs(Math.sin(w)) * 0.25;
+      for (const tf of TEEF) for (const f of AST.feet) if (f[1] < 1 && Math.hypot(tf.x - f[0], tf.z - f[2]) < 1.8 && tf.y < 1 && tf.st !== 'down' && tf.st !== 'throne') { tf.st = 'down'; tf.t = 0; tf.dur = 1.4; tf.vx = (tf.x - f[0]) * 3; tf.vz = (tf.z - f[2]) * 3; }
+    }); }
+  for (let i = 0; i < 2; i++) lHazard({ why: 'Stepped on', r: 1.6, pos: () => AST.feet[i] });
   // Floss Loop: an anti-grav ribbon of dental floss
   lTrack('Floss Loop', 120, t => {
     if (t < 0.15) { const k = t / 0.15; return [6 + 12 * k, 0, -30, 0, 1, 0]; }
@@ -1138,6 +1158,31 @@ for (let i = 0; i < LEVELS.length; i++) {
   const edgeMat = new T3.MeshBasicMaterial({ color: 0x1a0f24 });
   for (const [ex, ez, ew, ed] of [[(b[0] + b[1]) / 2, b[2], w, 0.45], [(b[0] + b[1]) / 2, b[3], w, 0.45], [b[0], (b[2] + b[3]) / 2, 0.45, d], [b[1], (b[2] + b[3]) / 2, 0.45, d]]) { const e = new T3.Mesh(new T3.BoxGeometry(ew, 0.28, ed), edgeMat); e.position.set(ex, 0.08, ez); e.userData.kuLevelFloor = i; scene.add(e); levelFloorMeshes.push(e); }
 }
+const lipMat = new T3.MeshBasicMaterial({ color: 0xff3df0 });
+function decorateLips() {
+  for (const s of activeShapes) {
+    if (s.lipChecked || (s.kind !== 'ramp' && s.kind !== 'rampz') || s.vert) continue; s.lipChecked = true;
+    const top = s.f(s.L); if (top < 0.9) continue;
+    if (s.kind === 'ramp') { const lx = s.dir > 0 ? s.xb : s.xa, zm = (s.z0 + s.z1) / 2; if (Hgt(lx + s.dir * 0.7, zm) > top - 0.8) continue; s.popLip = true; const m = new T3.Mesh(new T3.BoxGeometry(0.35, 0.1, s.z1 - s.z0), lipMat); m.position.set(lx - s.dir * 0.18, top + 0.03, zm); m.userData.lvl = s.lvl; scene.add(m); }
+    else { const lz = s.dir > 0 ? s.zb : s.za, xm = (s.x0 + s.x1) / 2; if (Hgt(xm, lz + s.dir * 0.7) > top - 0.8) continue; s.popLip = true; const m = new T3.Mesh(new T3.BoxGeometry(s.x1 - s.x0, 0.1, 0.35), lipMat); m.position.set(xm, top + 0.03, lz - s.dir * 0.18); m.userData.lvl = s.lvl; scene.add(m); }
+  }
+  for (const r of ACT.rails) {
+    if (r.lipChecked || r.base) continue; r.lipChecked = true; if (r.len < 3) continue;
+    for (const [end, sgn2, has] of [[r.b, 1, r.next], [r.a, -1, r.prev]]) {
+      if (has) continue; const bx = end[0] + r.u[0] * sgn2 * 0.7, bz = end[2] + r.u[2] * sgn2 * 0.7; if (end[1] - Hgt(bx, bz) < 2.5) continue;
+      if (sgn2 > 0) r.popB = true; else r.popA = true;
+      const th = (r.th || 0.13) + 0.035, m = new T3.Mesh(new T3.CylinderGeometry(th, th, 1.4, 10), lipMat), c = end.map((v, i) => v - r.u[i] * sgn2 * 0.7);
+      m.position.set(c[0], c[1], c[2]); m.quaternion.setFromUnitVectors(new T3.Vector3(0, 1, 0), new T3.Vector3(...r.u)); m.userData.lvl = r.lvl; scene.add(m);
+    }
+  }
+}
+function lipWindow() { // on a pink-lipped launch ramp, heading for the lip, close enough to time it
+  const s0 = hInfo(pl.x, pl.z)[1]; if (!s0 || !s0.popLip) return false; const [fx, fz] = fdir(pl.fa), sv = pl.v;
+  const d = s0.kind === 'ramp' ? (s0.dir > 0 ? s0.xb - pl.x : pl.x - s0.xa) : (s0.dir > 0 ? s0.zb - pl.z : pl.z - s0.za), toward = (s0.kind === 'ramp' ? fx : fz) * s0.dir * sgn(sv);
+  return toward > 0.4 && d <= Math.max(0.7, Math.abs(sv) * 0.17);
+}
+function railLipWindow() { const r = pl.rail; if (!r) return false; const fwd = pl.rv > 0, rem = fwd ? r.len - pl.rt : pl.rt; return (fwd ? r.popB : r.popA) && rem <= Math.max(0.7, Math.abs(pl.rv) * 0.18); }
+function lipPopFx() { flash('LIP POP!', '#ff3df0'); spark(pl.x, pl.y, pl.z, 16, 2, 3); SFX.chime(4); if (S.tutor) S.tutor.c.lip = (S.tutor.c.lip || 0) + 1; }
 function applyLevelVisibility() {
   const L = LEVELS[activeLevel], on = o => o.lvl === activeLevel;
   activeShapes = shapes.filter(on);
@@ -1155,6 +1200,7 @@ function applyLevelVisibility() {
   renderer.setClearColor(L.sky !== undefined ? L.sky : 0x2b1d4a);
   scene.fog.color.set(L.fog !== undefined ? L.fog : 0x3b2a5e); scene.fog.near = L.fogNear || 110; scene.fog.far = L.fogFar || 340;
   LETTERS = L.letters || [];
+  decorateLips();
 }
 function selectLevel(index) { activeLevel = clamp(Math.floor(index), 0, LEVELS.length - 1); applyLevelVisibility(); newRun(); snapRig = true; updateCam(0, true); }
 function runLevelPlayabilityCheck() {
@@ -1674,6 +1720,7 @@ function pDown(id, x, y) {
   const g = { id, x0: x, y0: y, x, y, t0: performance.now() / 1000, path: [[x, y]], done: false };
   if (showTrickHard()) { const t = trickHardGeom(); if (x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h) { settings.stuntSlow = true; saveSettings(); banner('STUNT SLOW-MO ON', 'Time slows once you start a trick', '#3df5ff'); return; } }
   if (pl.st === 'air' && pl.wallRide && inBtn(x, y) && !input.btn) { input.btn = { id, t0: clock }; return; }
+  if (pl.st === 'air' && clock - (pl.lipT || -9) < 0.15 && inBtn(x, y)) { pl.lipT = -9; pl.vy = Math.max(pl.vy, pl.vy * 0.5 + popV(1)); lipPopFx(); if (clock - focusEnd > 1.2) startFocus(pl.vy); if (pl.air) pl.air.tier = 2, pl.air.tiny = false; return; }
   if (S.tutor && S.tutor.freeze === 'pick' && !(pl.st === 'air' && pl.air)) S.tutor.freeze = null;
   curTapId = id;
   if (pl.st === 'air' && airTap(x, y)) { curTapId = null; g.done = true; input.gestures.set(id, g); return; }
@@ -1813,12 +1860,13 @@ function endFocus() {
   if (!pl.showFocus) focusAudio(false);
 }
 function btnRelease() {
-  const held = clock - (pl.btnT0 || clock), ch = clamp(held / CHARGE_T, 0, 1), perfect = perfectRelease(held);
+  let held = clock - (pl.btnT0 || clock), ch = clamp(held / CHARGE_T, 0, 1), perfect = perfectRelease(held);
   { const s0 = st(); if (s0 && ch >= 0.85 && s0.focus.length < 400) s0.focus.push([+(held - CHARGE_T).toFixed(3), perfect ? 1 : 0]); }
-  if (pl.st === 'ground') jump(ch, perfect);
+  const lipOk = clock - focusEnd > 1.2;
+  if (pl.st === 'ground') { if (held < 0.32 && lipWindow()) { lipPopFx(); jump(1, lipOk); } else jump(ch, perfect); }
   else if (pl.st === 'track') { const k = pl.tk.k, f = trackFrame(k, pl.tk.s, TF), v = pl.tk.v, p = popV(ch) * 0.85; pl.tk = null; pl.trackE = null; pl.trackCd = 0.4; if (Math.abs(f.t.y) < 0.95) pl.fa = Math.atan2(f.t.x, f.t.z); pl.st = 'ground'; takeoff(f.t.x * v + f.u.x * p, f.t.y * v + f.u.y * p, f.t.z * v + f.u.z * p, null); SFX.pop(); if (perfect) startFocus(p); }
   else if (pl.st === 'air' && pl.wallRide) { const wr = pl.wallRide, p = popV(ch); if (wr.axis === 'x') pl.vx = wr.normal * 4.4; else pl.vz = wr.normal * 4.4; pl.vy = Math.max(pl.vy, p * 0.85 + 2); pl.wallRide = null; pl.wallE = null; flash('WALL JUMP', '#7cff6b'); SFX.pop(); if (perfect) startFocus(pl.vy); }
-  else if (pl.st === 'grind') { const r = pl.rail; pl.gEnd = 'jump'; endGrind(); pl.st = 'ground'; const p = popV(ch) * 0.8; takeoff(r.u[0] * pl.rv, p, r.u[2] * pl.rv, null); SFX.pop(); if (perfect) startFocus(p); }
+  else if (pl.st === 'grind') { const r = pl.rail, lip = held < 0.32 && railLipWindow(); pl.gEnd = 'jump'; endGrind(); pl.st = 'ground'; if (lip) { lipPopFx(); perfect = lipOk; } const p = popV(lip ? 1 : ch) * (lip ? 1 : 0.8); takeoff(r.u[0] * pl.rv, p, r.u[2] * pl.rv, null); SFX.pop(); if (perfect) startFocus(p); }
 }
 
 /* ================= air tricks ================= */
@@ -2085,6 +2133,7 @@ function jump(charge, perfect) {
   if (perfect) startFocus(pl.vy);
 }
 function takeoff(vx, vy, vz, shape) {
+  if (shape && shape.popLip) pl.lipT = clock;
   pl.st = 'air'; pl.vx = vx; pl.vy = vy; pl.vz = vz; pl.airT = 0; pl.y += 0.02; pl.spinQ = 0; pl.spinTot = 0; pl.launchShape = shape; pl.launchX = pl.x;
   pl.air = { queue: [], cur: null, chain: 0, start: null, lastQ: null, reps: 0, sp: null, tier: vy > 8.5 ? 2 : vy > 5.2 ? 1 : 0, promptT: performance.now() / 1000 };
   pl.air.tiny = airLeft() < AIR_TINY && !pl.wallRide;
@@ -2248,7 +2297,7 @@ function stepGrind(dt) {
   gbStep(dt); if (pl.st !== 'grind') return;
   if (pl.rt < 0 || pl.rt > r.len || Math.abs(pl.rv) < 1) {
     endGrind(); pl.st = 'ground';
-    takeoff(r.u[0] * pl.rv, 1.2, r.u[2] * pl.rv, null);
+    takeoff(r.u[0] * pl.rv, 1.2, r.u[2] * pl.rv, null); if (pl.rv > 0 ? r.popB : r.popA) pl.lipT = clock;
   }
 }
 function bail(why) {
@@ -2385,7 +2434,7 @@ const TUT = [
   { t: 'KICK + SPEED', b: 'Flick UP on the right half of the screen to kick. A longer, faster flick kicks harder. Kick again quickly to build FLOW (the green meter): more flow means bigger kicks and a higher top speed. Slopes speed you up going down and slow you going up. Prefer tapping? Turn on the KICK BUTTON in Settings > Controls.', task: 'Kick', key: 'kick' },
   { t: 'STEERING', b: 'Swipe SIDEWAYS to carve. Angled kick flicks also turn you, but anything inside the KICK DEAD ZONE kicks dead straight. In SPLIT swipe mode a STEER STRIP appears along the bottom: drag along it to turn, further = sharper, hold to keep turning. Settings > Controls has both strip styles (Anchor and Flip) and gyro steering.', task: 'Carve or steer', key: 'carve' },
   { t: '180s', b: 'Draw an upside-down U (swipe up, then back down) to swing round and ride back the way you came. Prefer a button? Turn on the 180 BUTTON in Settings > Controls.', task: 'Do a 180', key: 'turn' },
-  { t: 'JUMP + FOCUS', b: 'Hold JUMP with your left thumb to charge. The ring fills around the button: release the instant it flashes GOLD (it says NOW!) for FOCUS slow-mo and your biggest pop. Hold too long and you still jump, just without focus.', task: 'Trigger FOCUS', key: 'focus' },
+  { t: 'JUMP + FOCUS', b: 'Hold JUMP with your left thumb to charge. The ring fills around the button: release the instant it flashes GOLD (it says NOW!) for FOCUS slow-mo and your biggest pop. Hold too long and you still jump, just without focus. PINK LIPS on launch ramps and high rail ends: just TAP jump right at the edge for the same max pop and slow-mo.', task: 'Trigger FOCUS', key: 'focus' },
   { t: 'STUNTS', b: 'Hit the orange kicker and jump. The game will pause in the air and walk you through your first tricks.', task: 'Land 3 different special types', key: 'types' },
   { t: 'GRINDING', b: 'Drop onto a yellow rail to grind. Try the straight rail, the uphill rail up to the deck, and the ring on the left: it goes round forever, so practise your balance there. JUMP pops you off.', task: 'Start a grind', key: 'grind' },
   { t: 'WALL RIDES', b: 'GREEN CHEVRONS mark wall rides. Hit the orange kicker and jump into the wall at speed to stick to it.', task: 'Land a wall ride', key: 'wall' },
@@ -2544,6 +2593,12 @@ function travelAngle() {
 }
 const _cu = new T3.Vector3(0, 1, 0), _cl = new T3.Vector3(), _cp = new T3.Vector3();
 function updateCam(dt, snap) {
+  if (pl.st === 'grind' && pl.rail && pl.rail.cine) { // set-piece shot: pull way back and high
+    const c = pl.rail.cine, k = snap ? 1 : 1 - Math.exp(-dt * 2.2);
+    camS.x = lerp(camS.x, c.pos[0], k); camS.y = lerp(camS.y, c.pos[1], k); camS.z = lerp(camS.z, c.pos[2], k); camera.position.set(camS.x, camS.y, camS.z);
+    camera.up.set(0, 1, 0); _cu.set(0, 1, 0); camS.fov = lerp(camS.fov, 52, k); camera.fov = camS.fov; camera.updateProjectionMatrix();
+    camera.lookAt(lerp(c.look[0], pl.x, 0.4), lerp(c.look[1], pl.y, 0.4), lerp(c.look[2], pl.z, 0.4)); return;
+  }
   if (pl.st === 'track' && pl.tk) { // ride the ribbon: camera rolls with the surface, JSRF-style
     const f = trackFrame(pl.tk.k, pl.tk.s, TF), dist = 1.6 + clamp(pl.tk.v / 14, 0, 0.7);
     _cp.copy(f.p).addScaledVector(f.r, pl.tk.lat * 0.6).addScaledVector(f.t, -dist).addScaledVector(f.u, 1.0).addScaledVector(f.r, 0.35);
@@ -2675,6 +2730,7 @@ function drawHUD(dt) {
   if (pl.st !== 'air' || pl.wallRide) {
     const B = btnGeom(), held = !!input.btn, ch = held ? clamp((clock - (pl.btnT0 || clock)) / CHARGE_T, 0, 1) : 0;
     const hd = held ? clock - (pl.btnT0 || clock) : 0, cd = clock - focusEnd < FOCUS_CD, inWin = held && !cd && hd >= CHARGE_T && hd <= CHARGE_T + FOCUS_PERF, over = held && hd > CHARGE_T + FOCUS_PERF;
+    const lipLive = (pl.st === 'ground' && lipWindow()) || (pl.st === 'grind' && railLipWindow()); if (lipLive) { ctx.beginPath(); ctx.arc(B.x, B.y, B.r * 1.3, 0, TAU); ctx.lineWidth = 6 * u; ctx.strokeStyle = '#ff3df0'; ctx.stroke(); txt('TAP!', B.x, B.y - B.r - 14 * u, 15 * u, '#ff3df0', 'center'); }
     ctx.beginPath(); ctx.arc(B.x, B.y, B.r * (held ? 0.92 : 1), 0, TAU); ctx.fillStyle = inWin ? '#ffd23fee' : held ? '#ff3d7fcc' : '#ff3d7f88'; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = OUT; ctx.stroke();
     if (ch > 0) { ctx.beginPath(); ctx.arc(B.x, B.y, B.r + 7 * u, -Math.PI / 2, -Math.PI / 2 + TAU * ch); ctx.lineWidth = 7 * u; ctx.strokeStyle = inWin ? '#ffd23f' : over ? '#ffffff' : '#3df5ff'; ctx.stroke(); }
     if (inWin) { const k = (hd - CHARGE_T) / FOCUS_PERF; ctx.globalAlpha = 1 - k; ctx.beginPath(); ctx.arc(B.x, B.y, B.r * (1.25 + k * 0.8), 0, TAU); ctx.lineWidth = 6 * u; ctx.strokeStyle = '#ffd23f'; ctx.stroke(); ctx.globalAlpha = 1; }
@@ -2934,6 +2990,6 @@ function render(dt) {
 function frame(ts) { const now = ts / 1000, dt = Math.min(0.05, now - (last || now)); last = now; tick(dt); render(dt); requestAnimationFrame(frame); }
 
 newRun(); snapRig = true;
-window.KU = { levels: LEVELS, ACT, TRACKS, RAILS, Hgt: (x, z) => Hgt(x, z), trackFrame, TF, levelStep, groundSwipe, drawPrompts, get settingsRef() { return settings; }, get renderer() { return renderer; }, get activeLevel(){return activeLevel;}, selectLevel, applyLevelVisibility, runLevelPlayabilityCheck, celebrate, updateHand, HAND, EXTRA, fingerF, fingerB, poseDigit, beatOff, gyro, settings, setGyroEnabled, calibrateGyro, onDeviceOrientation, onDeviceMotion, runGeometryCheck, exportStats, statsSummary, get clock() { return clock; }, get stuntK() { return stuntK; }, offerFor, quadCentre, gbFeed, perfectRelease, get tscale() { return tscale; }, get S() { return S; }, get pl() { return pl; }, get mode() { return mode; }, set mode(m) { mode = m; }, input, tick, render, startGame, airTap, airSwipe, doKick, jump, groundSwipe, pDown, pMove, pUp, Hgt, TREE, camera, renderer, updateCam, syncRig, btnRelease, step, scene, applyPose, ANIM, get lastPose() { return lastPose; } };
+window.KU = { levels: LEVELS, ACT, TRACKS, RAILS, Hgt: (x, z) => Hgt(x, z), trackFrame, TF, levelStep, groundSwipe, drawPrompts, get settingsRef() { return settings; }, get renderer() { return renderer; }, get activeLevel(){return activeLevel;}, selectLevel, applyLevelVisibility, runLevelPlayabilityCheck, celebrate, updateHand, HAND, EXTRA, fingerF, fingerB, poseDigit, beatOff, gyro, settings, setGyroEnabled, calibrateGyro, onDeviceOrientation, onDeviceMotion, runGeometryCheck, exportStats, lipWindow, statsSummary, get clock() { return clock; }, get stuntK() { return stuntK; }, offerFor, quadCentre, gbFeed, perfectRelease, get tscale() { return tscale; }, get S() { return S; }, get pl() { return pl; }, get mode() { return mode; }, set mode(m) { mode = m; }, input, tick, render, startGame, airTap, airSwipe, doKick, jump, groundSwipe, pDown, pMove, pUp, Hgt, TREE, camera, renderer, updateCam, syncRig, btnRelease, step, scene, applyPose, ANIM, get lastPose() { return lastPose; } };
 if (!window.KU_TEST) { requestAnimationFrame(frame); if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('30px Bangers'), document.fonts.load('30px Marker')]).then(() => { buildLetters(); }).catch(() => {}); }
 })();

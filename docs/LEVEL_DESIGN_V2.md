@@ -16,6 +16,7 @@ read as coloured boxes. Those levels are retired; the Bathroom stays as the tuto
 | Launch | Round pad with a ring target | Fires you along a fixed arc |
 | Danger | Red / red cone | Turrets, the pinball, the snake's head. Since v0.25 hazards KNOCK (combo lost, speed cut, 3 s invulnerable) instead of bailing; the turret needs 1.1 s of continuous line of sight, beeps and thickens its beam as it charges, then reboots for 5 s |
 | Secret | Subtle sparkle + off-colour panel | Never on the main loop; rewards curiosity |
+| Tap-pop lip | Hot-pink strip on a ramp lip / pink last stretch of a rail | Tap JUMP right at the edge (or within 0.15 s after leaving it) for a max-height pop with slow-mo, no charging. Auto-applied to launch ramps (drop beyond the lip) and rail ends 2.5+ above the ground |
 
 **Prop honesty.** A prop is built to its real silhouette first (tube, coil, flipper, suit), then a rideable surface is
 fitted under it. If a player can't name the object in one second, it's redesigned.
@@ -93,6 +94,8 @@ track, the wireform ramps are long looping grinds. The actual steel ball still r
   Stranded Teefies on the table, counter and both cabinets flee you and only jump off when cornered (or bowled).
 - **King Teefy**: when every Teefy is on the floor, the compartment beside cabinet B opens. Knock the King off and his toothbrush-head crown goes on
   your hand; every Teefy then follows at a distance, bows when you stop, dives out of your path, and only trips you by accident.
+- The dentist (stomping, tapping feet) and his assistant (walks the length of the room) are hazards at foot level; the assistant also flattens Teefies.
+- Grinding the lamp cuts to a high, wide shot of the dentist hunched over his patient.
 - Floss Loop (anti-grav), letters T-E-E-F-Y, secrets behind the dentist and on cabinet B's top shelf.
 
 ## 3. Controls, stunts and feel (v0.22 pass)
