@@ -278,7 +278,15 @@ function rampMesh(s, mat, th, steps) {
   if (s.dir > 0) m.position.set(s.xa, 0, s.z0); else { m.rotation.y = Math.PI; m.position.set(s.xb, 0, s.z1); }
   return m;
 }
-function boxMesh(s, mat, th) { const m = mesh(new T3.BoxGeometry(s.x1 - s.x0, s.h, s.z1 - s.z0), mat, th); m.position.set((s.x0 + s.x1) / 2, s.h / 2, (s.z0 + s.z1) / 2); return m; }
+var aoTex = null, aoMat = null;
+function aoDecal(x0, x1, z0, z1, pad) { // soft contact shadow so boxes sit on the floor instead of floating
+  if (!aoTex) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 64, 64); g.filter = 'blur(7px)'; g.fillStyle = '#fff'; g.fillRect(14, 14, 36, 36); aoTex = new T3.CanvasTexture(c); aoMat = new T3.MeshBasicMaterial({ map: aoTex, color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); aoMat.alphaMap = aoTex; aoMat.map = null; }
+  pad = pad || 1.4; const w = x1 - x0 + pad * 2, d = z1 - z0 + pad * 2, k = 64 / 36;
+  const m = new T3.Mesh(new T3.PlaneGeometry(w * 1, d * 1), aoMat); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, 0.03, (z0 + z1) / 2); m.scale.set(1, 1, 1); m.userData.lvl = BUILD_LVL; m.userData.ghostOK = true; m.renderOrder = 1; scene.add(m);
+  // the texture's dark core covers the middle 36/64 of the quad, so stretch the quad so the core matches the footprint plus a little bleed
+  m.geometry = new T3.PlaneGeometry((x1 - x0) * k + pad, (z1 - z0) * k + pad); return m;
+}
+function boxMesh(s, mat, th) { const m = mesh(new T3.BoxGeometry(s.x1 - s.x0, s.h, s.z1 - s.z0), mat, th); m.position.set((s.x0 + s.x1) / 2, s.h / 2, (s.z0 + s.z1) / 2); if (!s.noAO && s.h > 0.25 && BUILD_LVL > 0) aoDecal(s.x0, s.x1, s.z0, s.z1, 0.6); return m; }
 const towelTex = texStripe('#ff8c42', '#ffd23f', 8); towelTex.repeat.set(6, 1);
 boxMesh(HAMPER, toon(0xffffff, texWicker), 0.12);
 { const lid = mesh(new T3.BoxGeometry(13.6, 0.5, 14.6), toon(0xa86a35), 0.1); lid.position.set(-50.5, 7.76, 35); }
@@ -563,7 +571,10 @@ function closeLevel(def) { finishLetters(def); endLevel(); }
   const def = levelDef({ name: 'Deck Park', hook: 'Real park, deck scale: bowl, halfpipe, spine, stairs, loop.', b: [-72, 72, -56, 56], s: [-60, -4, Math.PI / 2], color: 0xa9adb3, sky: 0x86c5f4, fog: 0xbfe3ff, fogNear: 140, fogFar: 420, word: 'DECKS' }, 400, 0);
   const conc = noiseTex('#c4c8cd', ['#b3b8be', '#d6d9dd', '#a9aeb5'], 500, 1, 1, (g, w, h) => { g.strokeStyle = '#8e949c'; g.lineWidth = 2; g.strokeRect(0, 0, w, h); });
   const concM = toon(0xffffff, conc), concDark = toon(0x9da3ab, conc), poolM = toon(0x9fd8f0, conc), steel = toon(0x5d6b7a);
-  prop(new T3.PlaneGeometry(144, 112), toon(0xffffff, noiseTex('#b9bdc2', ['#aab0b6', '#c9ccd0'], 400, 18, 14, (g, w, h) => { g.strokeStyle = '#8e949c'; g.lineWidth = 2; g.strokeRect(0, 0, w, h); })), 0, 0.01, 0, -Math.PI / 2, 0, 0, 0);
+  prop(new T3.PlaneGeometry(144, 112), toon(0xffffff, canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#b4b9bf'; g.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { g.fillStyle = ['#a6acb3', '#c3c7cc', '#9ea4ab', '#cdd0d4'][i % 4]; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 3); }
+    for (let i = 0; i < 5; i++) { const gr = g.createRadialGradient(0, 0, 2, 0, 0, 40); gr.addColorStop(0, 'rgba(70,74,82,0.28)'); gr.addColorStop(1, 'rgba(70,74,82,0)'); g.save(); g.translate(Math.random() * w, Math.random() * h); g.scale(1.6, 0.8); g.fillStyle = gr; g.fillRect(-40, -40, 80, 80); g.restore(); }
+    g.strokeStyle = '#7d838b'; g.lineWidth = 3; g.strokeRect(0, 0, w, h); g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
+    g.strokeStyle = 'rgba(90,95,102,0.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(40, 30); g.lineTo(58, 52); g.lineTo(52, 75); g.moveTo(180, 150); g.lineTo(196, 170); g.stroke(); }, 9, 7)), 0, 0.01, 0, -Math.PI / 2, 0, 0, 0).material.color.set(0xa4a9b0);
   // plaza: manual pad + low ledges (all ollie-able, coping on every edge)
   const pad = lB(-6, 6, -3, 3, 0.3, { name: 'Manual Pad' }); boxMesh(pad, concDark, 0.05); lRail('Manual Pad Coping', [-6, 0.34, 3], [6, 0.34, 3], { noLegs: true, th: 0.09 });
   for (const [x0, x1, z0, z1] of [[-16, -9, 7, 9], [10, 17, -11, -9]]) { const L = lB(x0, x1, z0, z1, 1.0, { name: 'Ledge' }); boxMesh(L, concDark, 0.06); lRail('Ledge Coping', [x0, 1.05, (z0 + z1) / 2], [x1, 1.05, (z0 + z1) / 2], { noLegs: true, th: 0.1 }); }
@@ -715,8 +726,9 @@ function closeLevel(def) { finishLetters(def); endLevel(); }
   const def = levelDef({ name: 'Test Chamber 09', hook: 'Hub + three test wings, portals, gel, and a laser turret.', b: [-70, 70, -50, 50], s: [-16, 0, Math.PI / 2], color: 0xe8ecf1, sky: 0x1b1e25, fog: 0x2a2f38, fogNear: 100, fogFar: 300, word: 'TESTS' }, 1000, 0);
   const panel = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#eef1f5'; g.fillRect(0, 0, w, h); g.strokeStyle = '#b9c1cc'; g.lineWidth = 3; g.strokeRect(2, 2, 60, 60); g.strokeRect(66, 2, 60, 60); g.strokeRect(2, 66, 60, 60); g.strokeRect(66, 66, 60, 60); }, 1, 1);
   const panelM = toon(0xffffff, panel), darkT = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#3a404b'; g.fillRect(0, 0, w, h); g.strokeStyle = '#272c34'; g.lineWidth = 3; g.strokeRect(2, 2, 60, 28); g.strokeRect(2, 34, 60, 28); }, 1, 1), darkM = toon(0xffffff, darkT);
-  const fl = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#eef1f5'; g.fillRect(0, 0, w, h); g.strokeStyle = '#c4cad3'; g.lineWidth = 3; g.strokeRect(1, 1, 126, 126); }, 35, 25);
-  prop(new T3.PlaneGeometry(140, 100), toon(0xffffff, fl), 0, 0.01, 0, -Math.PI / 2, 0, 0, 0);
+  const fl = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#e4e8ee'; g.fillRect(0, 0, w, h); g.fillStyle = '#d5dae2'; g.fillRect(128, 0, 128, 128); g.fillRect(0, 128, 128, 128); g.strokeStyle = '#9aa3b0'; g.lineWidth = 4; for (const o of [2, 130]) for (const q of [2, 130]) g.strokeRect(o, q, 124, 124);
+    g.fillStyle = '#9aa3b0'; for (const [x, y] of [[10, 10], [118, 10], [10, 118], [118, 118], [138, 138], [246, 138], [138, 246], [246, 246], [138, 10], [246, 10], [10, 138], [10, 246]]) { g.beginPath(); g.arc(x, y, 3, 0, TAU); g.fill(); } }, 17.5, 12.5);
+  prop(new T3.PlaneGeometry(140, 100), toon(0xc2c8d0, fl), 0, 0.01, 0, -Math.PI / 2, 0, 0, 0);
   const wallBox = (x0, x1, z0, z1, h) => { const s = lB(x0, x1, z0, z1, h, { name: 'Chamber Wall' }); const m = boxMesh(s, darkM, 0.06); return s; };
   // dividers with doorways: west / east walls run full depth; north / south close the hub
   wallBox(-25, -24, -50, -6, 14); wallBox(-25, -24, 6, 50, 14); wallBox(24, 25, -50, -6, 14); wallBox(24, 25, 6, 50, 14);
@@ -801,17 +813,77 @@ function closeLevel(def) { finishLetters(def); endLevel(); }
   // the snake: a coil of rollers; its head is the hazard
   const coil = []; for (let i = 0; i <= 64; i++) { const a = i / 64 * 4 * Math.PI, r = 4 + 10 * i / 64; coil.push([34 + Math.cos(a) * r, -10 + Math.sin(a) * r]); }
   coil.push([48 + 0, -14 + 2], [46, -20]);
-  const cs = lTube(coil, 2.6, 1.6, { name: 'Snake Coil' }); surfMesh(cs, 17, 51, -27, 7, 0.7, toon(0xcaa86c, sand));
-  const curve = new T3.CatmullRomCurve3(coil.map(p => new T3.Vector3(p[0] + OX, 0.95, p[1] + OZ)));
-  const scaleT = canvasTex(128, 64, (g, w, h) => { g.fillStyle = '#c9a15a'; g.fillRect(0, 0, w, h); g.fillStyle = '#6b4a2b'; for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(10 + i * 22, 32 + (i % 2 ? 10 : -10), 9, 13, 0.4, 0, TAU); g.fill(); } g.fillStyle = '#f0dcae'; g.fillRect(0, 60, w, 4); }, 40, 1);
-  mesh(new T3.TubeGeometry(curve, 260, 0.95, 10, false), toon(0xffffff, scaleT), 0.06);
-  const sh = new T3.Group(); sh.userData.lvl = BUILD_LVL; sh.userData.ghostOK = true; scene.add(sh); sh.position.set(46 + OX, 1.6, -20 + OZ);
-  const hd = mesh(new T3.SphereGeometry(1.6, 16, 12), toon(0xc9a15a, scaleT), 0.06, sh); hd.scale.set(1.3, 0.8, 1.6);
-  for (const ex of [-0.9, 0.9]) { const e = mesh(new T3.SphereGeometry(0.35, 10, 8), new T3.MeshBasicMaterial({ color: 0x1a0f24 }), 0, sh); e.position.set(ex, 0.4, 1.5); }
-  const tongue = mesh(new T3.BoxGeometry(0.12, 0.05, 1.6), new T3.MeshBasicMaterial({ color: 0xff3d5a }), 0, sh); tongue.position.set(0, -0.1, 2.6);
-  const snake = { strike: 0 };
-  lMover((dt, t) => { snake.strike = Math.max(0, snake.strike - dt); const k = snake.strike > 0 ? Math.sin(Math.PI * (1 - snake.strike / 0.5)) : 0; sh.rotation.y = Math.PI * 1.1 + Math.sin(t * 0.25) * 0.5; sh.position.y = 1.6 + Math.sin(t * 0.7) * 0.15 + k * 1.2; const fw = k * 2.5; sh.position.x = 46 + ox + Math.sin(sh.rotation.y) * fw; sh.position.z = -20 + oz + Math.cos(sh.rotation.y) * fw; tongue.visible = (t % 3) < 0.35; tongue.scale.z = 0.5 + Math.abs(Math.sin(t * 30)) * 0.6; });
-  lHazard({ why: 'Snake bite', r: 1.5, pos: () => [sh.position.x, sh.position.y, sh.position.z], onHit: () => { snake.strike = 0.5; } });
+  const cs = lTube(coil, 2.6, 1.6, { name: 'Snake Coil' }); surfMesh(cs, 17, 51, -27, 7, 0.4, sandM).position.y -= 0.12;
+  // the snake: a ball python coiled in the sand. The body sits exactly on the roller you ride (top at ~1.6); the head rises on a neck,
+  // watches you, and telegraphs a strike (pulls back, then lunges) if you get close in front of it
+  const pyT = canvasTex(256, 64, (g, w, h) => {
+    g.fillStyle = '#efdcaa'; g.fillRect(0, 0, w, h); g.fillStyle = '#c4954c'; g.fillRect(0, h * 0.18, w, h * 0.64);
+    for (let i = 0; i < 4; i++) { const x = i * 64 + 18; g.fillStyle = '#3a2414'; g.beginPath(); g.ellipse(x, h / 2, 24, h * 0.3, 0, 0, TAU); g.fill(); g.beginPath(); g.ellipse(x + 34, h / 2 + (i % 2 ? 9 : -9), 9, 7, 0.5, 0, TAU); g.fill(); g.fillStyle = '#e8c27a'; g.beginPath(); g.ellipse(x, h / 2, 9, 5, 0, 0, TAU); g.fill(); }
+    g.strokeStyle = 'rgba(40,20,5,0.18)'; g.lineWidth = 1; for (let x = -h; x < w; x += 7) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + h, h); g.stroke(); g.beginPath(); g.moveTo(x + h, 0); g.lineTo(x, h); g.stroke(); }
+  }, 1, 1);
+  const pyM = toon(0xffffff, pyT);
+  const ccurve = new T3.CatmullRomCurve3(coil.map(p => new T3.Vector3(p[0] + OX, 0, p[1] + OZ))), cpts = ccurve.getSpacedPoints(320);
+  const RB = 1.35, rFn = u => u < 0.09 ? RB * (0.22 + 0.78 * Math.sin(Math.PI / 2 * u / 0.09)) : u > 0.95 ? RB * (1 - 0.15 * (u - 0.95) / 0.05) : RB, yFn = r => 0.3 * r / RB;
+  { const n = cpts.length, RS = 14, pos = [], uv = [], idx = []; let acc = 0; const Ls = [0]; for (let i = 1; i < n; i++) { acc += cpts[i].distanceTo(cpts[i - 1]); Ls.push(acc); }
+    for (let i = 0; i < n; i++) { const p0 = cpts[Math.max(0, i - 1)], p1 = cpts[Math.min(n - 1, i + 1)], tx = p1.x - p0.x, tz = p1.z - p0.z, tl = Math.hypot(tx, tz) || 1, sx = tz / tl, sz = -tx / tl, u = Ls[i] / acc, r = rFn(u), cy = yFn(r);
+      for (let j = 0; j <= RS; j++) { const th = j / RS * TAU, c = Math.cos(th), sn = Math.sin(th); pos.push(cpts[i].x + sx * sn * r, cy - c * r, cpts[i].z + sz * sn * r); uv.push(Ls[i] / 15, j / RS); } }
+    for (let i = 0; i < n - 1; i++) for (let j = 0; j < RS; j++) { const q = i * (RS + 1) + j, w2 = q + RS + 1; idx.push(q, q + 1, w2, w2, q + 1, w2 + 1); }
+    const bg = new T3.BufferGeometry(); bg.setAttribute('position', new T3.Float32BufferAttribute(pos, 3)); bg.setAttribute('uv', new T3.Float32BufferAttribute(uv, 2)); bg.setIndex(idx); bg.computeVertexNormals();
+    mesh(bg, pyM, 0.06).userData.ghostOK = true; }
+  // shared vertex-coloured sphere for the neck (dark back, tan flanks, cream belly)
+  const vtoon = () => { const m = toon(0xffffff); m.vertexColors = true; return m; };
+  // head: a deformed sphere, wide at the jaw, narrow flat snout, striped like a ball python
+  const HW = 1.5, HH = 1.15, HL = 2.5;
+  const headShape = (x, y, z) => { const w = z > 0 ? 1 - 0.55 * z * z : 1 - 0.12 * z * z; return [x * w * HW, y * (y > 0 ? 0.62 : 0.5) * (z > 0 ? 1 - 0.25 * z : 1) * HH, z * HL]; };
+  const headG = new T3.SphereGeometry(1, 28, 18); { const p = headG.attributes.position, c = [], col = new T3.Color();
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      col.set(y > 0.42 ? 0x4a2e19 : y > 0.24 ? 0xe2bf7c : y > 0.04 ? 0x3a2414 : (y > -0.06 && z > -0.55) ? 0x24150b : 0xf1e3bd); c.push(col.r, col.g, col.b);
+      const q = headShape(x, y, z); p.setXYZ(i, q[0], q[1], q[2]); }
+    headG.setAttribute('color', new T3.Float32BufferAttribute(c, 3)); headG.computeVertexNormals(); }
+  const sh = new T3.Group(); sh.userData.lvl = BUILD_LVL; sh.userData.ghostOK = true; scene.add(sh);
+  mesh(headG, vtoon(), 0.07, sh);
+  const onHead = (x, y, z, out) => { const l = Math.hypot(x, y, z); const q = headShape(x / l, y / l, z / l); const n = new T3.Vector3(q[0], q[1], q[2]); return n.multiplyScalar(1 + (out || 0) / n.length()); };
+  const eyeM = new T3.MeshBasicMaterial({ color: 0xffb627 }), blk = new T3.MeshBasicMaterial({ color: 0x0d0805 }), wht = new T3.MeshBasicMaterial({ color: 0xffffff });
+  for (const sx of [-1, 1]) {
+    const ep = onHead(0.82 * sx, 0.24, 0.5, -0.06), e = mesh(new T3.SphereGeometry(0.34, 14, 10), eyeM, 0.03, sh); e.position.copy(ep);
+    const pu = mesh(new T3.BoxGeometry(0.05, 0.4, 0.07), blk, 0, sh); pu.position.copy(onHead(0.82 * sx, 0.24, 0.5, 0.27)); pu.lookAt(pu.position.clone().multiplyScalar(2)); pu.rotation.z += 0; 
+    const gl = mesh(new T3.SphereGeometry(0.07, 6, 5), wht, 0, sh); gl.position.copy(onHead(0.8 * sx, 0.34, 0.6, 0.3));
+    const br = mesh(new T3.SphereGeometry(0.42, 10, 6), toon(0x3a2414), 0.03, sh); br.position.copy(onHead(0.7 * sx, 0.5, 0.45, -0.12)); br.scale.set(1, 0.35, 1.3); br.rotation.y = sx * 0.3;
+    const no = mesh(new T3.SphereGeometry(0.09, 6, 5), blk, 0, sh); no.position.copy(onHead(0.22 * sx, 0.32, 0.93, 0.02));
+  }
+  const tongue = new T3.Group(); sh.add(tongue); tongue.position.copy(onHead(0, -0.05, 1, -0.1)); const tgM = new T3.MeshBasicMaterial({ color: 0xe8203f });
+  mesh(new T3.BoxGeometry(0.11, 0.05, 1.1), tgM, 0, tongue).position.z = 0.55;
+  for (const sx of [-1, 1]) { const pr = mesh(new T3.BoxGeometry(0.08, 0.04, 0.55), tgM, 0, tongue); pr.position.set(sx * 0.1, 0, 1.3); pr.rotation.y = sx * 0.38; }
+  // neck: a smooth tube rebuilt in place every frame along a bezier (outline shares the geometry, so it follows)
+  const NR = 16, NS = 14, neckGeo = new T3.BufferGeometry(); { const idx = [], uvn = []; for (let i = 0; i < NR; i++) for (let j = 0; j <= NS; j++) uvn.push(i * 0.036, j / NS); for (let i = 0; i < NR - 1; i++) for (let j = 0; j < NS; j++) { const q = i * (NS + 1) + j, w2 = q + NS + 1; idx.push(q, q + 1, w2, w2, q + 1, w2 + 1); }
+    neckGeo.setAttribute('position', new T3.Float32BufferAttribute(new Float32Array(NR * (NS + 1) * 3), 3)); neckGeo.setAttribute('uv', new T3.Float32BufferAttribute(uvn, 2)); neckGeo.setIndex(idx); }
+  const neckMesh = new T3.Mesh(neckGeo, pyM); neckMesh.add(new T3.Mesh(neckGeo, outlineMat(0.05))); neckMesh.userData.lvl = BUILD_LVL; neckMesh.userData.ghostOK = true; neckMesh.frustumCulled = false; neckMesh.children[0].frustumCulled = false; scene.add(neckMesh);
+  const nC = [], nT = new T3.Vector3(), nS = new T3.Vector3(), nU = new T3.Vector3(); for (let i = 0; i < NR; i++) nC.push(new T3.Vector3());
+  const endP = cpts[cpts.length - 1], prevP = cpts[cpts.length - 6], d0 = new T3.Vector3(endP.x - prevP.x, 0, endP.z - prevP.z).normalize();
+  const P0 = new T3.Vector3(endP.x, yFn(rFn(1)), endP.z), baseYaw = Math.atan2(d0.x, d0.z), restB = P0.clone().addScaledVector(d0, 6.2);
+  const SN = def.snake = { st: 'idle', t: 0, yaw: baseYaw, cd: 1 }, Hp = new T3.Vector3(), fw = new T3.Vector3(), P1 = new T3.Vector3(), P2 = new T3.Vector3(), P3 = new T3.Vector3(), bz3 = new T3.Vector3();
+  lMover((dt, t) => {
+    const dx = pl.x - restB.x, dz = pl.z - restB.z, d = Math.hypot(dx, dz), toP = Math.atan2(dx, dz);
+    const want = d < 22 && pl.y < 7 ? baseYaw + clamp(wrapA(toP - baseYaw), -1.0, 1.0) : baseYaw + Math.sin(t * 0.25) * 0.5;
+    SN.yaw += wrapA(want - SN.yaw) * Math.min(1, dt * (SN.st === 'strike' ? 0.5 : 2.2)); SN.cd -= dt;
+    if (SN.st === 'idle' && SN.cd <= 0 && d < 7.5 && Math.abs(wrapA(toP - SN.yaw)) < 0.55 && pl.y < 4.5 && pl.st !== 'bail') { SN.st = 'coil'; SN.t = 0; }
+    let ext = 0, lift = 0; SN.t += dt;
+    if (SN.st === 'coil') { const k = Math.min(1, SN.t / 0.5); ext = -1.3 * k; lift = 0.6 * k; if (SN.t > 0.5) { SN.st = 'strike'; SN.t = 0; SFX.hiss(); } }
+    else if (SN.st === 'strike') { const k = Math.min(1, SN.t / 0.2); ext = -1.3 + 4.9 * k; lift = 0.6 - 1.6 * k; if (SN.t > 0.55) { SN.st = 'back'; SN.t = 0; } }
+    else if (SN.st === 'back') { const k = Math.min(1, SN.t / 0.8), e = k * k * (3 - 2 * k); ext = 3.6 * (1 - e); lift = -1.0 * (1 - e); if (k >= 1) { SN.st = 'idle'; SN.cd = 2.2; } }
+    fw.set(Math.sin(SN.yaw), 0, Math.cos(SN.yaw));
+    Hp.copy(restB).addScaledVector(fw, ext); Hp.y = 2.5 + Math.sin(t * 0.9) * 0.15 + lift;
+    sh.position.copy(Hp); sh.rotation.set(SN.st === 'coil' ? -0.25 : SN.st === 'strike' ? 0.15 : Math.sin(t * 0.6) * 0.05, SN.yaw, 0);
+    // neck: cubic bezier from the coil end to the back of the skull
+    P1.copy(P0).addScaledVector(d0, 2.8); P3.copy(Hp).addScaledVector(fw, -1.9); P3.y -= 0.25; P2.copy(P3).addScaledVector(fw, -2.4); P2.y -= 0.5;
+    for (let i = 0; i < NR; i++) { const u = i / (NR - 1), a = 1 - u; nC[i].set(0, 0, 0).addScaledVector(P0, a * a * a).addScaledVector(P1, 3 * a * a * u).addScaledVector(P2, 3 * a * u * u).addScaledVector(P3, u * u * u); }
+    const np = neckGeo.attributes.position;
+    for (let i = 0; i < NR; i++) { nT.subVectors(nC[Math.min(NR - 1, i + 1)], nC[Math.max(0, i - 1)]).normalize(); nS.set(nT.z, 0, -nT.x); if (nS.lengthSq() < 1e-4) nS.set(1, 0, 0); nS.normalize(); nU.crossVectors(nT, nS);
+      const r = lerp(rFn(1), 1.05, i / (NR - 1)); for (let j = 0; j <= NS; j++) { const th = j / NS * TAU, c = Math.cos(th), sn = Math.sin(th); np.setXYZ(i * (NS + 1) + j, nC[i].x + (nS.x * sn - nU.x * c) * r, nC[i].y + (nS.y * sn - nU.y * c) * r, nC[i].z + (nS.z * sn - nU.z * c) * r); } }
+    np.needsUpdate = true; neckGeo.computeVertexNormals();
+    const fl = (t % 1.8) < 0.45 || SN.st !== 'idle'; tongue.visible = fl; tongue.scale.z = 0.5 + Math.abs(Math.sin(t * 28)) * 0.7; tongue.rotation.x = Math.sin(t * 40) * 0.15;
+  });
+  lHazard({ why: 'Snake bite', r: 1.6, pos: () => [Hp.x + fw.x * 1.2, Hp.y - 0.3, Hp.z + fw.z * 1.2], onHit: () => { if (SN.st === 'idle') { SN.st = 'back'; SN.t = 0.79; } } });
   // Vine track: floor → up the backdrop → sinuous climb → off the wall onto the ledge
   lTrack('Vine', 200, t => {
     if (t < 0.12) { const k = t / 0.12; return [-54, 0, 26 + 8 * k, 0, 1, 0]; }
@@ -935,7 +1007,7 @@ let crownMesh = null;
     goals: [['s1', 'High Score: 10,000'], ['handy', 'Collect T-E-E-F-Y'], ['teefy', 'Chase every Teefy down to the floor'], ['king', "Claim the King Teefy's crown"], ['secret', 'Find both secrets'], ['rail', 'Grind the lamp'], ['spin', 'Land a 540'], ['c6', 'Land a 6-trick combo']] }, 2200, 0);
   const ox = OX, oz = OZ;
   const tileT = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#a9d9cf'; g.fillRect(0, 0, w, h); g.strokeStyle = '#7fb8ad'; g.lineWidth = 3; g.strokeRect(1, 1, 62, 62); g.strokeRect(65, 1, 62, 62); g.strokeRect(1, 65, 62, 62); g.strokeRect(65, 65, 62, 62); }, 30, 22);
-  prop(new T3.PlaneGeometry(120, 90), toon(0xffffff, tileT), 0, 0.01, 0, -Math.PI / 2, 0, 0, 0);
+  prop(new T3.PlaneGeometry(120, 90), toon(0xbcd6d0, tileT), 0, 0.01, 0, -Math.PI / 2, 0, 0, 0);
   shell(def, toon(0xa8d8cf), 30, 0xf2f7f6);
   prop(new T3.PlaneGeometry(26, 7), new T3.MeshBasicMaterial({ map: labelTex('FLOSS DAILY!', '#ffffff', '#287f91', 512, 140) }), 0, 22, 44.8, 0, Math.PI, 0, 0);
   prop(new T3.PlaneGeometry(22, 12), new T3.MeshBasicMaterial({ color: 0x9fd8ff }), -59.8, 18, -10, 0, Math.PI / 2, 0, 0);
@@ -1145,6 +1217,144 @@ let crownMesh = null;
   closeLevel(def);
 }
 
+/* ---------- 9. ARCADE TABLE: a slow bullet hell on the glass ---------- */
+{
+  const def = levelDef({ name: 'Arcade Table', hook: 'Skate the screen of a cocktail cabinet. Dodge the bullet hell.', b: [-50, 50, -40, 40], s: [-42, -34, Math.PI / 2], color: 0x3a2418, sky: 0x0d0716, fog: 0x1a0f2a, fogNear: 100, fogFar: 260, word: 'GRAZE',
+    goals: [['s1', 'High Score: 10,000'], ['handy', 'Collect G-R-A-Z-E'], ['stage3', 'Clear stage 3 of the shmup'], ['graze', 'Graze 60 bullets in one run'], ['boss', 'Smash the Byte Boss'], ['secret', 'Find both secrets'], ['rail', 'Grind any rail'], ['c6', 'Land a 6-trick combo']] }, 2500, 0);
+  const ox = OX, oz = OZ, SX = 32, SZ = 24; // screen half-extents (local)
+  // the table: dark walnut, a glowing screen, a black rounded bezel you can roll over (and grind its rim)
+  const woodT = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#5a3420'; g.fillRect(0, 0, w, h); for (let i = 0; i < 70; i++) { g.strokeStyle = ['#4a2a18', '#6b4029', '#3f2314'][i % 3]; g.lineWidth = 1 + Math.random() * 2; g.beginPath(); const y = Math.random() * h; g.moveTo(0, y); g.bezierCurveTo(w * 0.3, y + 8 - Math.random() * 16, w * 0.6, y + 8 - Math.random() * 16, w, y); g.stroke(); } }, 6, 5);
+  prop(new T3.PlaneGeometry(100, 80), toon(0xc8a890, woodT), 0, 0.01, 0, -Math.PI / 2, 0, 0, 0);
+  shell(def, toon(0x2a1a3a), 30, 0x0b0612);
+  const roomT = canvasTex(512, 128, (g, w, h) => { g.fillStyle = '#150b22'; g.fillRect(0, 0, w, h); for (let i = 0; i < 7; i++) { const x = 20 + i * 72; g.fillStyle = '#24163a'; g.fillRect(x, 30, 50, 98); g.fillStyle = ['#3df5ff', '#ff3df0', '#ffd23f', '#7cff6b'][i % 4]; g.globalAlpha = 0.8; g.fillRect(x + 6, 44, 38, 26); g.fillRect(x + 4, 32, 42, 8); g.globalAlpha = 1; g.fillStyle = '#0b0612'; g.fillRect(x + 10, 80, 30, 6); } g.fillStyle = '#ff3df0'; g.font = '22px Bangers, sans-serif'; g.fillText('ARCADE', 220, 22); }, 1, 1);
+  for (const [x, z, ry, w] of [[0, -39.8, 0, 100], [0, 39.8, Math.PI, 100], [-49.8, 0, Math.PI / 2, 80], [49.8, 0, -Math.PI / 2, 80]]) prop(new T3.PlaneGeometry(w, 26), new T3.MeshBasicMaterial({ map: roomT }), x, 14, z, 0, ry, 0, 0);
+  const crtT = canvasTex(256, 192, (g, w, h) => { const gr = g.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, w * 0.7); gr.addColorStop(0, '#16205a'); gr.addColorStop(1, '#070a22'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,0.28)'; for (let y = 0; y < h; y += 3) g.fillRect(0, y, w, 1); g.strokeStyle = 'rgba(61,245,255,0.10)'; g.lineWidth = 1; for (let x = 0; x <= w; x += 16) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 0; y <= h; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } }, 1, 1);
+  prop(new T3.PlaneGeometry(SX * 2 + 4, SZ * 2 + 4), new T3.MeshBasicMaterial({ map: crtT }), 0, 0.02, 0, -Math.PI / 2, 0, 0, 0);
+  const starT = canvasTex(256, 256, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < 90; i++) { g.fillStyle = ['#ffffff', '#9fe8ff', '#ffd6fb'][i % 3]; const s = Math.random() < 0.15 ? 3 : 2; g.fillRect(Math.floor(Math.random() * 64) * 4, Math.floor(Math.random() * 64) * 4, s, s); } }, 5, 3.75);
+  starT.magFilter = T3.NearestFilter;
+  prop(new T3.PlaneGeometry(SX * 2 + 4, SZ * 2 + 4), new T3.MeshBasicMaterial({ map: starT, transparent: true, depthWrite: false }), 0, 0.03, 0, -Math.PI / 2, 0, 0, 0).renderOrder = 1;
+  const coinLbl = prop(new T3.PlaneGeometry(22, 4.4), new T3.MeshBasicMaterial({ map: labelTex('INSERT COIN', '#070a22', '#ffd23f', 512, 104), transparent: true, depthWrite: false }), 0, 0.05, -4, -Math.PI / 2, 0, 0, 0); coinLbl.renderOrder = 2;
+  const rideLbl = prop(new T3.PlaneGeometry(26, 3.4), new T3.MeshBasicMaterial({ map: labelTex('RIDE IN TO PLAY', '#070a22', '#3df5ff', 512, 70), transparent: true, depthWrite: false }), 0, 0.05, 2, -Math.PI / 2, 0, 0, 0); rideLbl.renderOrder = 2;
+  const bz = [[-SX - 2, -SZ - 2], [SX + 2, -SZ - 2], [SX + 2, SZ + 2], [-SX - 2, SZ + 2], [-SX - 2, -SZ - 2]], bezel = lTube(bz, 2.3, 0.95, { name: 'Bezel' }), bezM = toon(0x231a30);
+  for (const [x0, x1, z0, z1] of [[-SX - 5, SX + 5, -SZ - 5, -SZ + 1], [-SX - 5, SX + 5, SZ - 1, SZ + 5], [-SX - 5, -SX + 1, -SZ + 1, SZ - 1], [SX - 1, SX + 5, -SZ + 1, SZ - 1]]) surfMesh(bezel, x0, x1, z0, z1, 0.45, bezM);
+  const neonA = new T3.MeshBasicMaterial({ color: 0xff3df0 }), neonB = new T3.MeshBasicMaterial({ color: 0x3df5ff });
+  for (const [d, m] of [[-0.3, neonA], [4.3, neonB]]) { const a = SX + d, b = SZ + d; for (const [x, z, w, dd] of [[0, -b, a * 2, 0.18], [0, b, a * 2, 0.18], [-a, 0, 0.18, b * 2], [a, 0, 0.18, b * 2]]) prop(new T3.BoxGeometry(w, 0.08, dd), m, x, 0.06, z, 0, 0, 0, 0); }
+  const rim = []; for (const [x, z] of [[-SX - 2, -SZ - 2], [SX + 2, -SZ - 2], [SX + 2, SZ + 2], [-SX - 2, SZ + 2]]) rim.push([x, 1.0, z]); lRailPath('Bezel Rim', rim, { closed: true, th: 0.12, mat: toon(0xffd23f) });
+  // coin kickers on the glass: for jumping bullet walls and smashing the boss
+  const gold = toon(0xffc93a), goldD = toon(0xc99418);
+  rampAny(lRX(-22, -17, -16, -11, 1, linF(1.7, 5)), gold, 0.06); rampAny(lRX(17, 22, 9, 14, -1, linF(1.7, 5)), gold, 0.06);
+  for (const [x, z] of [[-26, 16], [26, -16]]) { for (let i = 0; i < 3; i++) { lB(x - 2.2 + 0, x + 2.2, z - 2.2, z + 2.2, 0.55 * (i + 1), { name: 'Coin Stack' }); } prop(new T3.CylinderGeometry(2.4, 2.4, 1.65, 24), goldD, x, 0.82, z); for (let i = 0; i < 3; i++) prop(new T3.TorusGeometry(2.4, 0.06, 4, 24), gold, x, 0.55 * (i + 1), z, Math.PI / 2, 0, 0, 0); }
+  // control panels at both ends: ramps up, a joystick knob (a bump to pop off) and arcade buttons (bumpers)
+  for (const sd of [-1, 1]) {
+    const x0 = sd < 0 ? -48 : 39, x1 = sd < 0 ? -39 : 48, z0 = -10, z1 = 8, cx = (x0 + x1) / 2;
+    boxMesh(lB(x0, x1, z0, z1, 2.0, { name: 'Control Panel' }), toon(0x2b2140), 0.08);
+    rampAny(lRZ(z0 - 5, z0, x0, x1, 1, linF(2.0, 5)), toon(0x3a2c55), 0.06); rampAny(lRZ(z1, z1 + 5, x0, x1, -1, linF(2.0, 5)), toon(0x3a2c55), 0.06);
+    prop(new T3.BoxGeometry(x1 - x0, 0.06, 0.25), neonA, cx, 2.04, z0 + 0.2, 0, 0, 0, 0);
+    lMound(cx, -4, 2.2, 3.7, 0.5, { name: 'Joystick' }); prop(new T3.CylinderGeometry(0.35, 0.5, 1.2, 10), toon(0x1a1226), cx, 2.5, -4); prop(new T3.SphereGeometry(1.3, 18, 14), toon(0xff3d5a), cx, 3.0, -4);
+    lBumper(cx - 1.8, 4, 1.0, 0.55, 0x3df5ff, 2.0); lBumper(cx + 1.8, 3, 1.0, 0.55, 0xffd23f, 2.0);
+  }
+  // soda can + straw: a long uphill grind to the top of the can (secret)
+  const canT = canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#e8203f'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = 'bold 54px Bangers, sans-serif'; g.fillText('FIZZ!', 40, 84); g.fillStyle = '#ffd23f'; g.fillRect(0, 100, w, 10); }, 1, 1);
+  lMound(-43, 33, 3.3, 9, 3.05, { name: 'Soda Can' }); prop(new T3.CylinderGeometry(3.1, 3.1, 8.6, 28), toon(0xffffff, canT), -43, 4.3, 33); prop(new T3.CylinderGeometry(2.9, 3.1, 0.5, 28), toon(0xc9d6e3), -43, 8.8, 33);
+  lRail('Straw', [-40, 0.7, 14], [-42.6, 9.25, 31], { noLegs: true, th: 0.32, mat: toon(0xff7bd5) });
+  prop(new T3.CylinderGeometry(0.32, 0.32, 4, 10), toon(0xff7bd5), -42.9, 10.4, 32.6, 0, 0, 0, 0.03);
+  // marquee: an upright score board at the back; the NEON CLIMB track rides up its face (secret at the top of the run)
+  const marqT = canvasTex(512, 256, (g, w, h) => { g.fillStyle = '#120a20'; g.fillRect(0, 0, w, h); g.fillStyle = '#ff3df0'; g.font = '76px Bangers, sans-serif'; g.textAlign = 'center'; g.fillText('KNUCKLE BLASTER', w / 2, 96); g.fillStyle = '#3df5ff'; g.font = '34px Bangers, sans-serif'; g.fillText('HI-SCORE  999990', w / 2, 160); g.fillStyle = '#ffd23f'; g.fillText('GRAZE THE BULLETS · SMASH THE SHIPS', w / 2, 214); }, 1, 1);
+  boxMesh(lB(-30, 30, 36, 40, 17, { name: 'Marquee' }), toon(0x1c1230), 0.08);
+  prop(new T3.PlaneGeometry(40, 8), new T3.MeshBasicMaterial({ map: marqT }), 6, 4.6, 35.94, 0, Math.PI, 0, 0);
+  lTrack('Neon Climb', 200, t => {
+    if (t < 0.06) { const k = t / 0.06; return [-26, 0, 29.5 + 0.5 * k, 0, 1, 0]; }
+    if (t < 0.16) { const p = (t - 0.06) / 0.1 * Math.PI / 2; return [-26, 6 - 6 * Math.cos(p), 30 + 6 * Math.sin(p) - 0.03, 0, Math.cos(p), -Math.sin(p)]; }
+    if (t < 0.26) { const a = (t - 0.16) / 0.1 * Math.PI / 2; return [-20 - 6 * Math.cos(a), 6 + 6 * Math.sin(a), 35.97, 0, 0, -1]; }
+    const x = -20 + 44 * (t - 0.26) / 0.74; return [x, 12 + 3.5 * (x + 20) / 44 + 1.5 * Math.sin(TAU * (x + 20) / 44), 35.97, 0, 0, -1];
+  }, { w: 2.6, speed: 12 });
+  lSecret('High Score Table', 28, 16, 35, 3); lSecret('On The Can', -43, 9.8, 33.5, 2.6);
+  def.L = [[-43.5, 2.8, 0], [24.5, 3.2, 11.5], [0, 1.4, 0], [0, 14.6, 35.2], [-41.3, 5.6, 22.5]];
+
+  // ===== the shmup =====
+  // Bullets are slow glowing orbs that only live over the screen; jump to clear them (they don't reach above ~1.1), weave close for GRAZE points.
+  // Ships are hologram sprites: hit one (any state) to smash it. Every 4th wave is the Byte Boss: only jumping into it hurts it.
+  const pix = (rows, col, sc) => canvasTex(rows[0].length * 8, rows.length * 8, (g) => { g.imageSmoothingEnabled = false; for (let y = 0; y < rows.length; y++) for (let x = 0; x < rows[y].length; x++) { const c = rows[y][x]; if (c === '.') continue; g.fillStyle = c === '#' ? col : c === 'o' ? '#ffffff' : '#1a0f24'; g.fillRect(x * 8, y * 8, 8, 8); } }, 1, 1);
+  const SPR = {
+    drone: pix(['..#..#..', '.######.', '##o##o##', '########', '#.#..#.#', '#......#'], '#ff3df0'),
+    ringer: pix(['...##...', '..####..', '.##oo##.', '########', '.#.##.#.', '#..##..#', '.#....#.'], '#3df5ff'),
+    spinner: pix(['#..##..#', '.######.', '.#oxxo#.', '########', '.#.##.#.', '#......#'], '#ffd23f'),
+    boss: pix(['....######....', '..##########..', '.####oo##oo###', '####xoo##xoo##', '##############', '###.######.###', '##..##..##..##', '#............#'], '#a46bff')
+  };
+  for (const k in SPR) { SPR[k].magFilter = T3.NearestFilter; SPR[k].minFilter = T3.NearestFilter; }
+  const BMAX = 200, bGeo = new T3.IcosahedronGeometry(1, 1), bCore = new T3.InstancedMesh(bGeo, new T3.MeshBasicMaterial({ color: 0xffffff }), BMAX), bGlow = new T3.InstancedMesh(bGeo, new T3.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.62, depthWrite: false }), BMAX);
+  for (const m of [bCore, bGlow]) { m.userData.lvl = BUILD_LVL; m.userData.ghostOK = true; m.frustumCulled = false; const wc = new T3.Color(0xffffff); for (let i = 0; i < BMAX; i++) m.setColorAt(i, wc); m.count = 0; scene.add(m); } // colours allocated up front so the shader compiles with instance colour
+  const glowDisc = new T3.CircleGeometry(1, 20); glowDisc.rotateX(-Math.PI / 2);
+  const _m4 = new T3.Matrix4(), _c = new T3.Color(), BY = 0.6;
+  const SH = def.sh = { on: false, idle: 9, stage: 1, wave: 0, gap: 0, ships: [], bullets: [], grazes: 0, smashes: 0, bossDown: 0, flashT: 0 };
+  const COLS = [0xff3df0, 0x3df5ff, 0xffd23f, 0xa46bff, 0x7cff6b];
+  const fire = (x, z, ang, sp, col, r) => { if (SH.bullets.length >= BMAX) return; SH.bullets.push({ x, z, vx: Math.sin(ang) * sp, vz: Math.cos(ang) * sp, r: r || 0.72, col, g: false, age: 0 }); };
+  const ring = (s, n, sp, col, off) => { for (let i = 0; i < n; i++) fire(s.x, s.z, off + i / n * TAU, sp, col); };
+  const aimAt = s => Math.atan2(pl.x - s.x, pl.z - s.z);
+  const mkShip = (type, x, z) => { const big = type === 'boss', sp = new T3.Sprite(new T3.SpriteMaterial({ map: SPR[type], transparent: true, depthWrite: false })); const sc = big ? 7 : 2.6; sp.scale.set(sc, sc * SPR[type].image.height / SPR[type].image.width, 1); sp.userData.lvl = BUILD_LVL; scene.add(sp);
+    const gd = new T3.Mesh(glowDisc, new T3.MeshBasicMaterial({ color: big ? 0xa46bff : COLS[['drone', 'ringer', 'spinner'].indexOf(type)], transparent: true, opacity: 0.35, depthWrite: false, blending: T3.AdditiveBlending })); gd.scale.setScalar(big ? 4 : 1.6); gd.userData.lvl = BUILD_LVL; scene.add(gd);
+    return { type, x: x + ox, z: z + oz, sp, gd, t: 0, fireT: 1 + Math.random(), hp: big ? 3 + SH.stage : 1, tx: 0, tz: 0, ang: Math.random() * TAU, hurt: 0, r: big ? 3.2 : 1.6 }; };
+  const killShip = (s, pts) => { scene.remove(s.sp); scene.remove(s.gd); s.dead = true; if (pts) { spark(s.x, 1.2, s.z, s.type === 'boss' ? 60 : 18, 3, 3); } };
+  const spawnWave = () => {
+    SH.wave++; const n = SH.wave, st = SH.stage;
+    if (n % 4 === 0) { const b = mkShip('boss', 0, SZ + 2); b.tz = 12; SH.ships.push(b); banner('BYTE BOSS', 'Jump into it to smash it!', '#a46bff'); SFX.chime(3); return; }
+    const k = 1 + n + st; for (let i = 0; i < k; i++) { const r = Math.random(), type = r < 0.5 ? 'drone' : (r < 0.85 || (st === 1 && n < 3)) ? 'ringer' : 'spinner', s = mkShip(type, -SX + 6 + Math.random() * (SX * 2 - 12), SZ + 2 + i * 3.5); s.tx = -SX + 6 + Math.random() * (SX * 2 - 12) + ox; s.tz = (4 + Math.random() * 14) + oz; s.fireT = 1.5 + i * 0.4; SH.ships.push(s); }
+  };
+  const clearAll = () => { for (const s of SH.ships) killShip(s, false); SH.ships = []; SH.bullets = []; };
+  def.reset = () => { clearAll(); SH.on = false; SH.idle = 9; SH.stage = 1; SH.wave = 0; SH.gap = 0; SH.grazes = 0; SH.smashes = 0; };
+  lMover((dt, t) => {
+    starT.offset.y = (starT.offset.y + dt * (SH.on ? 0.06 : 0.015)) % 1;
+    const lx = pl.x - ox, lz = pl.z - oz, gy = pl.y - Hgt(pl.x, pl.z), onScreen = Math.abs(lx) < SX + 0.5 && Math.abs(lz) < SZ + 0.5 && pl.y < 6 && pl.st !== 'track';
+    if (onScreen) { SH.idle = 0; if (!SH.on) { SH.on = true; SH.wave = 0; SH.gap = 1.2; banner('STAGE ' + SH.stage, 'Weave close to GRAZE. Jump the walls. Smash the ships.', '#3df5ff'); SFX.chime(4); } }
+    else if (SH.on) { SH.idle += dt; if (SH.idle > 2.5) { SH.on = false; for (const s of SH.ships) killShip(s, false); SH.ships = []; flash('GAME PAUSED · INSERT COIN', '#ffd23f'); } }
+    coinLbl.visible = !SH.on && (t % 1.2) < 0.8; rideLbl.visible = !SH.on;
+    const sp = 2.6 + 0.35 * SH.stage + 0.1 * SH.wave, sp2 = Math.min(sp, 6.2);
+    if (SH.on) {
+      SH.ships = SH.ships.filter(s => !s.dead);
+      if (!SH.ships.length) { SH.gap -= dt; if (SH.gap <= 0) { if (SH.wave > 0 && SH.wave % 4 === 0) { S.score += 1500 * SH.stage; banner('STAGE ' + SH.stage + ' CLEAR', '+' + fmt(1500 * SH.stage), '#7cff6b'); SFX.chime(6); if (SH.stage >= 3) goal('stage3'); SH.stage++; SH.wave = 0; SH.gap = 2.5; } else { spawnWave(); SH.gap = 1.6; } } }
+      for (const s of SH.ships) {
+        s.t += dt; s.fireT -= dt; s.hurt = Math.max(0, s.hurt - dt);
+        if (s.type === 'boss') {
+          s.z += (s.tz + oz - s.z) * Math.min(1, dt * 0.8); s.x = ox + Math.sin(s.t * 0.45) * 18;
+          const ph = Math.floor(s.t / 5) % 3;
+          if (s.fireT <= 0) { if (ph === 0) { fire(s.x, s.z, s.t * 2.2, sp2 * 0.9, 0xa46bff); fire(s.x, s.z, s.t * 2.2 + Math.PI, sp2 * 0.9, 0xff3df0); s.fireT = 0.11; } else if (ph === 1) { ring(s, 18 + SH.stage * 2, sp2 * 0.8, 0x3df5ff, s.t); s.fireT = 1.3; } else { const a = aimAt(s); for (let i = -3; i <= 3; i++) fire(s.x, s.z, a + i * 0.16, sp2, 0xffd23f); s.fireT = 1.6; } }
+        } else {
+          if (s.type === 'drone') { s.z -= dt * (2.2 + SH.stage * 0.3); s.x += Math.sin(s.t * 1.7 + s.ang) * dt * 3; if (s.fireT <= 0 && s.z < SZ + oz) { const a = aimAt(s); for (let i = -1; i <= 1; i++) fire(s.x, s.z, a + i * 0.28, sp2, 0xff3df0); s.fireT = 2.4; } if (s.z < -SZ - 3 + oz) killShip(s, false); }
+          else { const tx = s.tx, tz = s.t < 9 ? s.tz : SZ + 6 + oz; s.x += (tx - s.x) * Math.min(1, dt * 0.9); s.z += (tz - s.z) * Math.min(1, dt * 0.9); if (s.t > 9 && s.z > SZ + 3 + oz) killShip(s, false);
+            if (s.t < 9 && s.fireT <= 0 && s.z < SZ + oz) { if (s.type === 'ringer') { ring(s, 8 + SH.stage * 2, sp2 * 0.85, 0x3df5ff, s.t * 0.7); s.fireT = 2.8; } else { s.ang += 0.5; fire(s.x, s.z, s.ang, sp2 * 0.8, 0xffd23f); fire(s.x, s.z, s.ang + TAU / 3, sp2 * 0.8, 0xffd23f); fire(s.x, s.z, s.ang + 2 * TAU / 3, sp2 * 0.8, 0xffd23f); s.fireT = 0.34 - Math.min(0.12, SH.stage * 0.03); } } }
+        }
+        // contact with the player
+        const d = Math.hypot(pl.x - s.x, pl.z - s.z);
+        if (!s.dead && d < s.r && gy < (s.type === 'boss' ? 5 : 3.2) && pl.st !== 'bail') {
+          if (s.type !== 'boss') { killShip(s, true); SH.smashes++; addTrick('Ship Smash', 150); SFX.bonk(); shake = 0.12; }
+          else if (pl.st === 'air' && s.hurt <= 0) { s.hp--; s.hurt = 1.0; pl.vy = 7; pl.vx += (pl.x - s.x) / (d || 1) * 5; pl.vz += (pl.z - s.z) / (d || 1) * 5; addTrick('Boss Smash', 400); spark(s.x, 2, s.z, 30, 3, 3); SFX.bonk(); shake = 0.3; hitstop = 0.08;
+            if (s.hp <= 0) { killShip(s, true); SH.bossDown++; S.score += 5000; banner('BYTE BOSS DOWN!', '+5,000', '#ffd23f'); goal('boss'); SH.bullets = []; } else flash('BOSS HP ' + s.hp, '#a46bff'); }
+          else if (pl.st !== 'air' && pl.invuln <= 0 && s.hurt <= 0) { const dd = d || 1; knock('Rammed by the boss', (pl.x - s.x) / dd, (pl.z - s.z) / dd); }
+        }
+        if (!s.dead) { const bob = s.type === 'boss' ? 2.4 : 1.25; s.sp.position.set(s.x, bob + Math.sin(s.t * 3) * 0.15, s.z); s.sp.material.opacity = s.hurt > 0 && (s.t * 20 | 0) % 2 ? 0.3 : 1; s.gd.position.set(s.x, 0.045, s.z); s.gd.material.opacity = 0.28 + Math.sin(s.t * 6) * 0.08; }
+      }
+    }
+    // bullets: move, despawn off-screen, graze / hit
+    let hit = false;
+    for (const b of SH.bullets) {
+      b.x += b.vx * dt; b.z += b.vz * dt; b.age += dt;
+      if (Math.abs(b.x - ox) > SX + 1 || Math.abs(b.z - oz) > SZ + 1 || (!SH.on && b.age > 0.6)) { b.dead = true; continue; }
+      const d = Math.hypot(b.x - pl.x, b.z - pl.z);
+      if (gy < 1.15 && pl.st !== 'bail') {
+        if (d < b.r * 0.75 + 0.3 && pl.invuln <= 0 && !hit) { hit = true; const dd = d || 1; knock('Shot down', (pl.x - b.x) / dd, (pl.z - b.z) / dd); for (const q of SH.bullets) if (Math.hypot(q.x - pl.x, q.z - pl.z) < 7) { q.dead = true; spark(q.x, BY, q.z, 2, 1, 1); } break; }
+        if (!b.g && d < b.r + 1.35 && pl.invuln <= 0) { b.g = true; SH.grazes++; S.score += 20 + 5 * SH.stage; spark(b.x, BY, b.z, 3, 0.8, 0.8); if (SH.grazes % 5 === 0) { flash('GRAZE ×' + SH.grazes, '#ffd23f'); SFX.tick(5); } if (SH.grazes >= 60) goal('graze'); }
+      }
+    }
+    SH.bullets = SH.bullets.filter(b => !b.dead);
+    if (SH.on) { const ss = st(); if (ss) ss.shmup = { stage: SH.stage, wave: SH.wave, grazes: SH.grazes, smashes: SH.smashes, boss: SH.bossDown, peakBullets: Math.max((ss.shmup && ss.shmup.peakBullets) || 0, SH.bullets.length) }; }
+    const n = SH.bullets.length; bCore.count = bGlow.count = n;
+    for (let i = 0; i < n; i++) { const b = SH.bullets[i], pulse = 1 + Math.sin(t * 9 + i) * 0.08; _m4.makeScale(b.r * 0.45, b.r * 0.45, b.r * 0.45).setPosition(b.x, BY, b.z); bCore.setMatrixAt(i, _m4); _c.set(0xffffff); bCore.setColorAt(i, _c);
+      _m4.makeScale(b.r * pulse, b.r * pulse, b.r * pulse).setPosition(b.x, BY, b.z); bGlow.setMatrixAt(i, _m4); _c.set(b.col); bGlow.setColorAt(i, _c); }
+    bCore.instanceMatrix.needsUpdate = bGlow.instanceMatrix.needsUpdate = true; if (bCore.instanceColor) bCore.instanceColor.needsUpdate = true; if (bGlow.instanceColor) bGlow.instanceColor.needsUpdate = true;
+  });
+  closeLevel(def);
+}
+
 /* ================= level selection ================= */
 function levelIndexAt(x, z) {
   for (let i = 0; i < LEVELS.length; i++) { const b = LEVELS[i].bounds; if (x >= b[0] - 2 && x <= b[1] + 2 && z >= b[2] - 2 && z <= b[3] + 2) return i; }
@@ -1200,7 +1410,7 @@ function applyLevelVisibility() {
   renderer.setClearColor(L.sky !== undefined ? L.sky : 0x2b1d4a);
   scene.fog.color.set(L.fog !== undefined ? L.fog : 0x3b2a5e); scene.fog.near = L.fogNear || 110; scene.fog.far = L.fogFar || 340;
   LETTERS = L.letters || [];
-  decorateLips();
+  decorateLips(); buildCamOccluders();
 }
 function selectLevel(index) { activeLevel = clamp(Math.floor(index), 0, LEVELS.length - 1); applyLevelVisibility(); newRun(); snapRig = true; updateCam(0, true); }
 function runLevelPlayabilityCheck() {
@@ -1458,6 +1668,18 @@ function applyPose(P, dt) {
   if (P.roll || P.pitch) boardPivot.position.y = L + 0.06 * (Math.abs(Math.sin((P.roll || 0) / 2)) + Math.abs(Math.sin((P.pitch || 0) / 2)));
 }
 // blob shadow
+const TRAIL_N = 24, trailGeo = new T3.BufferGeometry(), trailPts = [];
+trailGeo.setAttribute('position', new T3.Float32BufferAttribute(new Float32Array(TRAIL_N * 2 * 3), 3)); trailGeo.setAttribute('color', new T3.Float32BufferAttribute(new Float32Array(TRAIL_N * 2 * 3), 3));
+{ const idx = []; for (let i = 0; i < TRAIL_N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } trailGeo.setIndex(idx); }
+const trail = new T3.Mesh(trailGeo, new T3.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false, side: T3.DoubleSide, blending: T3.AdditiveBlending })); trail.frustumCulled = false; trail.userData.always = true; scene.add(trail);
+function updateTrail(dt) {
+  const spd = pl.st === 'air' ? Math.hypot(pl.vx, pl.vz) : pl.st === 'track' && pl.tk ? pl.tk.v : pl.st === 'grind' ? Math.abs(pl.rv) : Math.abs(pl.v || 0), on = spd > 9 && pl.st !== 'bail' && (mode === 'play');
+  const [fx, fz] = fdir(pl.fa); trailPts.unshift([pl.x - fx * 0.35 + pl.up.x * 0.05, pl.y + 0.06 + pl.up.y * 0.0, pl.z - fz * 0.35, pl.up.x, pl.up.y, pl.up.z, on ? clamp((spd - 9) / 10, 0, 1) : 0]); if (trailPts.length > TRAIL_N) trailPts.length = TRAIL_N;
+  const P = trailGeo.attributes.position, C = trailGeo.attributes.color; let any = false;
+  for (let i = 0; i < TRAIL_N; i++) { const p = trailPts[Math.min(i, trailPts.length - 1)], q = trailPts[Math.min(i + 1, trailPts.length - 1)]; let sx = q[2] - p[2], sz = p[0] - q[0]; const l = Math.hypot(sx, sz) || 1; sx /= l; sz /= l; const w = 0.18 * (1 - i / TRAIL_N), k = p[6] * (1 - i / TRAIL_N); if (k > 0) any = true;
+    P.setXYZ(i * 2, p[0] + sx * w, p[1], p[2] + sz * w); P.setXYZ(i * 2 + 1, p[0] - sx * w, p[1], p[2] - sz * w); const cr = 0.55 * k, cg = 0.95 * k, cb = 1.0 * k; C.setXYZ(i * 2, cr, cg, cb); C.setXYZ(i * 2 + 1, cr, cg, cb); }
+  P.needsUpdate = C.needsUpdate = true; trail.visible = any;
+}
 const shadow = new T3.Mesh(new T3.CircleGeometry(0.42, 20), new T3.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false }));
 shadow.rotation.x = -Math.PI / 2; shadow.userData.always = true; scene.add(shadow);
 // bandaids
@@ -1540,6 +1762,7 @@ const SFX = {
   kick(f) { if (!AU.on) return; const t = AU.ctx.currentTime; nz(t, 0.09, 0.35, 'lowpass', 700 + (f || 0) * 120); osc('sine', 90 + (f || 0) * 14, t, 0.07, 0.25, null, 60); },
   focus() { if (!AU.on) return; const t = AU.ctx.currentTime; osc('sine', 880, t, 0.5, 0.25, null, 110); nz(t, 0.5, 0.25, 'bandpass', 3000, 2, null, 300); },
   land(k) { if (!AU.on) return; const t = AU.ctx.currentTime; osc('sine', 120, t, 0.18, 0.4 + k * 0.5, null, 50); nz(t, 0.12, 0.2 + k * 0.4, 'lowpass', 900); },
+  hiss() { if (!AU.on) return; const t = AU.ctx.currentTime; nz(t, 0.4, 0.35, 'highpass', 3500); },
   whoosh(hi) { if (!AU.on) return; const t = AU.ctx.currentTime; nz(t, 0.22, 0.32, 'bandpass', hi ? 600 : 400, 2, null, hi ? 3200 : 1800); },
   tick(n) { if (!AU.on) return; const t = AU.ctx.currentTime; osc('square', mtof(84 + (n || 0) * 2), t, 0.06, 0.12); },
   chime(n) { if (!AU.on) return; const t = AU.ctx.currentTime, ns = [74, 77, 81, 84, 86, 89]; for (let i = 0; i < Math.min(n, 6); i++) osc('triangle', mtof(ns[i]), t + i * 0.06, 0.3, 0.22); },
@@ -2610,6 +2833,26 @@ function hopOffRail(dx) { // swipe away from the rail to step off cleanly when t
 
 /* ================= camera + rig sync ================= */
 const camS = { x: 0, y: 3, z: 0, a: 0, fov: 66 };
+// camera occlusion: big opaque level meshes (rebuilt per level) + a heightfield march; returns the clear fraction of the way to the camera
+var camOcc = camOcc || [], _cray = new T3.Raycaster(), _cro = new T3.Vector3(), _crd = new T3.Vector3();
+function buildCamOccluders() {
+  if (!camOcc) camOcc = [];
+  camOcc.length = 0;
+  for (const o of scene.children) {
+    if (!o.isMesh || o.userData.lvl !== activeLevel || o.userData.noOcc || o === rig) continue; const m = o.material;
+    if (!m || Array.isArray(m) || m.transparent || m.wireframe || m.side === T3.BackSide || o.userData.ghostOK && !o.userData.occ) continue;
+    const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (g.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) < 1.2) continue;
+    if (g.type === 'PlaneGeometry' && Math.abs(o.rotation.x + Math.PI / 2) < 0.01) continue; // floors
+    camOcc.push(o);
+  }
+}
+function camClear(px, py, pz, tx, ty, tz) {
+  const dx = tx - px, dy = ty - py, dz = tz - pz, L = Math.hypot(dx, dy, dz); if (L < 0.05) return 1; let f = 1;
+  for (let i = 1; i <= 16; i++) { const t = i / 16; if (Hgt(px + dx * t, pz + dz * t) > py + dy * t - 0.3) { f = (i - 1) / 16; break; } }
+  _cro.set(px, py, pz); _crd.set(dx / L, dy / L, dz / L); _cray.set(_cro, _crd); _cray.near = 0.25; _cray.far = L * f + 0.4;
+  const hit = _cray.intersectObjects(camOcc, false)[0]; if (hit) f = Math.min(f, (hit.distance - 0.4) / L);
+  return clamp(f, 0.12, 1);
+}
 function travelAngle() {
   if (pl.st === 'air') { const h = Math.hypot(pl.vx, pl.vz); return h > 1.5 ? Math.atan2(pl.vx, pl.vz) : null; }
   if (pl.st === 'grind') return Math.atan2(pl.rail.u[0] * pl.rv, pl.rail.u[2] * pl.rv);
@@ -2648,9 +2891,14 @@ function updateCam(dt, snap) {
   let tx = pl.x - Math.sin(camS.a + CAM_SIDE) * dist, tz = pl.z - Math.cos(camS.a + CAM_SIDE) * dist, ty = pl.y + hgt;
   if (pl.vert && pl.vertN) { tx = pl.x - pl.vertN[0] * 8.5; tz = pl.z - pl.vertN[1] * 8.5; ty = pl.y + 0.5; }
   const cb=levelBounds(); tx = clamp(tx, cb[0]+1, cb[1]-1); tz = clamp(tz, cb[2]+1, cb[3]-1);
-  ty = Math.max(ty, Hgt(tx, tz) + 1.0);
+  // small steps: lift over them. Tall walls: leave the camera low and let the occlusion test pull it in front of the wall instead of perching on top
+  { const gh = Hgt(tx, tz) + 1.0; if (gh > ty && gh - ty < 2.6) ty = gh; }
+  { const ox_ = pl.x, oy_ = pl.y + 0.7, oz_ = pl.z, f = camClear(ox_, oy_, oz_, tx, ty, tz);
+    camS.occ = camS.occ === undefined || snap ? f : (f < camS.occ ? lerp(camS.occ, f, 1 - Math.exp(-dt * 30)) : lerp(camS.occ, f, 1 - Math.exp(-dt * 2.5)));
+    const o = camS.occ; tx = ox_ + (tx - ox_) * o; tz = oz_ + (tz - oz_) * o; ty = oy_ + (ty - oy_) * o + (1 - o) * 0.9; ty = Math.max(ty, Hgt(tx, tz) + 0.5); }
   const k = snap ? 1 : 1 - Math.exp(-dt * (pl.vert ? 4 : 16));
   camS.x = lerp(camS.x, tx, k); camS.z = lerp(camS.z, tz, k); camS.y = lerp(camS.y, ty, snap ? 1 : 1 - Math.exp(-dt * 4));
+  camS.y = Math.max(camS.y, Hgt(camS.x, camS.z) + 0.45); // smoothing lag must never park the lens inside a ramp or box
   const sp = pl.st === 'air' ? Math.hypot(pl.vx, pl.vy, pl.vz) : Math.abs(pl.v || 0);
   camS.fov = lerp(camS.fov, 60 + clamp(sp, 0, 18) * 0.45 - (1 - tscale) * 9, 1 - Math.exp(-dt * 3));
   camera.fov = camS.fov; camera.updateProjectionMatrix();
@@ -2660,6 +2908,7 @@ function updateCam(dt, snap) {
 }
 const _fo = new T3.Vector3(), _n = new T3.Vector3(), _f = new T3.Vector3(), _r = new T3.Vector3(), _qa = new T3.Quaternion(), _qs = new T3.Quaternion();
 function syncRig(dt, P) {
+  updateTrail(dt);
   rig.position.set(pl.x, pl.y, pl.z);
   // up vector: ground normal on the ground, drifting to world-up in the air; vertical on vert airs
   let fOver = null;
@@ -2774,6 +3023,10 @@ function drawHUD(dt) {
     txt('◀ STEER ▶  ' + (settings.stripMode === 'flip' ? 'FLIP' : 'ANCHOR'), cx, g.y - 9 * u, 11 * u, '#ffffffaa', 'center', 'Bangers', false); }
   // flow meter (rapid swipes)
   if (pl.flow > 0 && !stunting) { for (let i = 0; i < FLOW_MAX; i++) { ctx.fillStyle = i < pl.flow ? (pl.flow >= FLOW_MAX ? '#ffd23f' : '#7cff6b') : '#ffffff30'; rrect(18 * u + i * 13 * u, H - 62 * u, 10 * u, 16 * u, 3 * u); ctx.fill(); } txt('FLOW', 18 * u, H - 74 * u, 13 * u, '#7cff6b', 'left'); }
+  // speed lines: streaks from the screen edges once you're really moving
+  { const spd = pl.st === 'air' ? Math.hypot(pl.vx, pl.vz) : pl.st === 'track' && pl.tk ? pl.tk.v : pl.st === 'grind' ? Math.abs(pl.rv) : Math.abs(pl.v || 0), a = clamp((spd - 13) / 10, 0, 0.5);
+    if (a > 0.02 && !stunting && mode === 'play') { ctx.save(); ctx.lineCap = 'round'; for (let i = 0; i < 22; i++) { const ang = i * 2.39996 + Math.floor(clock * 9 + i * 0.37) * 1.7, ph = ((clock * 2.6 + i * 0.137) % 1), cx = W / 2, cy = H * 0.52, R0 = Math.max(W, H) * (0.36 + ph * 0.32), R1 = R0 + Math.max(W, H) * (0.08 + a * 0.18);
+      ctx.globalAlpha = a * (1 - ph) * 0.9; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = (2 + (i % 3)) * u; ctx.beginPath(); ctx.moveTo(cx + Math.cos(ang) * R0, cy + Math.sin(ang) * R0 * 0.62); ctx.lineTo(cx + Math.cos(ang) * R1, cy + Math.sin(ang) * R1 * 0.62); ctx.stroke(); } ctx.restore(); } }
   // focus vignette
   if (tscale < 0.92) { const a = clamp((1 - tscale) * 1.1, 0, 0.8), gr = ctx.createRadialGradient(W / 2, H / 2, MIN * 0.25, W / 2, H / 2, Math.max(W, H) * 0.7); gr.addColorStop(0, 'rgba(61,245,255,0)'); gr.addColorStop(1, `rgba(20,10,60,${a})`); ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H); txt(pl.showFocus ? 'SPECIAL · TAP TO RESUME' : 'FOCUS', W / 2, H - 18 * u, 18 * u, '#ffd23f', 'center'); }
   if (stunting) {} else if (!S.seenKick) { ctx.globalAlpha = 0.6 + 0.4 * Math.sin(clock * 5); txt(settings.swipeMode === 'split' ? 'SWIPE UP TO KICK  ·  DRAG THE STRIP TO STEER' : 'SWIPE UP TO KICK  ·  ANGLE IT TO TURN', W / 2, H * 0.27, 20 * u, '#fff', 'center'); const ay = H * 0.75 - ((clock * 1.5) % 1) * 70 * u; txt('⇧', W * 0.78, ay, 46 * u, '#ffd23f', 'center'); ctx.globalAlpha = 1; }

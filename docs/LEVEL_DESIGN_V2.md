@@ -98,6 +98,17 @@ track, the wireform ramps are long looping grinds. The actual steel ball still r
 - Grinding the lamp cuts to a high, wide shot of the dentist hunched over his patient.
 - Floss Loop (anti-grav), letters T-E-E-F-Y, secrets behind the dentist and on cabinet B's top shelf.
 
+### 2.7 Arcade Table — "the bullet hell is under your wheels"
+
+You skate on the glass of a cocktail arcade cabinet while a slow shmup plays on the screen. The bullet hell is **opt-in**: it only runs while you're on the screen. Leave the screen and after 2.5 s it pauses ("INSERT COIN"), so the bezel, table, control panels, can and marquee are a safe skate area.
+
+- **Bullets** are slow glowing orbs (2.9–6.2 u/s, faster each stage). They only reach about 1.1 above the glass, so **jumping clears them**. They despawn at the screen edge. A hit knocks you and clears every bullet within 7 units, so you can't get chain-hit.
+- **Graze**: a bullet passing within 1.35 of you without hitting scores 20 + 5 × stage. Every 5th graze flashes a counter. 60 grazes is a goal.
+- **Ships** are hologram sprites: drones (aimed 3-shot fans), ringers (radial rings) and spinners (3-arm spirals). Touch one in any state to smash it.
+- **Byte Boss** every 4th wave sways across the north half and cycles spiral, ring and aimed-fan patterns. Only jumping into it hurts it (HP 3 + stage). Touching it on the ground knocks you. The coin kickers are there to get you airborne.
+- **Pace**: waves get bigger each wave and stage. Clearing a stage (after the boss) pays 1,500 × stage.
+- **Rest of the map**: a bezel roller you can roll over, with a grindable rim. Two control panels with ramps, a joystick-knob bump and arcade-button bumpers. A soda can reached by grinding the straw uphill (secret on top). A marquee with the Neon Climb anti-grav track up its face (secret at the end of the run).
+
 ## 3. Controls, stunts and feel (v0.22 pass)
 - **Kick dead zone** (Settings, default 18°) and **swipe mode** (Mixed / Split). Optional **180 button** under JUMP.
 - **Camera**: distance Close / Mid / Far / High angle; side Back of hand / Palm side / Auto (swings to the outside of turns).
@@ -146,6 +157,12 @@ Jumps with under 0.65 s of predicted airtime (a minimum-charge hop is ~0.55 s) o
 - **Ground bumps depend on angle.** Head-on (within ~35 degrees of square) spins you round to face away with ~22% of your speed. Glancing hits ricochet off the wall with a 10-50% speed penalty (worse the squarer the hit). Grazes just scrape along the wall at ~96% speed. Constants live in `groundBump()`.
 - **Coasting drag scales with speed** (`GROUND_DRAG_QUAD` 0.0055). Holding JUMP pauses drag until the charge ring fills (`CHARGE_T`), then normal drag resumes.
 - **Steer strip** is 104 UI units tall (was 44) so a thumb can find it.
+
+## 5d. Camera, snake and visuals (v0.30)
+
+- **Camera occlusion**: each frame the camera checks a heightfield march plus a raycast against the level's big opaque meshes (`buildCamOccluders`, rebuilt on level load). It snaps in front of anything between it and the player and eases back out (`camS.occ`). Small steps (under 2.6 tall) still lift the camera over. Tall walls pull it in rather than perching it on top.
+- **Snake Tank snake** is now a ball python: patterned body built to sit on the roller you ride, a smooth neck tube rebuilt each frame, a wedge head with slit-pupil eyes and a forked tongue. It tracks you within 22 units. If you're within 7.5 in front of it, it pulls back for 0.5 s (the tell), then strikes about 4.9 forward. Idle, its head sits high enough that floor riders only get bitten by a strike.
+- **Visual pass**: soft contact shadows under every box, speed lines over 13 speed, a cyan wheel streak over 9 speed, and stronger concrete and panel floors in Deck Park and Test Chamber.
 
 ## 6. Tuning stats
 Pause → EXPORT STATS shows JSON (current run + last 30 saved runs in localStorage `ku_stats_v1`): trick counts/points, special attempts by type and difficulty (tries / ok / seconds used), every grind (length, fatigue, balance hits, how it ended: balance / jump / hop / end / hazard), focus release offsets vs the charge-full moment, bails, knocks, kicks + average strength, jump tiers, wasted / off-angle landings. Paste it back to tune.

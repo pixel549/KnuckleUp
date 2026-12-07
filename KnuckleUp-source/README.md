@@ -5,7 +5,7 @@ A fingerboard game: two fingers, one deck, a giant bathroom. HTML5 + Three.js, w
 ## Run / edit
 - `www/index.html` opens straight in desktop Chrome (no server needed). Everything is in `www/game.js` (~1100 lines, one IIFE).
 - Desktop test keys: **W** kick, **Q/E** angled kick, **A/D** carve, **Space** hold/release = drop/jump, **1-4** the four trick quarters, **Left/Right** spin, **P** pause. Mouse drags work as swipes.
-- **Play** opens a mode selector: **Timed** (two-minute score run) or **Free Roam**. **Level Select** has 6 maps: Bathroom (tutorial), Deck Park, Mothership, Test Chamber 09, Snake Tank, Pinball Wizard. Design philosophy, routes and secrets per map: `docs/LEVEL_DESIGN_V2.md`.
+- **Play** opens a mode selector: **Timed** (two-minute score run) or **Free Roam**. **Level Select** has 9 maps: Bathroom, Deck Park, Mothership, Test Chamber 09, Snake Tank, Pinball Wizard, Tutorial, Dentist's Office, Arcade Table (slow bullet hell on the cabinet screen). Design philosophy, routes and secrets per map: `docs/LEVEL_DESIGN_V2.md`.
 - On the ground, draw an inverted-U swipe (up, then curve/back down) to execute a controlled **180° turn**. Airborne left/right swipes remain trick spins.
 - The bathroom environment now has tiled wall bands, a smaller framed window, sink basin/faucet, wall cabinet, door, shower fittings/glass, rug and toiletries. Board-footprint height samples improve ground and airborne fixture-edge collision; riding fingers use alternating step motion.
 - Touch controls: **left-centre** hold/release = jump; **right-half upward flick** = forward kick; on-air taps/swipes on **either side** trigger trick prompts and spins. Both thumbs are intentionally available while airborne.
@@ -18,7 +18,7 @@ A fingerboard game: two fingers, one deck, a giant bathroom. HTML5 + Three.js, w
 - Builders: `lB` box, `lRX`/`lRZ` ramps, `lQPX`/`lQPZ` quarter pipes (vert lips launch straight up), `lBowl`, `lMound`, `lTube` (rollers), `lDyn` (moving collision), `lRail`/`lRailPath` (chained grinds, closed loops), `movingRail`, `lTrack` (one-way anti-grav ribbon: centreline + surface normal), `lWall` (wall-ride panel), `lBoost`, `lLaunch`, `lPortal`, `lTurret`, `lBumper`, `lHazard`, `lSecret`, `lMover` (per-frame animation; capture `ox/oz`, never read OX/OZ at runtime).
 - Colour language: yellow = grind, cyan chevrons = anti-grav track, green chevrons = wall ride, orange = boost, ring pad = launch, red = danger, sparkle = secret.
 - `KU.runLevelPlayabilityCheck()` validates spawns, rails, tracks, letters and secrets for every level.
-- Controls settings: kick dead zone (`settings.kickDead`), swipe mode (`mixed`/`split`), 180 button (`turnBtn`), camera (`camDist`, `camSide`).
+- Controls settings: kick dead zone (`settings.kickDead`), swipe mode (`mixed`/`split`), 180 button (`turnBtn`), camera (`camDist`, `camAngle`, `camSide`). The camera pulls in front of walls via `camClear()` (heightfield march + raycast against `camOcc`).
 - Stunts: `air tricks v3` (`offerFor`, `beginSpecial`, `drawPrompts`). Grind balance: `grind balance` (`gbStart`, `gbStep`, fatigue). Tutorial: `TUTORIAL` builder + `tutorial flow` (`TUT`, `tutorStep`, mode `'tutor'`).
 - `KU.runGeometryCheck(i)` reports invisible collisions, ghost props and buried rails/tracks; mark intentional overlaps with `userData.ghostOK`.
 
