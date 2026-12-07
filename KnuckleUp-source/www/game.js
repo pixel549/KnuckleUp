@@ -31,7 +31,7 @@ let camera = null;
 
 /* ================= tuning ================= */
 const G = 12;               // gravity (board lengths / s^2)
-const GROUND_DRAG_BASE = 0.28, GROUND_DRAG_QUAD = 0.0018, SIDE_DRIFT_DAMP = 2.2, RAIL_DRAG = 0.35;
+const GROUND_DRAG_BASE = 0.28, GROUND_DRAG_QUAD = 0.0055, SIDE_DRIFT_DAMP = 2.2, RAIL_DRAG = 0.35;
 const KICK = 2.6, KICK_MAX_SPD = 11, FLOW_MAX = 7, FLOW_GAP = 0.65;   // rapid swipes build 'flow' = bigger kicks + a higher speed cap
 const POP_MIN = 3.4, POP_MAX = 9.2, CHARGE_T = 0.8;                  // tap = little hop, full hold = big air
 const popV = c => POP_MIN + (POP_MAX - POP_MIN) * clamp(c, 0, 1);
@@ -1705,7 +1705,7 @@ function inBtn(x, y) { const b = btnGeom(); return Math.hypot(x - b.x, y - b.y) 
 function turnGeom() { return { x: 72 * UI, y: H / 2 + 84 * UI, r: 30 * UI }; }
 function kickGeom() { return { x: W - 72 * UI, y: H / 2, r: 42 * UI }; }
 function inKick(x, y) { const b = kickGeom(); return settings.kickBtn && Math.hypot(x - b.x, y - b.y) < b.r * 1.2; }
-function stripGeom() { return { x: 120 * UI, y: H - 56 * UI, w: W - 240 * UI, h: 44 * UI }; }
+function stripGeom() { return { x: 120 * UI, y: H - 116 * UI, w: W - 240 * UI, h: 104 * UI }; }
 function stripOn() { return settings.swipeMode === 'split' && (pl.st === 'ground' || pl.st === 'track'); }
 function inStrip(x, y) { const g = stripGeom(); return stripOn() && x >= g.x - 20 * UI && x <= g.x + g.w + 20 * UI && y >= g.y - 14 * UI; }
 function inTurn(x, y) { const b = turnGeom(); return settings.turnBtn && Math.hypot(x - b.x, y - b.y) < b.r * 1.25; }
@@ -2171,7 +2171,10 @@ function stepGround(dt) {
   const cosA = 1 / Math.sqrt(1 + s * s);
   let a = -G * s * cosA;
   if (pl.crouch > 0.5 && a * (pl.v || a) > 0) a *= 1.55; // lowered fingers: faster down inclines
-  a -= sgn(pl.v) * (GROUND_DRAG_BASE + GROUND_DRAG_QUAD * pl.v * pl.v) * (Math.abs(pl.v) > 0.02 ? 1 : 0);
+  // coasting drag grows with speed; holding JUMP pauses it until the ideal release moment (ring full), then it carries on as normal
+  const heldFor = input.btn ? clock - (pl.btnT0 || clock) : -1, dragHold = heldFor >= 0 && heldFor < CHARGE_T;
+  if (!dragHold) a -= sgn(pl.v) * (GROUND_DRAG_BASE + GROUND_DRAG_QUAD * pl.v * pl.v) * (Math.abs(pl.v) > 0.02 ? 1 : 0);
+  pl.coastHold = dragHold && Math.abs(pl.v) > 3;
   const v0 = pl.v; pl.v += a * dt; if (v0 !== 0 && sgn(v0) !== sgn(pl.v) && Math.abs(s) < 0.05) pl.v = 0;
   // sideways slope drift (slides you down transitions if you ride across them)
   pl.vl += -G * sl / Math.sqrt(1 + sl * sl) * dt; pl.vl *= Math.exp(-dt * SIDE_DRIFT_DAMP);
@@ -2196,8 +2199,7 @@ function stepGround(dt) {
   const edgeObstacle=!(sh0&&sh0.vertAt)&&edgeSamples.some(([ex,ez])=>{const [eh,es]=hInfo(ex,ez);return !!es&&es!==sh0&&eh-(pl.y+s*hs)>0.42;});
   const lb=levelBounds();
   if (h1 - (pl.y + s * hs) > 0.32 || edgeObstacle || nx < lb[0]+0.55 || nx > lb[1]-0.55 || nz2 < lb[2]+0.55 || nz2 > lb[3]-0.55) {
-    if (Math.abs(pl.v) > 2) { SFX.bonk(); flash('BONK', '#fff'); shake = 0.15; }
-    pl.v = -pl.v * 0.3; pl.vl = 0; return;
+    groundBump(nx, nz2, pl.y + s * hs, lb); return;
   }
   const vyNew = (h1 - pl.y) / dt;
   // leave the ground when it falls away faster than gravity can pull you down
@@ -2211,6 +2213,30 @@ function stepGround(dt) {
   }
   pl.x = nx; pl.z = nz2; pl.y = h1; pl.vyT = vyNew;
   if (Math.abs(pl.v) < 0.02 && Math.abs(s) < 0.02) pl.v = 0;
+}
+// What a ground bump does depends on the angle: head-on spins you round and kills most of your speed; a glancing hit ricochets with a small penalty; a graze just scrapes along
+function bumpNormal(x, z, y0, lb) {
+  let nx = 0, nz = 0;
+  if (x < lb[0] + 0.55) nx += 1; if (x > lb[1] - 0.55) nx -= 1; if (z < lb[2] + 0.55) nz += 1; if (z > lb[3] - 0.55) nz -= 1;
+  if (!nx && !nz) for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, sx = Math.sin(a), sz = Math.cos(a); if (Hgt(x + sx * 0.6, z + sz * 0.6) - y0 > 0.3) { nx -= sx; nz -= sz; } }
+  const l = Math.hypot(nx, nz); return l > 0.01 ? [nx / l, nz / l] : null;
+}
+function groundBump(x, z, y0, lb) {
+  const sg = sgn(pl.v) || 1, sp = Math.abs(pl.v), [fx, fz] = fdir(pl.fa), mx = fx * sg, mz = fz * sg;
+  let n = bumpNormal(x, z, y0, lb); if (!n) n = [-mx, -mz];
+  let c = -(mx * n[0] + mz * n[1]); // 1 = head-on, 0 = parallel
+  if (c < 0) { n = [-n[0], -n[1]]; c = -c; }
+  pl.vl = 0; pl.carve = null;
+  if (sp < 1.2) { pl.v = 0; return; }
+  const rdot = mx * n[0] + mz * n[1], rx = mx - 2 * rdot * n[0], rz = mz - 2 * rdot * n[1];
+  if (c > 0.82) { // head-on: turned right around, most speed gone
+    pl.fa = Math.atan2(rx, rz) + (sg < 0 ? Math.PI : 0); pl.v = sg * sp * 0.22; if (sp > 2) { SFX.bonk(); flash('HEAD-ON!', '#ff9d9d'); shake = 0.2; statInc('knocks', 'Head-on'); }
+  } else if (c > 0.22) { // glancing: ricochet, minor penalty (worse the more square-on)
+    pl.fa = Math.atan2(rx, rz) + (sg < 0 ? Math.PI : 0); pl.v = sg * sp * (0.9 - 0.4 * (c - 0.22) / 0.6); if (sp > 2) { SFX.bonk(); flash('RICOCHET', '#fff'); shake = 0.1; statInc('knocks', 'Ricochet'); }
+  } else { // graze: slide along the wall
+    const tx = mx - rdot * n[0], tz = mz - rdot * n[1], tl = Math.hypot(tx, tz) || 1;
+    pl.fa = Math.atan2(tx / tl, tz / tl) + (sg < 0 ? Math.PI : 0); pl.v = sg * sp * 0.96; if (sp > 6) { spark(pl.x, pl.y, pl.z, 4, 1, 1); }
+  }
 }
 function stepAir(dt) {
   if (pl.wallRide) { pl.hadWall = true; const hv = Math.hypot(pl.vx, pl.vz); if (hv > 0.5) { pl.fa += wrapA(Math.atan2(pl.vx, pl.vz) - pl.fa) * Math.min(1, dt * 7); pl.spinQ = 0; } }
