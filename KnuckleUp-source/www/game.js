@@ -1923,12 +1923,12 @@ if (settings.gyroEnabled) {
     gyro.status = 'TAP GYRO ON TO GRANT PERMISSION';
   } else setGyroEnabled(true);
 }
-function btnGeom() { return { x: 72 * UI, y: H / 2, r: 44 * UI }; }
+function btnGeom() { return { x: W - 72 * UI, y: H - 78 * UI, r: 44 * UI }; }
 function inBtn(x, y) { const b = btnGeom(); return Math.hypot(x - b.x, y - b.y) < b.r * 1.2; }
-function turnGeom() { return { x: 72 * UI, y: H / 2 + 84 * UI, r: 30 * UI }; }
-function kickGeom() { return { x: W - 72 * UI, y: H / 2, r: 42 * UI }; }
+function turnGeom() { return { x: W - 168 * UI, y: H - 62 * UI, r: 30 * UI }; }
+function kickGeom() { return { x: W - 72 * UI, y: H - 192 * UI, r: 42 * UI }; }
 function inKick(x, y) { const b = kickGeom(); return settings.kickBtn && Math.hypot(x - b.x, y - b.y) < b.r * 1.2; }
-function stripGeom() { return { x: 120 * UI, y: H - 116 * UI, w: W - 240 * UI, h: 104 * UI }; }
+function stripGeom() { return { x: 12 * UI, y: H - 116 * UI, w: W - 240 * UI, h: 104 * UI }; }
 function stripOn() { return settings.swipeMode === 'split' && (pl.st === 'ground' || pl.st === 'track'); }
 function inStrip(x, y) { const g = stripGeom(); return stripOn() && x >= g.x - 20 * UI && x <= g.x + g.w + 20 * UI && y >= g.y - 14 * UI; }
 function inTurn(x, y) { const b = turnGeom(); return settings.turnBtn && Math.hypot(x - b.x, y - b.y) < b.r * 1.25; }
@@ -1950,7 +1950,7 @@ function pDown(id, x, y) {
   curTapId = null;
   if ((pl.st === 'ground' || pl.st === 'track') && inKick(x, y)) { doKick(0, 0, 0.7); S.seenKick = true; return; }
   if (inStrip(x, y) && !input.steer) { input.steer = { id, x0: x, peak: x, dir: 0, val: 0, max: 0 }; return; }
-  // The left-centre jump pad is a ground control only. In the air, both thumbs
+  // The bottom-right jump pad is a ground control only. In the air, both thumbs
   // remain free to tap prompts or swipe for tricks, including over this area.
   if (pl.st !== 'air' && inBtn(x, y) && !input.btn) { input.btn = { id, t0: clock }; return; }
   if (pl.st === 'ground' && inTurn(x, y)) { doTurn180(); return; }
@@ -2306,13 +2306,14 @@ function gbDiff() { return clamp(pl.fatigue / 10, 0, 1.3); }
 function gbPlace() {
   const g = pl.gb, d = gbDiff(), last = g.pts[g.pts.length - 1];
   let x, y;
-  if (!last) { x = W * 0.62; y = H * 0.5; g.ang = Math.random() * TAU; }
+  if (!last) { x = W * 0.5; y = H * 0.5; g.ang = Math.random() * TAU; }
   else {
     g.ang += (Math.random() * 2 - 1) * (0.7 + 1.9 * d); const step = MIN * (0.24 - 0.08 * Math.min(d, 1));
     x = last[0] + Math.cos(g.ang) * step; y = last[1] + Math.sin(g.ang) * step;
-    if (x < W * 0.3 || x > W * 0.9) { g.ang = Math.PI - g.ang; x = last[0] + Math.cos(g.ang) * step; }
+    const lo = W * 0.15, hi = Math.min(W * 0.8, W - 185 * UI);
+    if (x < lo || x > hi) { g.ang = Math.PI - g.ang; x = last[0] + Math.cos(g.ang) * step; }
     if (y < H * 0.2 || y > H * 0.85) { g.ang = -g.ang; y = last[1] + Math.sin(g.ang) * step; }
-    x = clamp(x, W * 0.3, W * 0.9); y = clamp(y, H * 0.2, H * 0.85);
+    x = clamp(x, lo, hi); y = clamp(y, H * 0.2, H * 0.85);
   }
   g.pts.push([x, y]);
 }
@@ -2683,7 +2684,7 @@ const TUT = [
   { t: 'KICK + SPEED', b: 'Flick UP on the right half of the screen to kick. A longer, faster flick kicks harder. Kick again quickly to build FLOW (the green meter): more flow means bigger kicks and a higher top speed. Slopes speed you up going down and slow you going up. Prefer tapping? Turn on the KICK BUTTON in Settings > Controls.', task: 'Kick', key: 'kick' },
   { t: 'STEERING', b: 'Swipe SIDEWAYS to carve. Angled kick flicks also turn you, but anything inside the KICK DEAD ZONE kicks dead straight. In SPLIT swipe mode a STEER STRIP appears along the bottom: drag along it to turn, further = sharper, hold to keep turning. Settings > Controls has both strip styles (Anchor and Flip) and gyro steering.', task: 'Carve or steer', key: 'carve' },
   { t: '180s', b: 'Draw an upside-down U (swipe up, then back down) to swing round and ride back the way you came. Prefer a button? Turn on the 180 BUTTON in Settings > Controls.', task: 'Do a 180', key: 'turn' },
-  { t: 'JUMP + FOCUS', b: 'Hold JUMP with your left thumb to charge. The ring fills around the button: release the instant it flashes GOLD (it says NOW!) for FOCUS slow-mo and your biggest pop. Hold too long and you still jump, just without focus. PINK LIPS on launch ramps and high rail ends: just TAP jump right at the edge for the same max pop and slow-mo.', task: 'Trigger FOCUS', key: 'focus' },
+  { t: 'JUMP + FOCUS', b: 'Hold JUMP (bottom right) to charge. The ring fills around the button: release the instant it flashes GOLD (it says NOW!) for FOCUS slow-mo and your biggest pop. Hold too long and you still jump, just without focus. PINK LIPS on launch ramps and high rail ends: just TAP jump right at the edge for the same max pop and slow-mo.', task: 'Trigger FOCUS', key: 'focus' },
   { t: 'STUNTS', b: 'Hit the orange kicker and jump. The game will pause in the air and walk you through your first tricks.', task: 'Land 3 different special types', key: 'types' },
   { t: 'GRINDING', b: 'Drop onto a yellow rail to grind. Try the straight rail, the uphill rail up to the deck, and the ring on the left: it goes round forever, so practise your balance there. JUMP pops you off.', task: 'Start a grind', key: 'grind' },
   { t: 'WALL RIDES', b: 'GREEN CHEVRONS mark wall rides. Hit the orange kicker and jump into the wall at speed to stick to it.', task: 'Land a wall ride', key: 'wall' },
@@ -3001,7 +3002,7 @@ function drawHUD(dt) {
     txt(b.big, 0, -6 * u, 28 * u, b.col, 'center'); txt(b.small, 0, 17 * u, 14 * u, '#fff', 'center', 'Bangers', false); ctx.restore();
     if (b.t > 2.5) S.banners.shift();
   }
-  // Left-thumb jump button: left-centre, away from the right-thumb kick lane.
+  // Right-thumb jump button: bottom right, stacked with KICK and 180.
   if (pl.st !== 'air' || pl.wallRide) {
     const B = btnGeom(), held = !!input.btn, ch = held ? clamp((clock - (pl.btnT0 || clock)) / CHARGE_T, 0, 1) : 0;
     const hd = held ? clock - (pl.btnT0 || clock) : 0, cd = clock - focusEnd < FOCUS_CD, inWin = held && !cd && hd >= CHARGE_T && hd <= CHARGE_T + FOCUS_PERF, over = held && hd > CHARGE_T + FOCUS_PERF;
@@ -3011,7 +3012,7 @@ function drawHUD(dt) {
     if (inWin) { const k = (hd - CHARGE_T) / FOCUS_PERF; ctx.globalAlpha = 1 - k; ctx.beginPath(); ctx.arc(B.x, B.y, B.r * (1.25 + k * 0.8), 0, TAU); ctx.lineWidth = 6 * u; ctx.strokeStyle = '#ffd23f'; ctx.stroke(); ctx.globalAlpha = 1; }
     if (held && cd && ch >= 1) txt('FOCUS COOLING', B.x, B.y + B.r + 22 * u, 10 * u, '#ffffffaa', 'center', 'Bangers', false);
     txt(inWin ? 'NOW!' : held ? (over ? 'MAX' : 'HOLD') : 'JUMP', B.x, B.y + 2, (held ? 18 : 22) * u, inWin ? OUT : '#fff', 'center', 'Bangers', !inWin);
-    if (S.jumps < 4 && !held && S.seenKick) txt('LEFT: hold jump · RIGHT: flick up to kick · AIR: use both thumbs', W / 2, H - 42 * u, 13 * u, '#fff', 'center', 'Bangers', false);
+    if (S.jumps < 4 && !held && S.seenKick) txt('HOLD JUMP bottom right · FLICK UP to kick · AIR: use both thumbs', W / 2, stripOn() ? H - 140 * u : H - 42 * u, 13 * u, '#fff', 'center', 'Bangers', false);
   }
   if (settings.turnBtn && pl.st === 'ground' && !stunting) { const T = turnGeom(); ctx.beginPath(); ctx.arc(T.x, T.y, T.r, 0, TAU); ctx.fillStyle = pl.turn180 ? '#3df5ffcc' : '#3df5ff66'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = OUT; ctx.stroke(); txt('180', T.x, T.y + 1, 17 * u, '#fff', 'center'); }
   if (settings.kickBtn && (pl.st === 'ground' || pl.st === 'track') && !stunting) { const K = kickGeom(); ctx.beginPath(); ctx.arc(K.x, K.y, K.r * (pl.pushT >= 0 ? 0.9 : 1), 0, TAU); ctx.fillStyle = '#7cff6b88'; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = OUT; ctx.stroke(); txt('KICK', K.x, K.y + 2, 20 * u, '#fff', 'center'); }
@@ -3022,7 +3023,7 @@ function drawHUD(dt) {
     if (input.steer) { ctx.beginPath(); ctx.arc(clamp(input.steer.x || input.steer.x0, g.x, g.x + g.w), g.y + g.h / 2, g.h * 0.42, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = OUT; ctx.stroke(); }
     txt('◀ STEER ▶  ' + (settings.stripMode === 'flip' ? 'FLIP' : 'ANCHOR'), cx, g.y - 9 * u, 11 * u, '#ffffffaa', 'center', 'Bangers', false); }
   // flow meter (rapid swipes)
-  if (pl.flow > 0 && !stunting) { for (let i = 0; i < FLOW_MAX; i++) { ctx.fillStyle = i < pl.flow ? (pl.flow >= FLOW_MAX ? '#ffd23f' : '#7cff6b') : '#ffffff30'; rrect(18 * u + i * 13 * u, H - 62 * u, 10 * u, 16 * u, 3 * u); ctx.fill(); } txt('FLOW', 18 * u, H - 74 * u, 13 * u, '#7cff6b', 'left'); }
+  if (pl.flow > 0 && !stunting) { const up = stripOn() ? 84 * u : 0; for (let i = 0; i < FLOW_MAX; i++) { ctx.fillStyle = i < pl.flow ? (pl.flow >= FLOW_MAX ? '#ffd23f' : '#7cff6b') : '#ffffff30'; rrect(18 * u + i * 13 * u, H - 62 * u - up, 10 * u, 16 * u, 3 * u); ctx.fill(); } txt('FLOW', 18 * u, H - 74 * u - up, 13 * u, '#7cff6b', 'left'); }
   // speed lines: streaks from the screen edges once you're really moving
   { const spd = pl.st === 'air' ? Math.hypot(pl.vx, pl.vz) : pl.st === 'track' && pl.tk ? pl.tk.v : pl.st === 'grind' ? Math.abs(pl.rv) : Math.abs(pl.v || 0), a = clamp((spd - 13) / 10, 0, 0.5);
     if (a > 0.02 && !stunting && mode === 'play') { ctx.save(); ctx.lineCap = 'round'; for (let i = 0; i < 22; i++) { const ang = i * 2.39996 + Math.floor(clock * 9 + i * 0.37) * 1.7, ph = ((clock * 2.6 + i * 0.137) % 1), cx = W / 2, cy = H * 0.52, R0 = Math.max(W, H) * (0.36 + ph * 0.32), R1 = R0 + Math.max(W, H) * (0.08 + a * 0.18);
@@ -3164,7 +3165,7 @@ function drawTitle() {
     txt('HOW TO PLAY', px + pw / 2, py - 2 * u, 21 * u, '#3df5ff', 'center');
     const lines = [
       ['RIGHT THUMB', 'Flick up to kick. Fast repeats build FLOW.'],
-      ['LEFT THUMB', 'Hold JUMP to charge, then release for air.'],
+      ['JUMP BUTTON', 'Bottom right. Hold to charge, release for air.'],
       ['IN THE AIR', 'Tap a coloured quarter chip, or a gold BONUS star.'],
       ['CHAIN TRICKS', 'Follow each new prompt before you land.'],
       ['SPIN', 'Swipe left or right while airborne.'],
