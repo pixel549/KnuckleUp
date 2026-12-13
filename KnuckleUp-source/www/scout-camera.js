@@ -7,18 +7,28 @@
   const renderer = KU.renderer, scene = KU.scene, T = window.THREE;
   const scout = new T.PerspectiveCamera(76, 1, 0.08, 260);
   const look = new T.Vector3();
-  let yaw = null, pitch = 0.04, stillFor = 0, visible = false, drag = null;
+  let yaw = null, pitch = 0.04, stillFor = 0, visible = false, dismissed = false, drag = null, shield = null;
   let inset = null, label = null;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   function buildUI() {
     if (inset) return;
+    shield = document.createElement('div');
+    shield.id = 'ku-scout-shield';
+    shield.style.cssText = 'position:fixed;z-index:39;inset:0;background:transparent;touch-action:none;pointer-events:auto;display:none;';
+    const block = e => { e.preventDefault(); e.stopPropagation(); };
+    ['pointerdown','pointermove','pointerup','pointercancel','click','touchstart','touchmove'].forEach(type => shield.addEventListener(type, block, {passive:false}));
+    document.body.appendChild(shield);
     inset = document.createElement('div');
     inset.id = 'ku-scout-inset';
     inset.style.cssText = 'position:fixed;z-index:40;left:12px;top:12px;width:min(32vw,300px);height:min(24vw,184px);min-width:180px;min-height:112px;box-sizing:border-box;border:3px solid #3df5ff;border-radius:9px;box-shadow:0 3px 0 #100a1e,0 0 18px #3df5ff55;background:transparent;touch-action:none;pointer-events:auto;display:none;overflow:hidden;';
     label = document.createElement('div');
-    label.textContent = 'SCOUT CAM  ·  SWIPE TO LOOK';
-    label.style.cssText = 'position:absolute;left:0;right:0;bottom:0;padding:5px 7px;background:rgba(16,10,30,.82);color:#3df5ff;font:12px system-ui,sans-serif;letter-spacing:.7px;pointer-events:none;text-shadow:0 1px 2px #000;';
+    label.innerHTML = '<span>SCOUT CAM · SWIPE TO LOOK</span><button type="button" id="ku-scout-exit">EXIT</button>';
+    label.style.cssText = 'position:absolute;left:0;right:0;bottom:0;padding:4px 6px;background:rgba(16,10,30,.88);color:#3df5ff;font:11px system-ui,sans-serif;letter-spacing:.5px;display:flex;align-items:center;justify-content:space-between;gap:6px;pointer-events:auto;text-shadow:0 1px 2px #000;';
+    const exit = label.querySelector('button');
+    exit.style.cssText = 'border:1px solid #ff3d7f;border-radius:5px;padding:3px 8px;background:#a83255;color:#fff;font:11px system-ui,sans-serif;pointer-events:auto;';
+    exit.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); });
+    exit.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); dismissed = true; visible = false; inset.style.display = 'none'; shield.style.display = 'none'; drag = null; });
     inset.appendChild(label);
     document.body.appendChild(inset);
     inset.addEventListener('pointerdown', e => {
@@ -50,12 +60,14 @@
   function updateVisibility(dt) {
     if (isStill()) stillFor += dt || 0.016;
     else { stillFor = 0; drag = null; }
-    const next = stillFor >= 0.22;
+    if (!isStill()) dismissed = false;
+    const next = stillFor >= 0.22 && !dismissed;
     if (next !== visible) {
       visible = next;
       if (visible) yaw = KU.pl.fa || 0;
       buildUI();
       inset.style.display = visible ? 'block' : 'none';
+      shield.style.display = visible ? 'block' : 'none';
     }
   }
 
