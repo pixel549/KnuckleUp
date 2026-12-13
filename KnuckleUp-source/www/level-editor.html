@@ -64,7 +64,7 @@ function draw(){const r=canvas.getBoundingClientRect();if(!r.width)return;view()
  const b=world(),step=+ $('grid').value||5;ctx.lineWidth=1;
  for(let x=-b.w/2;x<=b.w/2+.01;x+=step){ctx.strokeStyle=Math.abs(x%10)<.01?'#4a385d':'#2b203d';ctx.beginPath();ctx.moveTo(px(x),oy);ctx.lineTo(px(x),oy+b.d*scale);ctx.stroke()}
  for(let z=-b.d/2;z<=b.d/2+.01;z+=step){ctx.strokeStyle=Math.abs(z%10)<.01?'#4a385d':'#2b203d';ctx.beginPath();ctx.moveTo(ox,pz(z));ctx.lineTo(ox+b.w*scale,pz(z));ctx.stroke()}
- ctx.strokeStyle='#8b789f';ctx.lineWidth=2;ctx.strokeRect(ox,oy,b.w*scale,b.d*scale);
+ if(showBounds){ctx.strokeStyle='#8b789f';ctx.lineWidth=2;ctx.strokeRect(ox,oy,b.w*scale,b.d*scale)}
  ctx.strokeStyle='#756284';ctx.beginPath();ctx.moveTo(px(0),oy);ctx.lineTo(px(0),oy+b.d*scale);ctx.moveTo(ox,pz(0));ctx.lineTo(ox+b.w*scale,pz(0));ctx.stroke();
  for(const o of objects){if($('overlay').value==='collision'&&!o.collision)continue;if($('overlay').value==='visual'&&o.collision&&o.kind!=='prop')continue;drawObject(o)}
  $('count').textContent=objects.length+' objects'+(selected?' · '+selected.kind:'');
