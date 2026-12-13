@@ -12,6 +12,9 @@ A fingerboard game: two fingers, one deck, a giant bathroom. HTML5 + Three.js, w
 - Settings are available from the title screen and pause menu. Gyro steering supports orientation and motion-sensor input, sensitivity presets, inverted tilt, neutral calibration and live sensor diagnostics. Settings persist between launches; touch controls always remain available.
 - Riding fingers now use separated tapered phalanges, visible joint creases and nails; the larger showcase hand has wider finger spacing.
 - `window.KU_TEST = true` (set before load) stops the auto loop and exposes `window.KU` for scripted tests (see `test/`, Playwright).
+- **Stationary scouting camera:** `www/scout-camera.js` adds a top-left first-person inset after the rider stops. Swipe inside it to look around; it hides as soon as the rider moves.
+- **HTML level workshop:** open `www/level-editor.html` directly in a browser. It supports placement, inspection, local save/load, JSON import/export and basic layout checks. Exported drafts are not yet wired into the runtime level builders.
+- Geometry audit and acceptance checklist: `docs/LEVEL_LAYOUT_AUDIT.md`.
 
 ## v2 level kit (game.js, search `v2 level kit`)
 - Levels are built in local coordinates between `levelDef(...)`/`closeLevel(def)`; everything created is tagged with its level (`userData.lvl`, `shape.lvl`) and only the active level's shapes/rails/tracks are simulated (`applyLevelVisibility` fills `ACT`).
