@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Knuckle Up — Level Workshop</title>
+<style>
+:root{color-scheme:dark;--bg:#17102a;--panel:#24183b;--line:#49365f;--pink:#ff3d7f;--cyan:#3df5ff;--yellow:#ffd23f;--green:#7cff6b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#fff;font:14px system-ui,sans-serif}
+header{height:54px;padding:9px 14px;background:#100a1e;border-bottom:2px solid var(--yellow);display:flex;align-items:center;gap:12px}
+header strong{font-size:18px;letter-spacing:1px;color:var(--yellow)}header span{color:#b9abc9;font-size:12px}
+button,select,input{font:inherit;color:#fff;background:#392750;border:1px solid #6a527f;border-radius:6px;padding:7px}
+button{cursor:pointer}button:hover{border-color:var(--cyan)}button.primary{background:#a83255;border-color:var(--pink)}
+button.active{outline:2px solid var(--cyan)}main{display:grid;grid-template-columns:190px minmax(300px,1fr) 250px;height:calc(100dvh - 54px)}
+aside{background:var(--panel);padding:12px;overflow:auto;border-right:1px solid var(--line)}aside.right{border-right:0;border-left:1px solid var(--line)}
+h3{margin:4px 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--cyan)}
+.palette{display:grid;grid-template-columns:1fr 1fr;gap:6px}.palette button{font-size:12px;min-height:43px}
+section{margin-bottom:18px}.field{display:grid;grid-template-columns:1fr 90px;gap:8px;align-items:center;margin:8px 0}.field label{font-size:12px;color:#cbbdd8}.field input,.field select{width:100%;min-width:0}
+#workspace{display:flex;flex-direction:column;min-width:0;background:#0e0a19}
+.toolbar{display:flex;gap:6px;align-items:center;padding:8px;flex-wrap:wrap;background:#1c1430;border-bottom:1px solid var(--line)}
+.toolbar .spacer{flex:1}#mapwrap{position:relative;flex:1;min-height:0;overflow:hidden}canvas{width:100%;height:100%;display:block;touch-action:none}
+#status{padding:7px 10px;background:#1b132b;border-top:1px solid var(--line);font-size:11px;color:#c7b9d4;display:flex;justify-content:space-between;gap:10px}
+#inspector p{font-size:12px;color:#b9abc9;line-height:1.5}#inspector .field{grid-template-columns:72px 1fr}
+#issues{font-size:12px;line-height:1.45;color:#ffd7a8;white-space:pre-wrap}
+.small{font-size:11px;color:#b9abc9}.danger{color:#ff9d9d}.good{color:var(--green)}
+@media(max-width:850px){main{grid-template-columns:145px minmax(260px,1fr);grid-template-rows:minmax(0,1fr) 190px;height:calc(100dvh - 54px)}aside.left{grid-column:1;grid-row:1}#workspace{grid-column:2;grid-row:1}aside.right{grid-column:1/3;grid-row:2;border-left:0;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:14px}aside.right section{margin:0}}
+@media(max-width:560px){header span{display:none}main{grid-template-columns:1fr;grid-template-rows:118px minmax(240px,1fr) 165px;height:calc(100dvh - 54px)}aside.left{grid-row:1;border:0;border-bottom:1px solid var(--line);padding:7px;overflow-x:auto}.palette{display:flex;min-width:max-content}.palette button{min-width:86px;min-height:54px}aside.left section{margin:0}aside.left h3{display:none}#workspace{grid-column:1;grid-row:2}aside.right{grid-column:1;grid-row:3;padding:8px;overflow:auto}.toolbar{padding:5px}.toolbar button{padding:6px;font-size:11px}}
+</style></head>
+<body>
+<header><strong>KNUCKLE UP / LEVEL WORKSHOP</strong><span>Standalone layout editor · local-first · JSON export</span></header>
+<main>
+<aside class="left">
+<section><h3>Place objects</h3><div class="palette" id="palette"></div></section>
+<section><h3>View</h3><div class="field"><label>Grid</label><select id="grid"><option value="1">1 unit</option><option value="2">2 units</option><option value="5" selected>5 units</option><option value="10">10 units</option></select></div><div class="field"><label>Overlay</label><select id="overlay"><option value="all">Everything</option><option value="collision">Collision only</option><option value="visual">Visual only</option></select></div><button id="showBounds">Toggle bounds</button></section>
+<section><h3>Level</h3><div class="field"><label>Name</label><input id="levelName" value="New Spot"></div><div class="field"><label>Width</label><input id="worldW" type="number" value="124" min="20"></div><div class="field"><label>Depth</label><input id="worldD" type="number" value="92" min="20"></div><p class="small">World coordinates are centred on (0,0). One grid square equals one game unit.</p></section>
+</aside>
+<div id="workspace">
+<div class="toolbar"><button id="selectTool" class="active">SELECT</button><button id="delete">DELETE</button><button id="duplicate">DUPLICATE</button><button id="undo">UNDO</button><span class="spacer"></span><button id="save">SAVE LOCAL</button><button id="load">LOAD LOCAL</button><button id="import">IMPORT JSON</button><button id="export" class="primary">EXPORT JSON</button><input id="file" type="file" accept=".json,application/json" hidden></div>
+<div id="mapwrap"><canvas id="map"></canvas></div>
+<div id="status"><span id="coords">Ready · drag objects to move them</span><span id="count">0 objects</span></div>
+</div>
+<aside class="right">
+<section id="inspector"><h3>Selection</h3><p id="empty">Select an object to inspect its position, dimensions and gameplay role.</p><div id="fields"></div></section>
+<section><h3>Layout checks</h3><div id="issues">No checks run yet.</div><button id="validate">RUN LAYOUT CHECKS</button></section>
+</aside>
+</main>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id), canvas=$('map'),ctx=canvas.getContext('2d');
+const kinds=[
+ ['spawn','Spawn point'],['box','Solid platform'],['rampX','Ramp (X)'],['rampZ','Ramp (Z)'],['rail','Grind rail'],['track','Anti-grav track'],['wallRide','Wall ride'],['prop','Decorative prop'],['hazard','Hazard'],['secret','Secret']
+];
+const colours={spawn:'#7cff6b',box:'#e7b56e',rampX:'#d89b63',rampZ:'#d89b63',rail:'#ffd23f',track:'#3df5ff',wallRide:'#7cff6b',prop:'#a98bd1',hazard:'#ff3d7f',secret:'#fff27a'};
+let objects=[],selected=null,tool='select',showBounds=true,drag=null,history=[],grid=5,scale=1,ox=0,oy=0;
+const world=()=>({w:Math.max(20,+$('worldW').value||124),d:Math.max(20,+$('worldD').value||92)});
+function snapshot(){history.push(JSON.stringify(objects));if(history.length>40)history.shift()}
+function uid(){return 'o'+Math.random().toString(36).slice(2,9)}
+function make(kind,x=0,z=0){return {id:uid(),kind,name:kinds.find(k=>k[0]===kind)?.[1]||kind,x,z,w:kind==='rail'?12:kind==='spawn'?1:8,d:kind==='rail'?1:kind==='spawn'?1:6,h:kind==='box'?2:kind.startsWith('ramp')?3:1,rotation:0,collision:!['prop','secret'].includes(kind),material:kind==='prop'?'decor':'default',notes:''}}
+function resize(){const r=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(r.width*dpr);canvas.height=Math.round(r.height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);draw()}
+function view(){const r=canvas.getBoundingClientRect(),b=world();scale=Math.min((r.width-50)/b.w,(r.height-50)/b.d);ox=(r.width-b.w*scale)/2;oy=(r.height-b.d*scale)/2;return r}
+function px(x){return ox+(x+world().w/2)*scale}function pz(z){return oy+(z+world().d/2)*scale}
+function worldAt(x,y){return {x:(x-ox)/scale-world().w/2,z:(y-oy)/scale-world().d/2}}
+function draw(){const r=canvas.getBoundingClientRect();if(!r.width)return;view();ctx.clearRect(0,0,r.width,r.height);ctx.fillStyle='#100b1d';ctx.fillRect(0,0,r.width,r.height);
+ const b=world(),step=+ $('grid').value||5;ctx.lineWidth=1;
+ for(let x=-b.w/2;x<=b.w/2+.01;x+=step){ctx.strokeStyle=Math.abs(x%10)<.01?'#4a385d':'#2b203d';ctx.beginPath();ctx.moveTo(px(x),oy);ctx.lineTo(px(x),oy+b.d*scale);ctx.stroke()}
+ for(let z=-b.d/2;z<=b.d/2+.01;z+=step){ctx.strokeStyle=Math.abs(z%10)<.01?'#4a385d':'#2b203d';ctx.beginPath();ctx.moveTo(ox,pz(z));ctx.lineTo(ox+b.w*scale,pz(z));ctx.stroke()}
+ ctx.strokeStyle='#8b789f';ctx.lineWidth=2;ctx.strokeRect(ox,oy,b.w*scale,b.d*scale);
+ ctx.strokeStyle='#756284';ctx.beginPath();ctx.moveTo(px(0),oy);ctx.lineTo(px(0),oy+b.d*scale);ctx.moveTo(ox,pz(0));ctx.lineTo(ox+b.w*scale,pz(0));ctx.stroke();
+ for(const o of objects){if($('overlay').value==='collision'&&!o.collision)continue;if($('overlay').value==='visual'&&o.collision&&o.kind!=='prop')continue;drawObject(o)}
+ $('count').textContent=objects.length+' objects'+(selected?' · '+selected.kind:'');
+}
+function drawObject(o){const x=px(o.x),y=pz(o.z),w=Math.max(8,o.w*scale),h=Math.max(7,o.d*scale),c=colours[o.kind]||'#fff';ctx.save();ctx.translate(x,y);ctx.rotate((o.rotation||0)*Math.PI/180);ctx.fillStyle=c+'33';ctx.strokeStyle=c;ctx.lineWidth=o===selected?3:1.6;
+ if(o.kind==='spawn'){ctx.beginPath();ctx.arc(0,0,Math.max(6,scale*1.1),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#fff';ctx.fillText('S',-3,4)}
+ else if(o.kind==='rail'){ctx.beginPath();ctx.moveTo(-w/2,0);ctx.lineTo(w/2,0);ctx.stroke();ctx.fillStyle=c;ctx.fillRect(-w/2,-3,w,6)}
+ else if(o.kind==='track'||o.kind==='wallRide'){ctx.fillRect(-w/2,-h/2,w,h);ctx.strokeRect(-w/2,-h/2,w,h);ctx.beginPath();ctx.moveTo(-w/2,-h/2);ctx.lineTo(w/2,h/2);ctx.stroke()}
+ else{ctx.fillRect(-w/2,-h/2,w,h);ctx.strokeRect(-w/2,-h/2,w,h);if(o.kind.startsWith('ramp')){ctx.beginPath();ctx.moveTo(-w/2,h/2);ctx.lineTo(w/2,-h/2);ctx.stroke()}}
+ if(o===selected){ctx.setLineDash([4,3]);ctx.strokeStyle='#fff';ctx.strokeRect(-w/2-4,-h/2-4,w+8,h+8);ctx.setLineDash([])}
+ ctx.restore();ctx.fillStyle='#fff';ctx.font='10px system-ui';ctx.fillText(o.name||o.kind,x+5,y-7)
+}
+function hit(x,y){return [...objects].reverse().find(o=>{const dx=x-o.x,dz=y-o.z;const a=(o.rotation||0)*Math.PI/180;const lx=dx*Math.cos(a)+dz*Math.sin(a),lz=-dx*Math.sin(a)+dz*Math.cos(a);return Math.abs(lx)<=Math.max(o.w/2,1)&&Math.abs(lz)<=Math.max(o.d/2,1)})}
+function choose(o){selected=o;$('empty').hidden=!!o;$('fields').innerHTML='';if(!o){draw();return}
+ const fields=[['name','Name','text'],['x','X','number'],['z','Z','number'],['w','Width','number'],['d','Depth','number'],['h','Height','number'],['rotation','Rotation °','number'],['collision','Has collision','checkbox'],['notes','Notes','text']];
+ for(const [key,label,type] of fields){const wrap=document.createElement('div');wrap.className='field';const lab=document.createElement('label');lab.textContent=label;const inp=document.createElement('input');inp.type=type;inp.value=o[key]??'';if(type==='checkbox')inp.checked=!!o[key];inp.addEventListener('change',()=>{snapshot();o[key]=type==='checkbox'?inp.checked:type==='number'?+inp.value:inp.value;draw()});wrap.append(lab,inp);$('fields').append(wrap)}
+ draw()
+}
+function screenPoint(e){const r=canvas.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}}
+canvas.addEventListener('pointerdown',e=>{const p=screenPoint(e),w=worldAt(p.x,p.y);canvas.setPointerCapture(e.pointerId);
+ if(tool!=='select'){snapshot();const o=make(tool,w.x,w.z);objects.push(o);choose(o);tool='select';$('selectTool').classList.add('active');return}
+ const o=hit(w.x,w.z);choose(o);if(o){snapshot();drag={o,dx:w.x-o.x,dz:w.z-o.z};}
+});
+canvas.addEventListener('pointermove',e=>{const p=screenPoint(e),w=worldAt(p.x,p.y);$('coords').textContent='X '+w.x.toFixed(1)+' · Z '+w.z.toFixed(1)+(selected?' · '+selected.name:'');if(drag){drag.o.x=Math.round((w.x-drag.dx)*10)/10;drag.o.z=Math.round((w.z-drag.dz)*10)/10;draw();$('fields').querySelectorAll('input').forEach(i=>{if(i.type==='number'&&(i.previousSibling?.textContent==='X'||i.previousSibling?.textContent==='Z'))i.value=drag.o[i.previousSibling.textContent.toLowerCase()]})}});
+canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);
+function bind(id,fn){$(id).addEventListener('click',fn)}
+for(const [k,label] of kinds){const b=document.createElement('button');b.textContent=label;b.style.borderLeft='4px solid '+colours[k];b.onclick=()=>{tool=k;document.querySelectorAll('.palette button').forEach(x=>x.classList.remove('active'));b.classList.add('active');$('selectTool').classList.remove('active');$('coords').textContent='Tap map to place '+label};$('palette').append(b)}
+bind('selectTool',()=>{tool='select';$('selectTool').classList.add('active');document.querySelectorAll('.palette button').forEach(x=>x.classList.remove('active'))});
+bind('delete',()=>{if(!selected)return;snapshot();objects=objects.filter(o=>o!==selected);choose(null)});
+bind('duplicate',()=>{if(!selected)return;snapshot();const c={...selected,id:uid(),x:selected.x+3,z:selected.z+3,name:selected.name+' copy'};objects.push(c);choose(c)});
+bind('undo',()=>{if(!history.length)return;objects=JSON.parse(history.pop());choose(objects.find(o=>o.id===selected?.id)||null)});
+bind('showBounds',()=>{showBounds=!showBounds;draw()});
+$('grid').onchange=draw;$('overlay').onchange=draw;
+function payload(){return {format:'knuckleup-level-draft',version:1,name:$('levelName').value,bounds:[-world().w/2,world().w/2,-world().d/2,world().d/2],coordinateSystem:'x/z centred at origin; y is height; units match game.js level builders',objects}}
+function download(data,name){const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
+bind('export',()=>download(payload(),($('levelName').value||'level').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.json'));
+bind('save',()=>{localStorage.setItem('ku-level-workshop',JSON.stringify(payload()));$('coords').textContent='Saved in this browser'});
+bind('load',()=>{const s=localStorage.getItem('ku-level-workshop');if(s)loadData(JSON.parse(s));else $('coords').textContent='No local save found'});
+bind('import',()=>$('file').click());$('file').onchange=async e=>{const f=e.target.files[0];if(f)try{loadData(JSON.parse(await f.text()))}catch(err){alert('Could not read JSON: '+err.message)}e.target.value=''};
+function loadData(d){if(!d||!Array.isArray(d.objects))throw Error('Expected a Knuckle Up level draft with an objects array');snapshot();objects=d.objects.map(o=>({...o,id:o.id||uid()}));$('levelName').value=d.name||'Imported level';if(d.bounds?.length===4){$('worldW').value=d.bounds[1]-d.bounds[0];$('worldD').value=d.bounds[3]-d.bounds[2]}choose(null);$('coords').textContent='Imported '+objects.length+' objects'}
+bind('validate',()=>{const b=world(),issues=[];objects.forEach(o=>{if(Math.abs(o.x)>b.w/2||Math.abs(o.z)>b.d/2)issues.push('OUT OF BOUNDS · '+o.name);if(o.w<=0||o.d<=0||o.h<0)issues.push('INVALID DIMENSIONS · '+o.name);if(o.kind==='rail'&&!o.collision)issues.push('RAIL WITHOUT COLLISION · '+o.name);if(o.kind==='prop'&&o.collision)issues.push('DECOR PROP HAS COLLISION · '+o.name);if(['box','rampX','rampZ'].includes(o.kind)&&!o.collision)issues.push('PLAYABLE SURFACE WITHOUT COLLISION · '+o.name)});const sp=objects.filter(o=>o.kind==='spawn');if(!sp.length)issues.push('NO SPAWN POINT');if(sp.length>1)issues.push('MULTIPLE SPAWN POINTS · check intended starts');$('issues').innerHTML=issues.length?issues.map(x=>'⚠ '+x).join('\n'):'✓ No basic layout issues found. This does not replace the in-game geometry and playability checks.';$('issues').className=issues.length?'danger':'good'});
+$('worldW').onchange=resize;$('worldD').onchange=resize;
+window.addEventListener('resize',resize);
+objects=[make('spawn',-50,34),make('box',-28,10),make('rampX',-12,10),make('rail',5,0),make('prop',22,-8),make('hazard',32,24)];objects[0].name='Player start';objects[1].name='Main platform';objects[2].name='Launch ramp';objects[3].name='Grind rail';objects[4].name='Bathroom cabinet';objects[5].name='Hazard marker';
+resize();choose(null);
+})();
+</script></body></html>
