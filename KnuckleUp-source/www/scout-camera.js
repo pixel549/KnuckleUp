@@ -7,7 +7,7 @@
   const renderer = KU.renderer, scene = KU.scene, T = window.THREE;
   const scout = new T.PerspectiveCamera(76, 1, 0.08, 260);
   const look = new T.Vector3();
-  let yaw = 0, pitch = 0.04, stillFor = 0, visible = false, drag = null;
+  let yaw = null, pitch = 0.04, stillFor = 0, visible = false, drag = null;
   let inset = null, label = null;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -44,8 +44,7 @@
   function isStill() {
     const p = KU.pl;
     return KU.mode === 'play' && p && p.st === 'ground' &&
-      Math.abs(p.v || 0) < 0.12 && Math.abs(p.vl || 0) < 0.12 &&
-      Math.abs(p.vx || 0) < 0.12 && Math.abs(p.vz || 0) < 0.12;
+      Math.abs(p.v || 0) < 0.12 && Math.abs(p.vl || 0) < 0.12;
   }
 
   function updateVisibility(dt) {
@@ -54,10 +53,10 @@
     const next = stillFor >= 0.22;
     if (next !== visible) {
       visible = next;
+      if (visible) yaw = KU.pl.fa || 0;
       buildUI();
       inset.style.display = visible ? 'block' : 'none';
     }
-    if (visible && yaw === 0 && stillFor < 0.3) yaw = KU.pl.fa || 0;
   }
 
   function drawInset() {
